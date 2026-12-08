@@ -3,6 +3,7 @@ package com.example.data
 import com.example.model.ActiveJob
 import com.example.model.EquipmentSlot
 import com.example.model.FarmPlot
+import com.example.model.GameCatalog
 import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.OwnedMartialArt
@@ -146,9 +147,16 @@ object GameStateSerializer {
                 plots += FarmPlot(
                     index = p.optInt("index", i),
                     unlocked = p.optBoolean("unlocked", i < 2),
-                    soilLevel = p.optInt("soilLevel", 1).coerceIn(1, 5),
+                    soilLevel = p.optInt("soilLevel", 1).coerceIn(1, GameCatalog.MAX_SOIL_LEVEL),
                     plantedSeedId = seedId,
                     elapsedSeconds = p.optDouble("elapsedSeconds", 0.0)
+                )
+            }
+            for (idx in plots.size until GameCatalog.TOTAL_FARM_PLOTS) {
+                plots += FarmPlot(
+                    index = idx,
+                    unlocked = idx < 2,
+                    soilLevel = 1
                 )
             }
         } else {

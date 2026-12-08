@@ -229,4 +229,36 @@ class GameFormulasTest {
         assertEquals(0.09 + 0.05 + 0.05, stats6.staminaRegenPerSec, 0.0001)
         assertEquals(stats6.staminaRegenBreakdown.total, stats6.staminaRegenPerSec, 0.0001)
     }
+
+    @Test
+    fun farmNinePlotsAndTenSoilLevels_areAccurate() {
+        val fresh = GameState()
+        assertEquals(9, fresh.plots.size)
+        assertEquals(2, fresh.plots.count { it.unlocked })
+        assertEquals(9, GameCatalog.plotUnlockCosts.size)
+        assertEquals(10, GameCatalog.MAX_SOIL_LEVEL)
+
+        // All soil upgrades 1..9 have positive costs; level 10 has 0 cost
+        for (lvl in 1..9) {
+            assertTrue(GameCatalog.soilUpgradeCost(lvl) > 0L)
+        }
+        assertEquals(0L, GameCatalog.soilUpgradeCost(10))
+
+        // Speed & yield bonuses across soil tiers
+        assertEquals(1.0, GameCatalog.soilSpeedMultiplier(1), 0.0001)
+        assertEquals(0, GameCatalog.soilYieldBonus(3))
+        assertEquals(1, GameCatalog.soilYieldBonus(4))
+        assertEquals(2, GameCatalog.soilYieldBonus(7))
+        assertEquals(3, GameCatalog.soilYieldBonus(10))
+        assertEquals(2.35, GameCatalog.soilSpeedMultiplier(10), 0.0001)
+        assertEquals(135, GameCatalog.soilSpeedBonusPercent(10))
+
+        // Default farm plots list matches 9 slots with first 2 unlocked at level 1
+        val defaults = com.example.model.defaultFarmPlots()
+        assertEquals(9, defaults.size)
+        assertTrue(defaults[0].unlocked && defaults[1].unlocked)
+        assertFalse(defaults[2].unlocked)
+        assertFalse(defaults[8].unlocked)
+        assertEquals(1, defaults[0].soilLevel)
+    }
 }

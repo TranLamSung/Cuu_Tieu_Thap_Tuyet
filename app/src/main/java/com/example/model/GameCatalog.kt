@@ -10,7 +10,8 @@ object GameCatalog {
     const val MAX_CONG_PHAP_SLOTS: Int = 1
     const val MAX_VO_KY_SLOTS: Int = 1
     const val THAM_NGO_BASE_XP: Double = 50.0
-    const val MAX_SOIL_LEVEL: Int = 5
+    const val MAX_SOIL_LEVEL: Int = 10
+    const val TOTAL_FARM_PLOTS: Int = 9
     const val PHAM_NHAN_BREAKTHROUGH_MIN: Double = 100.0
     const val PHAM_NHAN_MAX_QI_BLOOD: Double = 999.0
     const val QI_BLOOD_PER_INTERNAL_FORCE: Double = 999.0 // 999 Khí Huyết = 1 Nội Kình
@@ -27,18 +28,37 @@ object GameCatalog {
     val plotUnlockCosts: List<Long> = listOf(
         0L,
         0L,
-        2_500L,    // Mẫu 3: 2 Bạc 500 Đồng
-        8_000L,    // Mẫu 4: 8 Bạc
-        25_000L,   // Mẫu 5: 25 Bạc
-        75_000L    // Mẫu 6: 75 Bạc
+        2_500L,     // Ô 3: 2 Bạc 500 Đồng
+        8_000L,     // Ô 4: 8 Bạc
+        25_000L,    // Ô 5: 25 Bạc
+        75_000L,    // Ô 6: 75 Bạc
+        180_000L,   // Ô 7: 180 Bạc
+        420_000L,   // Ô 8: 420 Bạc
+        950_000L    // Ô 9: 950 Bạc
     )
 
     fun soilUpgradeCost(currentLevel: Int): Long = when (currentLevel) {
-        1 -> 3_000L     // 3 Bạc -> Đất cấp 2
-        2 -> 12_000L    // 12 Bạc -> Đất cấp 3
-        3 -> 40_000L    // 40 Bạc -> Đất cấp 4
-        4 -> 150_000L   // 150 Bạc -> Đất cấp 5
+        1 -> 3_000L       // 3 Bạc -> Cấp 2
+        2 -> 12_000L      // 12 Bạc -> Cấp 3
+        3 -> 40_000L      // 40 Bạc -> Cấp 4
+        4 -> 150_000L     // 150 Bạc -> Cấp 5
+        5 -> 350_000L     // 350 Bạc -> Cấp 6
+        6 -> 800_000L     // 800 Bạc -> Cấp 7
+        7 -> 1_800_000L   // 1 Vàng 800 Bạc -> Cấp 8
+        8 -> 4_000_000L   // 4 Vàng -> Cấp 9
+        9 -> 9_000_000L   // 9 Vàng -> Cấp 10
         else -> 0L
+    }
+
+    fun soilSpeedBonusPercent(soilLevel: Int): Int = (soilLevel.coerceIn(1, MAX_SOIL_LEVEL) - 1) * 15
+
+    fun soilSpeedMultiplier(soilLevel: Int): Double = 1.0 + soilSpeedBonusPercent(soilLevel) / 100.0
+
+    fun soilYieldBonus(soilLevel: Int): Int = when {
+        soilLevel >= 10 -> 3
+        soilLevel >= 7 -> 2
+        soilLevel >= 4 -> 1
+        else -> 0
     }
 
     // ==================== CÔNG PHÁP & VÕ KỸ ====================

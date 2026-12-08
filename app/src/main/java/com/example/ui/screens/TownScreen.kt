@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -110,6 +111,7 @@ fun TownScreen(
     onBuySeed: (String, Int) -> Unit,
     onSellCrop: (String, Int) -> Unit,
     onSellAllCrops: () -> Unit,
+    onStartJob: (String) -> Unit,
     onSaveGame: () -> Unit,
     onLoadGame: () -> Unit,
     onExportJson: () -> String,
@@ -136,6 +138,7 @@ fun TownScreen(
             onBuySeed = onBuySeed,
             onSellCrop = onSellCrop,
             onSellAllCrops = onSellAllCrops,
+            onStartJob = onStartJob,
             modifier = modifier
         )
         return
@@ -218,10 +221,10 @@ fun TownScreen(
         }
 
         item {
-            SectionHeader(title = "Cửa Tiệm & Công Trình", trailing = "7 khu vực")
+            SectionHeader(title = "Cửa Tiệm & Công Trình", trailing = "8 khu vực")
         }
 
-        // 7 distinct town buildings
+        // 8 distinct town buildings
         items(TownBuilding.entries, key = { it.name }) { building ->
             val icon = buildingIcon(building)
             val tint = buildingTint(building)
@@ -229,9 +232,11 @@ fun TownScreen(
                 TownBuilding.MARTIAL_HALL -> if (!state.hasJoinedSect) "10 Bạc" else if (state.tuitionCooldownSec <= 0.0) "Lĩnh tháng!" else "Đã nhập môn"
                 TownBuilding.ESTATE -> if (stats.passiveIncomePerSecCopper > 0) "+${GameFormulas.formatCurrencyCompact(stats.passiveIncomePerSecCopper)}/s" else building.badge
                 TownBuilding.MARKET -> if (state.crops.isNotEmpty()) "${state.crops.values.sum()} bán" else building.badge
+                TownBuilding.VILLAGE_JOBS -> if (state.activeJob != null) "Đang làm!" else building.badge
                 else -> building.badge
             }
-            val highlight = (building == TownBuilding.MARTIAL_HALL && (!state.hasJoinedSect || state.tuitionCooldownSec <= 0.0))
+            val highlight = (building == TownBuilding.MARTIAL_HALL && (!state.hasJoinedSect || state.tuitionCooldownSec <= 0.0)) ||
+                (building == TownBuilding.VILLAGE_JOBS && state.activeJob != null)
 
             JadeCard(
                 highlighted = highlight,
@@ -457,6 +462,7 @@ private fun TownBuildingDetailScreen(
     onBuySeed: (String, Int) -> Unit,
     onSellCrop: (String, Int) -> Unit,
     onSellAllCrops: () -> Unit,
+    onStartJob: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -946,6 +952,12 @@ private fun TownBuildingDetailScreen(
                         }
                     }
                 }
+                TownBuilding.VILLAGE_JOBS -> {
+                    villageJobItems(
+                        state = state,
+                        onStartJob = onStartJob
+                    )
+                }
             }
             item { Spacer(Modifier.height(10.dp)) }
         }
@@ -960,6 +972,7 @@ private fun buildingIcon(building: TownBuilding): ImageVector = when (building) 
     TownBuilding.INN -> Icons.Filled.Restaurant
     TownBuilding.ESTATE -> Icons.Filled.Business
     TownBuilding.MARKET -> Icons.Filled.Storefront
+    TownBuilding.VILLAGE_JOBS -> Icons.Filled.WorkHistory
 }
 
 @Composable
@@ -973,5 +986,6 @@ private fun buildingTint(building: TownBuilding): Color {
         TownBuilding.INN -> jade.staminaStart
         TownBuilding.ESTATE -> Color(0xFFD97706)
         TownBuilding.MARKET -> jade.statusSuccess
+        TownBuilding.VILLAGE_JOBS -> Color(0xFF0EA5E9)
     }
 }

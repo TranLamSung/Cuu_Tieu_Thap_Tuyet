@@ -9,14 +9,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -24,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,8 +39,10 @@ import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MartialType
+import com.example.ui.components.GlowingProgressBar
 import com.example.ui.components.JadeCard
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.SectionHeader
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 
@@ -399,6 +407,141 @@ fun LazyListScope.equipmentShopItems(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (realmOk) jade.inkMuted else jade.statusDanger
                 )
+            }
+        }
+    }
+}
+
+fun LazyListScope.villageJobItems(
+    state: GameState,
+    onStartJob: (String) -> Unit
+) {
+    state.activeJob?.let { active ->
+        val def = GameCatalog.jobById(active.jobId)
+        if (def != null) {
+            item {
+                val jade = JadeTheme.colors
+                val prog = (active.elapsedSeconds / def.durationSeconds).toFloat().coerceIn(0f, 1f)
+                val rem = (def.durationSeconds - active.elapsedSeconds).coerceAtLeast(0.0)
+                JadeCard(
+                    highlighted = true,
+                    borderColor = jade.coinGold.copy(alpha = 0.8f),
+                    contentPadding = PaddingValues(13.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.WorkHistory,
+                                contentDescription = null,
+                                tint = jade.coinGold,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Đang làm: ${def.name}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = jade.coinGold
+                            )
+                        }
+                        Text(
+                            text = "+${GameFormulas.formatCurrencyCompact(def.rewardCopper)}",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = jade.statusSuccess
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GlowingProgressBar(
+                        progress = prog,
+                        startColor = jade.coinGold,
+                        endColor = Color(0xFFFDE68A),
+                        height = 16.dp,
+                        showShimmer = true,
+                        labelLeft = "Tự nhận thưởng khi xong",
+                        labelRight = "Còn ${GameFormulas.formatDecimal(rem, 1)}s",
+                        modifier = Modifier.testTag("active_job_progress_bar")
+                    )
+                }
+            }
+        }
+    }
+
+    item {
+        SectionHeader(
+            title = "Bảng Thông Báo Làm Thuê",
+            trailing = "Kiếm tiền & rèn cốt"
+        )
+    }
+
+    items(GameCatalog.villageJobs, key = { it.id }) { job ->
+        val jade = JadeTheme.colors
+        val lockedRealm = state.majorRealm.order < job.minRealm.order
+        val isBusy = state.activeJob != null
+        val enoughStam = state.stamina >= job.staminaCost
+        JadeCard(
+            contentPadding = PaddingValues(12.dp),
+            modifier = Modifier.testTag("job_card_${job.id}")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = job.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (lockedRealm) jade.inkMuted else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = job.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = jade.inkMuted
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Thù lao: ${GameFormulas.formatCurrencyCompact(job.rewardCopper)} • ${job.durationSeconds.toInt()}s • -${job.staminaCost.toInt()} TL • Rèn ${job.statFocus}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                        color = jade.coinGold
+                    )
+                    if (lockedRealm) {
+                        Text(
+                            text = "Yêu cầu: ${job.minRealm.displayName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = jade.statusDanger
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onStartJob(job.id) },
+                    enabled = !lockedRealm && !isBusy && enoughStam,
+                    shape = RectangleShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = jade.glowStart,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = jade.cardElevated,
+                        disabledContentColor = jade.inkMuted
+                    ),
+                    modifier = Modifier.testTag("start_job_${job.id}")
+                ) {
+                    Text(
+                        text = when {
+                            lockedRealm -> "Khóa"
+                            state.activeJob?.jobId == job.id -> "Đang làm"
+                            else -> "Nhận"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }

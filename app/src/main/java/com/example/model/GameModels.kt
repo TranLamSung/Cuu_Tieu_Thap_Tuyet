@@ -371,7 +371,8 @@ enum class TownBuilding(
     EQUIPMENT_SHOP("Thần Binh Phố", "Binh khí, đạo bào, ngọc bội, hài", "Trang bị", "town_equipment_shop"),
     INN("Tửu Quán", "Thưởng trà dùng bữa hồi HP & Thể lực", "Hồi phục", "town_inn"),
     ESTATE("Sản Nghiệp", "Mua thương phố sinh lời mỗi giây", "Thu nhập", "town_estate"),
-    MARKET("Thương Thị", "Bán nông sản & mua linh chủng", "Giao dịch", "town_market")
+    MARKET("Thương Thị", "Bán nông sản & mua linh chủng", "Giao dịch", "town_market"),
+    VILLAGE_JOBS("Làm Thuê Thôn", "Nhận việc quanh làng kiếm tiền & rèn cốt", "Việc làm", "town_village_jobs")
 }
 
 data class CurrencyBreakdown(
@@ -528,7 +529,7 @@ data class GameState(
         get() = majorRealm == MajorRealm.TIEN_THIEN && subRealm == SubRealm.VIEN_MAN
 }
 
-fun defaultFarmPlots(): List<FarmPlot> = List(6) { idx ->
+fun defaultFarmPlots(): List<FarmPlot> = List(GameCatalog.TOTAL_FARM_PLOTS) { idx ->
     FarmPlot(
         index = idx,
         unlocked = idx < 2,

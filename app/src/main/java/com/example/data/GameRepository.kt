@@ -61,7 +61,8 @@ class GameRepository(private val dao: GameSaveDao) {
         val newPlots = parsed.plots.map { plot ->
             val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
             if (seed != null) {
-                plot.copy(elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + elapsedSec))
+                val speedMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel)
+                plot.copy(elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + elapsedSec * speedMult))
             } else plot
         }
         val offlineBizCopper = (computed.passiveIncomePerMinCopper / 60.0) * elapsedSec

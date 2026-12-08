@@ -219,7 +219,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onHarvestPlot = viewModel::harvestPlot,
                                 onHarvestAll = viewModel::harvestAllReady,
                                 onConsumeHerb = viewModel::consumeHerbCrop,
-                                onStartJob = viewModel::startVillageJob,
+                                onSellCrop = viewModel::sellCrop,
+                                onSellAllCrops = viewModel::sellAllCrops,
                                 onGoToMarket = viewModel::jumpToMarket
                             )
 
@@ -241,6 +242,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onBuySeed = viewModel::buySeed,
                                 onSellCrop = viewModel::sellCrop,
                                 onSellAllCrops = viewModel::sellAllCrops,
+                                onStartJob = viewModel::startVillageJob,
                                 onSaveGame = viewModel::saveManualGame,
                                 onLoadGame = viewModel::loadManualGame,
                                 onExportJson = viewModel::exportSaveJson,

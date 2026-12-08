@@ -246,7 +246,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val updatedPlots = current.plots.map { plot ->
                 val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
                 if (seed != null && plot.elapsedSeconds < seed.growSeconds) {
-                    val speedBonus = 1.0 + (plot.soilLevel - seed.requiredSoilLevel).coerceAtLeast(0) * 0.15
+                    val speedBonus = GameCatalog.soilSpeedMultiplier(plot.soilLevel)
                     plot.copy(elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + dt * speedBonus))
                 } else plot
             }
@@ -827,7 +827,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) } ?: return
         if (plot.elapsedSeconds < seed.growSeconds) return
 
-        val bonusYield = if (plot.soilLevel > seed.requiredSoilLevel) 1 else 0
+        val bonusYield = GameCatalog.soilYieldBonus(plot.soilLevel)
         val qty = Random.nextInt(seed.yieldMin, seed.yieldMax + 1) + bonusYield
 
         _state.update { s ->
@@ -841,7 +841,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
-        emitToast("Thu hoạch +$qty ${seed.cropName} vào Kho Linh Điền!")
+        emitToast("Thu hoạch +$qty ${seed.cropName} vào Kho Điền Viên!")
     }
 
     fun harvestAllReady() {
@@ -852,7 +852,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val updatedPlots = current.plots.map { plot ->
             val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
             if (seed != null && plot.elapsedSeconds >= seed.growSeconds) {
-                val bonus = if (plot.soilLevel > seed.requiredSoilLevel) 1 else 0
+                val bonus = GameCatalog.soilYieldBonus(plot.soilLevel)
                 val qty = Random.nextInt(seed.yieldMin, seed.yieldMax + 1) + bonus
                 addedCrops[seed.cropId] = (addedCrops[seed.cropId] ?: 0) + qty
                 harvestedPlots++
