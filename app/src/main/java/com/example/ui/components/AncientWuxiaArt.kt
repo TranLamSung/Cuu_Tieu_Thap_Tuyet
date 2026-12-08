@@ -388,30 +388,73 @@ fun AncientTabIcon(
             }
 
             BottomTab.TOWN -> {
-                // Phường Thị — Classical octagonal street lantern / market plaque
-                drawLine(tint, Offset(w * 0.50f, h * 0.08f), Offset(w * 0.50f, h * 0.20f), sw * 0.9f)
-                // Top & bottom cap bars
-                drawLine(tint, Offset(w * 0.30f, h * 0.21f), Offset(w * 0.70f, h * 0.21f), sw * 1.15f)
-                drawLine(tint, Offset(w * 0.30f, h * 0.72f), Offset(w * 0.70f, h * 0.72f), sw * 1.15f)
-                // Hexagonal-angular lantern body
-                val lantern = Path().apply {
-                    moveTo(w * 0.32f, h * 0.21f)
-                    lineTo(w * 0.68f, h * 0.21f)
-                    lineTo(w * 0.80f, h * 0.465f)
-                    lineTo(w * 0.68f, h * 0.72f)
-                    lineTo(w * 0.32f, h * 0.72f)
-                    lineTo(w * 0.20f, h * 0.465f)
+                // Địa Đồ — La bàn bát quái cổ phong (octagonal compass & diamond needle)
+                val cx = w * 0.50f
+                val cy = h * 0.50f
+                val outerR = this.size.minDimension * 0.43f
+                val innerR = outerR * 0.68f
+
+                // Outer sharp octagon frame
+                val oct = Path()
+                for (i in 0 until 8) {
+                    val a = (i * 45.0 - 22.5) * PI / 180.0
+                    val x = cx + (cos(a) * outerR).toFloat()
+                    val y = cy + (sin(a) * outerR).toFloat()
+                    if (i == 0) oct.moveTo(x, y) else oct.lineTo(x, y)
+                }
+                oct.close()
+                if (selected) drawPath(oct, color = tint.copy(alpha = 0.16f))
+                drawPath(oct, color = tint, style = Stroke(width = sw, join = StrokeJoin.Miter))
+
+                // 4 cardinal compass ticks (Bắc - Đông - Nam - Tây)
+                for (i in 0 until 4) {
+                    val a = (i * 90.0) * PI / 180.0
+                    val sx = cx + (cos(a) * innerR).toFloat()
+                    val sy = cy + (sin(a) * innerR).toFloat()
+                    val ex = cx + (cos(a) * outerR).toFloat()
+                    val ey = cy + (sin(a) * outerR).toFloat()
+                    drawLine(tint, Offset(sx, sy), Offset(ex, ey), sw * 0.85f, StrokeCap.Butt)
+                }
+
+                // Tilted sharp diamond compass needle (NE-SW axis)
+                val needleLen = outerR * 0.68f
+                val needleHalfW = outerR * 0.22f
+                val angle = -45.0 * PI / 180.0
+                val perp = angle + PI / 2.0
+                val tipX = cx + (cos(angle) * needleLen).toFloat()
+                val tipY = cy + (sin(angle) * needleLen).toFloat()
+                val tailX = cx - (cos(angle) * needleLen).toFloat()
+                val tailY = cy - (sin(angle) * needleLen).toFloat()
+                val side1X = cx + (cos(perp) * needleHalfW).toFloat()
+                val side1Y = cy + (sin(perp) * needleHalfW).toFloat()
+                val side2X = cx - (cos(perp) * needleHalfW).toFloat()
+                val side2Y = cy - (sin(perp) * needleHalfW).toFloat()
+
+                // Filled north-east half needle
+                val northHalf = Path().apply {
+                    moveTo(tipX, tipY)
+                    lineTo(side1X, side1Y)
+                    lineTo(side2X, side2Y)
                     close()
                 }
-                if (selected) drawPath(lantern, color = tint.copy(alpha = 0.20f))
-                drawPath(lantern, color = tint, style = Stroke(width = sw, join = StrokeJoin.Miter))
-                // Vertical lantern ribs
-                drawLine(tint.copy(alpha = 0.7f), Offset(w * 0.42f, h * 0.21f), Offset(w * 0.42f, h * 0.72f), sw * 0.6f)
-                drawLine(tint.copy(alpha = 0.7f), Offset(w * 0.58f, h * 0.21f), Offset(w * 0.58f, h * 0.72f), sw * 0.6f)
-                // Tassels below
-                drawLine(tint, Offset(w * 0.50f, h * 0.72f), Offset(w * 0.50f, h * 0.91f), sw * 0.85f)
-                drawLine(tint.copy(alpha = 0.75f), Offset(w * 0.39f, h * 0.72f), Offset(w * 0.37f, h * 0.86f), sw * 0.6f)
-                drawLine(tint.copy(alpha = 0.75f), Offset(w * 0.61f, h * 0.72f), Offset(w * 0.63f, h * 0.86f), sw * 0.6f)
+                drawPath(northHalf, color = tint)
+
+                // Outlined south-west half needle
+                val southHalf = Path().apply {
+                    moveTo(tailX, tailY)
+                    lineTo(side1X, side1Y)
+                    lineTo(side2X, side2Y)
+                    close()
+                }
+                drawPath(southHalf, color = tint, style = Stroke(width = sw * 0.72f, join = StrokeJoin.Miter))
+
+                // Square axle pivot in center
+                val pivot = w * 0.08f
+                drawRect(
+                    color = tint,
+                    topLeft = Offset(cx - pivot / 2f, cy - pivot / 2f),
+                    size = Size(pivot, pivot)
+                )
             }
         }
     }

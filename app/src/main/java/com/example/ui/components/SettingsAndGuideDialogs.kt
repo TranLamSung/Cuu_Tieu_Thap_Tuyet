@@ -10,23 +10,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,11 +40,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,11 +62,11 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Settings Popup opened by tapping the single Gear icon on the top-right of the Header Banner.
- * Contains:
+ * Settings Popup opened by tapping the Bagua Seal button on the top-right of the Header Banner.
+ * Sharp 0dp square classical design:
  * 1. Theme toggle: Sáng (Thủy Mặc) / Tối (Dạ Ngọc)
- * 2. Button to open [Võ Đạo Chí] (7 Major Realms roadmap & cultivation rules)
- * 3. Save / Load / Backup JSON / Reset controls
+ * 2. Button to open [Võ Đạo Chí]
+ * 3. Minimalist square icon-only data actions: Lưu Game, Tải Game, Chơi Lại (JSON backup removed)
  */
 @Composable
 fun SettingsDialog(
@@ -77,21 +76,26 @@ fun SettingsDialog(
     onOpenChronicle: () -> Unit,
     onSaveGame: () -> Unit,
     onLoadGame: () -> Unit,
-    onExportJson: () -> String,
-    onImportJson: (String) -> Boolean,
     onResetGame: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
     val manualSnap = saveSnapshots.find { it.slotKey == GameRepository.SLOT_MANUAL }
     val autoSnap = saveSnapshots.find { it.slotKey == GameRepository.SLOT_AUTOSAVE }
-    var showJsonDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(0.dp),
+        shape = RectangleShape,
+        modifier = Modifier.ancientDoubleFrame(
+            outerColor = jade.borderBright.copy(alpha = 0.72f),
+            innerColor = jade.borderSubtle,
+            cornerAccentColor = jade.accentText,
+            outerWidth = 1.1.dp,
+            inset = 3.dp,
+            cornerLength = 8.dp
+        ),
         icon = {
             BaguaSealIcon(
                 tint = jade.accentText,
@@ -120,9 +124,9 @@ fun SettingsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(0.dp))
+                            .clip(RectangleShape)
                             .background(jade.progressTrack)
-                            .border(0.8.dp, jade.borderSubtle, RoundedCornerShape(0.dp))
+                            .border(0.8.dp, jade.borderSubtle, RectangleShape)
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -156,7 +160,7 @@ fun SettingsDialog(
                         onOpenChronicle()
                     },
                     border = BorderStroke(1.dp, jade.borderBright),
-                    shape = RoundedCornerShape(0.dp),
+                    shape = RectangleShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("open_martial_chronicle_button")
@@ -178,8 +182,8 @@ fun SettingsDialog(
 
                 HorizontalDivider(color = jade.borderSubtle)
 
-                // 3. Save / Load data
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 3. Minimalist square icon-only Save / Load / Reset buttons (no JSON)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Lưu / Tải Dữ Liệu (Tự lưu mỗi 15s)",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -202,112 +206,64 @@ fun SettingsDialog(
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        SquareIconActionButton(
+                            icon = Icons.Filled.Save,
+                            contentDescription = "Lưu Game",
+                            tint = jade.onGlowText,
+                            containerColor = jade.glowStart,
+                            borderColor = jade.borderBright,
+                            cornerAccent = jade.onGlowText.copy(alpha = 0.65f),
+                            enabled = true,
                             onClick = onSaveGame,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = jade.glowStart,
-                                contentColor = jade.onGlowText
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_save_button")
-                        ) {
-                            Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Lưu Game", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(
-                            onClick = onLoadGame,
+                            modifier = Modifier.testTag("settings_save_button")
+                        )
+                        SquareIconActionButton(
+                            icon = Icons.Filled.Download,
+                            contentDescription = "Tải Game",
+                            tint = if (manualSnap != null) jade.accentText else jade.inkMuted,
+                            containerColor = jade.cardElevated,
+                            borderColor = if (manualSnap != null) jade.borderBright else jade.inkMuted.copy(alpha = 0.35f),
+                            cornerAccent = if (manualSnap != null) jade.accentText else jade.inkMuted.copy(alpha = 0.4f),
                             enabled = manualSnap != null,
-                            border = BorderStroke(
-                                0.9.dp,
-                                if (manualSnap != null) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_load_button")
-                        ) {
-                            Icon(
-                                Icons.Filled.Download,
-                                contentDescription = null,
-                                tint = if (manualSnap != null) jade.accentText else jade.inkMuted,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                "Tải Game",
-                                color = if (manualSnap != null) jade.accentText else jade.inkMuted,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { showJsonDialog = true },
-                            border = BorderStroke(0.8.dp, jade.borderSubtle),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                Icons.Filled.Code,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Mã JSON", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.5.sp)
-                        }
-                        OutlinedButton(
+                            onClick = onLoadGame,
+                            modifier = Modifier.testTag("settings_load_button")
+                        )
+                        SquareIconActionButton(
+                            icon = Icons.Filled.RestartAlt,
+                            contentDescription = "Chơi Lại",
+                            tint = jade.statusDanger,
+                            containerColor = jade.statusDanger.copy(alpha = 0.10f),
+                            borderColor = jade.statusDanger.copy(alpha = 0.72f),
+                            cornerAccent = jade.statusDanger,
+                            enabled = true,
                             onClick = { showResetConfirm = true },
-                            border = BorderStroke(0.8.dp, jade.statusDanger.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_reset_button")
-                        ) {
-                            Icon(
-                                Icons.Filled.RestartAlt,
-                                contentDescription = null,
-                                tint = jade.statusDanger,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Chơi Mới", color = jade.statusDanger, fontSize = 11.5.sp)
-                        }
+                            modifier = Modifier.testTag("settings_reset_button")
+                        )
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = RectangleShape
+            ) {
                 Text("Đóng", color = jade.accentText, fontWeight = FontWeight.Bold)
             }
         }
     )
 
-    if (showJsonDialog) {
-        SaveJsonBackupDialog(
-            initialExport = onExportJson(),
-            onDismiss = { showJsonDialog = false },
-            onImport = { raw ->
-                if (onImportJson(raw)) {
-                    showJsonDialog = false
-                    onDismiss()
-                }
-            }
-        )
-    }
-
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(0.dp),
+            shape = RectangleShape,
             title = { Text("Khởi Tạo Hành Trình Mới?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
@@ -322,13 +278,17 @@ fun SettingsDialog(
                         showResetConfirm = false
                         onResetGame()
                     },
+                    shape = RectangleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = jade.statusDanger, contentColor = Color.White)
                 ) {
-                    Text("Khởi Tạo Lại", fontWeight = FontWeight.Bold)
+                    Text("Chơi Lại", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) {
+                TextButton(
+                    onClick = { showResetConfirm = false },
+                    shape = RectangleShape
+                ) {
                     Text("Hủy", color = jade.accentText)
                 }
             }
@@ -336,10 +296,57 @@ fun SettingsDialog(
     }
 }
 
+/**
+ * Crisp 0dp angular square icon-only action button (>= 48dp touch target).
+ */
+@Composable
+private fun SquareIconActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    containerColor: Color,
+    borderColor: Color,
+    cornerAccent: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clip(RectangleShape)
+            .alpha(if (enabled) 1f else 0.45f)
+            .background(containerColor)
+            .ancientDoubleFrame(
+                outerColor = borderColor,
+                innerColor = borderColor.copy(alpha = 0.28f),
+                cornerAccentColor = cornerAccent,
+                outerWidth = 1.1.dp,
+                inset = 3.dp,
+                cornerLength = 6.dp
+            )
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
 @Composable
 private fun ThemeTogglePill(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -347,7 +354,7 @@ private fun ThemeTogglePill(
     val jade = JadeTheme.colors
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(0.dp))
+            .clip(RectangleShape)
             .background(if (selected) jade.glowStart else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -389,7 +396,7 @@ fun MartialChronicleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(0.dp),
+        shape = RectangleShape,
         icon = {
             Icon(
                 imageVector = Icons.Filled.MenuBook,
@@ -419,7 +426,7 @@ fun MartialChronicleDialog(
                 )
                 Surface(
                     color = jade.softSky,
-                    shape = RoundedCornerShape(0.dp),
+                    shape = RectangleShape,
                     border = BorderStroke(0.8.dp, jade.borderSubtle)
                 ) {
                     Column(
@@ -427,7 +434,7 @@ fun MartialChronicleDialog(
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         ChronicleRuleLine("Tiền tệ hệ 1.000: 1.000 Đồng = 1 Bạc • 1.000 Bạc = 1 Vàng.")
-                        ChronicleRuleLine("Nhập môn: Đến Phường Thị → Võ Quán nộp 10 Bạc nhận Bát Đoạn Cẩm và khai mở Khí Huyết ở mức 100.")
+                        ChronicleRuleLine("Nhập môn: Đến Địa Đồ → Võ Quán nộp 10 Bạc nhận Bát Đoạn Cẩm và khai mở Khí Huyết ở mức 100.")
                         ChronicleRuleLine("Nén Khí Huyết (101–999): Mỗi điểm cộng +0.1% vĩnh viễn vào 5 chỉ số căn cốt (tối đa +89.9% ở 999).")
                         ChronicleRuleLine("Quy đổi đột phá: Phàm Nhân → Minh Kình tính theo tỷ lệ 999 Khí Huyết = 1.000 Nội Kình nền tảng.")
                         ChronicleRuleLine("Chu Thiên 9 giây: Bấm Vận Công tốn Thể Lực để tích lũy tài nguyên và tăng độ thuần thục bí tịch.")
@@ -445,7 +452,7 @@ fun MartialChronicleDialog(
                     val isCurrent = realm == currentRealm
                     Surface(
                         color = if (isCurrent) jade.cardElevated else MaterialTheme.colorScheme.background,
-                        shape = RoundedCornerShape(0.dp),
+                        shape = RectangleShape,
                         border = BorderStroke(
                             width = if (isCurrent) 1.2.dp else 0.7.dp,
                             color = if (isCurrent) jade.borderBright else jade.borderSubtle
@@ -495,6 +502,7 @@ fun MartialChronicleDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
+                shape = RectangleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = jade.glowStart,
                     contentColor = jade.onGlowText
@@ -521,70 +529,6 @@ private fun ChronicleRuleLine(text: String) {
             color = MaterialTheme.colorScheme.onSurface
         )
     }
-}
-
-@Composable
-fun SaveJsonBackupDialog(
-    initialExport: String,
-    onDismiss: () -> Unit,
-    onImport: (String) -> Unit
-) {
-    val jade = JadeTheme.colors
-    val clipboard = LocalClipboardManager.current
-    var text by remember { mutableStateOf(initialExport) }
-    var copied by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(0.dp),
-        title = { Text("Sao Lưu / Khôi Phục Mã JSON", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Sao chép mã dưới đây để cất giữ, hoặc dán mã đã lưu rồi bấm Khôi Phục.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    maxLines = 6,
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 10.sp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(initialExport))
-                        copied = true
-                    },
-                    border = BorderStroke(0.8.dp, jade.borderBright),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        if (copied) "Đã sao chép vào bộ nhớ tạm!" else "Sao chép mã lưu hiện tại",
-                        color = jade.accentText
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onImport(text) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = jade.glowStart,
-                    contentColor = jade.onGlowText
-                )
-            ) {
-                Text("Khôi Phục", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Đóng", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    )
 }
 
 fun formatSaveTime(millis: Long): String {

@@ -21,7 +21,7 @@ enum class BottomTab(val title: String, val testTag: String) {
     STATS("Căn Cốt", "tab_stats"),
     HOME("Tiểu Viện", "tab_home"),
     FARM("Linh Điền", "tab_farm"),
-    TOWN("Phường Thị", "tab_town")
+    TOWN("Địa Đồ", "tab_town")
 }
 
 enum class RealmResourceType(

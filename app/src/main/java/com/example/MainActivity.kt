@@ -228,8 +228,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 state = state,
                                 stats = stats,
                                 activeBuilding = activeBuilding,
-                                saveSnapshots = saveSnapshots,
                                 onOpenBuilding = viewModel::openTownBuilding,
+                                onGoToHome = { viewModel.selectTab(BottomTab.HOME) },
                                 onJoinMartialHall = viewModel::joinMartialHall,
                                 onPayMonthlyTuition = viewModel::payMonthlyTuition,
                                 onBuyMartialArt = viewModel::buyMartialArt,
@@ -242,12 +242,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onBuySeed = viewModel::buySeed,
                                 onSellCrop = viewModel::sellCrop,
                                 onSellAllCrops = viewModel::sellAllCrops,
-                                onStartJob = viewModel::startVillageJob,
-                                onSaveGame = viewModel::saveManualGame,
-                                onLoadGame = viewModel::loadManualGame,
-                                onExportJson = viewModel::exportSaveJson,
-                                onImportJson = viewModel::importSaveJson,
-                                onResetGame = viewModel::resetNewGame
+                                onStartJob = viewModel::startVillageJob
                             )
                         }
                     }
@@ -314,8 +309,6 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
             onOpenChronicle = { viewModel.openChronicleDialog(true) },
             onSaveGame = viewModel::saveManualGame,
             onLoadGame = viewModel::loadManualGame,
-            onExportJson = viewModel::exportSaveJson,
-            onImportJson = viewModel::importSaveJson,
             onResetGame = viewModel::resetNewGame,
             onDismiss = { viewModel.openSettingsDialog(false) }
         )
