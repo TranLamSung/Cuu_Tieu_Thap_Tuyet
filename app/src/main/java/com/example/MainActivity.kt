@@ -216,11 +216,10 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onUnlockPlot = viewModel::unlockPlot,
                                 onUpgradeSoil = viewModel::upgradeSoil,
                                 onPlantSeed = viewModel::plantSeed,
+                                onQuickPlantAll = viewModel::quickPlantAll,
                                 onHarvestPlot = viewModel::harvestPlot,
                                 onHarvestAll = viewModel::harvestAllReady,
                                 onConsumeHerb = viewModel::consumeHerbCrop,
-                                onSellCrop = viewModel::sellCrop,
-                                onSellAllCrops = viewModel::sellAllCrops,
                                 onGoToMarket = viewModel::jumpToMarket
                             )
 

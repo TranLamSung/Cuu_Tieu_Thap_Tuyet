@@ -844,6 +844,36 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitToast("Thu hoạch +$qty ${seed.cropName} vào Kho Điền Viên!")
     }
 
+    fun quickPlantAll() {
+        val current = _state.value
+        val emptyUnlocked = current.plots.filter { it.unlocked && it.plantedSeedId == null }
+        if (emptyUnlocked.isEmpty()) {
+            emitToast("Không có ô đất trống nào để gieo hạt.", isPositive = false)
+            return
+        }
+        val remainingSeeds = current.seeds.toMutableMap()
+        val seedsDesc = GameCatalog.seeds.sortedByDescending { it.requiredSoilLevel }
+        var plantedCount = 0
+        val updatedPlots = current.plots.map { plot ->
+            if (!plot.unlocked || plot.plantedSeedId != null) return@map plot
+            val bestSeed = seedsDesc.firstOrNull { seed ->
+                plot.soilLevel >= seed.requiredSoilLevel && (remainingSeeds[seed.id] ?: 0) > 0
+            } ?: return@map plot
+            val rem = (remainingSeeds[bestSeed.id] ?: 0) - 1
+            if (rem <= 0) remainingSeeds.remove(bestSeed.id) else remainingSeeds[bestSeed.id] = rem
+            plantedCount++
+            plot.copy(plantedSeedId = bestSeed.id, elapsedSeconds = 0.0)
+        }
+        if (plantedCount == 0) {
+            emitToast("Không có hạt giống phù hợp cấp đất hiện tại. Ghé Thương Thị mua thêm.", isPositive = false)
+            return
+        }
+        _state.update { s ->
+            s.copy(seeds = remainingSeeds, plots = updatedPlots)
+        }
+        emitToast("Đã gieo nhanh $plantedCount ô linh điền!")
+    }
+
     fun harvestAllReady() {
         val current = _state.value
         var harvestedPlots = 0
@@ -860,53 +890,98 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 plot.copy(plantedSeedId = null, elapsedSeconds = 0.0)
             } else plot
         }
-        if (harvestedPlots == 0) return
+        if (harvestedPlots == 0) {
+            emitToast("Chưa có linh thảo nào chín để thu hoạch.", isPositive = false)
+            return
+        }
         _state.update { s ->
             val nextCrops = s.crops.toMutableMap()
             addedCrops.forEach { (id, q) -> nextCrops[id] = (nextCrops[id] ?: 0) + q }
             s.copy(crops = nextCrops, plots = updatedPlots)
         }
-        emitToast("Đã thu hoạch $harvestedPlots mẫu (+$totalItems nông sản)!")
+        emitToast("Đã thu hoạch $harvestedPlots ô (+$totalItems linh dược)!")
     }
 
     fun consumeHerbCrop(cropId: String) {
         val seed = GameCatalog.seedByCropId(cropId) ?: return
-        if (!seed.isHerb || seed.qiBloodEatGain <= 0.0) return
         val current = _state.value
         val qty = current.crops[cropId] ?: 0
         if (qty <= 0) return
 
-        if (current.majorRealm == MajorRealm.PHAM_NHAN && !current.isQiBloodUnlocked) {
+        val hasVitals = seed.restoreFullVitals || seed.hpRestore > 0.0 || seed.staminaRestore > 0.0
+        val hasStatBoost = seed.statBoost.strength > 0 || seed.statBoost.vitality > 0 ||
+            seed.statBoost.agility > 0 || seed.statBoost.spirit > 0 || seed.statBoost.comprehension > 0
+        val qiUnlocked = current.isQiBloodUnlocked
+
+        if (!qiUnlocked && !hasVitals && !hasStatBoost) {
             emitToast("Chưa nhập môn Võ Quán nên chưa thể hấp thu Khí Huyết từ dược liệu.", isPositive = false)
             return
         }
 
         _state.update { s ->
-            val stats = GameFormulas.computeStats(s)
+            val cap = s.majorRealm.baseStatCap
+            val nextBase = if (hasStatBoost) {
+                StatBlock(
+                    strength = min(cap, s.baseStats.strength + seed.statBoost.strength),
+                    vitality = min(cap, s.baseStats.vitality + seed.statBoost.vitality),
+                    agility = min(cap, s.baseStats.agility + seed.statBoost.agility),
+                    spirit = min(cap, s.baseStats.spirit + seed.statBoost.spirit),
+                    comprehension = min(cap, s.baseStats.comprehension + seed.statBoost.comprehension)
+                )
+            } else s.baseStats
+
+            val tempState = s.copy(baseStats = nextBase)
+            val stats = GameFormulas.computeStats(tempState)
             val nextCrops = s.crops.toMutableMap().apply {
                 val rem = (this[cropId] ?: 0) - 1
                 if (rem <= 0) remove(cropId) else this[cropId] = rem
             }
-            val nextQi = if (s.majorRealm == MajorRealm.PHAM_NHAN) {
+
+            val nextQi = if (s.majorRealm == MajorRealm.PHAM_NHAN && s.isQiBloodUnlocked) {
                 min(GameCatalog.PHAM_NHAN_MAX_QI_BLOOD, s.qiBlood + seed.qiBloodEatGain)
             } else s.qiBlood
             val nextInternal = if (s.activeResourceType == RealmResourceType.INTERNAL_FORCE) {
-                s.internalForce + seed.qiBloodEatGain * 0.08
+                s.internalForce + seed.qiBloodEatGain * 0.12
             } else s.internalForce
-            val hpHeal = seed.qiBloodEatGain * 0.8
-            s.copy(
+            val nextTransform = if (s.activeResourceType == RealmResourceType.TRANSFORM_FORCE) {
+                s.transformForce + seed.qiBloodEatGain * 0.06
+            } else s.transformForce
+            val nextTrueQi = if (s.activeResourceType == RealmResourceType.TRUE_QI) {
+                s.trueQi + seed.qiBloodEatGain * 0.04
+            } else s.trueQi
+
+            val nextHp = if (seed.restoreFullVitals) stats.maxHp else min(stats.maxHp, s.hp + seed.hpRestore)
+            val nextStam = if (seed.restoreFullVitals) stats.maxStamina else min(stats.maxStamina, s.stamina + seed.staminaRestore)
+
+            tempState.copy(
                 crops = nextCrops,
                 qiBlood = nextQi,
                 internalForce = nextInternal,
-                hp = min(stats.maxHp, s.hp + hpHeal)
+                transformForce = nextTransform,
+                trueQi = nextTrueQi,
+                hp = nextHp,
+                stamina = nextStam
             )
         }
-        val gainMsg = if (current.majorRealm == MajorRealm.PHAM_NHAN) {
-            "+${GameFormulas.formatDecimal(seed.qiBloodEatGain, 0)} Khí Huyết"
+
+        val effects = mutableListOf<String>()
+        if (seed.restoreFullVitals) {
+            effects += "hồi đầy Sinh/Thể Lực"
         } else {
-            "hồi Sinh Lực & bổ trợ kình lực"
+            if (seed.hpRestore > 0.0) effects += "+${seed.hpRestore.toInt()} HP"
+            if (seed.staminaRestore > 0.0) effects += "+${seed.staminaRestore.toInt()} TL"
         }
-        emitToast("Dùng 1 ${seed.cropName}: $gainMsg!")
+        if (seed.qiBloodEatGain > 0.0 && qiUnlocked) {
+            effects += when (current.activeResourceType) {
+                RealmResourceType.QI_BLOOD -> "+${GameFormulas.formatDecimal(seed.qiBloodEatGain, 0)} Khí Huyết"
+                RealmResourceType.INTERNAL_FORCE -> "+${GameFormulas.formatDecimal(seed.qiBloodEatGain * 0.12, 1)} Nội Kình"
+                RealmResourceType.TRANSFORM_FORCE -> "+${GameFormulas.formatDecimal(seed.qiBloodEatGain * 0.06, 1)} Hóa Kình"
+                RealmResourceType.TRUE_QI -> "+${GameFormulas.formatDecimal(seed.qiBloodEatGain * 0.04, 1)} Chân Khí"
+                RealmResourceType.LOCKED -> ""
+            }
+        }
+        if (hasStatBoost) effects += "tăng căn cốt"
+        emitToast("Dùng 1 ${seed.cropName}: ${effects.filter { it.isNotBlank() }.joinToString(", ")}!")
     }
 
     fun startVillageJob(jobId: String) {

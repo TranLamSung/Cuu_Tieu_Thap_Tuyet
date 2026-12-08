@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -439,11 +440,90 @@ fun MartialChronicleDialog(
                         ChronicleRuleLine("Quy đổi đột phá: Phàm Nhân → Minh Kình tính theo tỷ lệ 999 Khí Huyết = 1.000 Nội Kình nền tảng.")
                         ChronicleRuleLine("Chu Thiên 9 giây: Bấm Vận Công tốn Thể Lực để tích lũy tài nguyên và tăng độ thuần thục bí tịch.")
                         ChronicleRuleLine("Tự Động treo máy: Dùng Vàng mua thời gian tự vận công (1 Vàng = 60 giây), có thể tạm dừng bảo lưu.")
+                        ChronicleRuleLine("Bộ Trang Bị (6 ô): Mặc đủ 2 / 4 / 6 món cùng Bộ (Thanh Phong, Hàn Thiết, Lưu Vân Cửu Tiêu) để kích hoạt cộng hưởng.")
                     }
                 }
 
                 Text(
-                    text = "II. Lộ Trình Thất Đại Cảnh Giới",
+                    text = "II. Ý Nghĩa Ngũ Đại Căn Cốt",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Surface(
+                    color = jade.softSky,
+                    shape = RectangleShape,
+                    border = BorderStroke(0.8.dp, jade.borderSubtle)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ChronicleRuleLine("Sức Mạnh: Tăng uy lực ngoại công & quyền cước thực chiến.")
+                        ChronicleRuleLine("Thể Chất: Tăng Sinh Lực tối đa (+6 HP/điểm) & sức bền gân cốt.")
+                        ChronicleRuleLine("Thân Pháp: Tăng Thể Lực tối đa (+3 TL/điểm) & độ linh hoạt né tránh.")
+                        ChronicleRuleLine("Tinh Thần: Tăng hiệu suất vận công chu thiên (+1.5%/điểm).")
+                        ChronicleRuleLine("Ngộ Tính: Tăng tốc lĩnh ngộ bí tịch & hiệu suất chu thiên (+2.5%/điểm).")
+                    }
+                }
+
+                Text(
+                    text = "III. Cơ Chế Khóa Trần Căn Cốt",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Surface(
+                    color = jade.progressTrack,
+                    shape = RectangleShape,
+                    border = BorderStroke(0.8.dp, jade.coinGold.copy(alpha = 0.55f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Mỗi Đại Cảnh Giới giới hạn mức trần tối đa của 5 chỉ số gốc (khởi đầu Trần 10 tại Phàm Nhân, hiển thị dạng Gốc (+Cộng Thêm)). Đột phá lên Đại Cảnh Giới mới sẽ tự động mở khóa trần cao hơn. Phần cộng thêm từ Võ Học, Bí Tịch Viên Mãn, Trang Bị, Bộ Trang Bị và Nén Khí Huyết không bị khóa trần.",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 11.2.sp,
+                                lineHeight = 15.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        MajorRealm.entries.forEach { realm ->
+                            val isCurrent = realm == currentRealm
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (isCurrent) jade.cardElevated else Color.Transparent)
+                                    .padding(horizontal = 6.dp, vertical = 2.5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isCurrent) "▶ ${realm.displayName}" else realm.displayName,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = if (isCurrent) jade.coinGold else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Trần ${realm.baseStatCap}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = WuxiaMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = if (isCurrent) jade.coinGold else jade.accentText
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "IV. Lộ Trình Thất Đại Cảnh Giới",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )

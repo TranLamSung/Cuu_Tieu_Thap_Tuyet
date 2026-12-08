@@ -166,7 +166,7 @@ internal fun MasteryStageProgressBar(
  * Draws a subtle sharp vertical scrollbar track & thumb on the right edge of a [LazyColumn]
  * whenever its content exceeds the visible fixed-height viewport.
  */
-private fun Modifier.sharpVerticalScrollbar(
+internal fun Modifier.sharpVerticalScrollbar(
     listState: LazyListState,
     trackColor: Color,
     thumbColor: Color,
@@ -616,7 +616,7 @@ internal fun CompactStatChip(
 }
 
 @Composable
-private fun SharpDialogCloseButton(
+internal fun SharpDialogCloseButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {

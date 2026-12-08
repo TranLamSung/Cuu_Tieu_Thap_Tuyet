@@ -93,40 +93,38 @@ fun MartialArtsScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val availH = if (maxHeight != Dp.Infinity) maxHeight else 520.dp
-        val isTight = availH < 485.dp
-        val isTall = availH >= 545.dp
+        val isUltraTight = availH < 460.dp
+        val isTight = availH < 530.dp
+        val isTall = availH >= 570.dp
 
         val outerVertPad = when {
-            isTight -> 4.dp
-            isTall -> 8.dp
+            isUltraTight -> 2.dp
+            isTight -> 3.dp
             else -> 6.dp
         }
         val sectionGap = when {
-            isTight -> 4.dp
-            isTall -> 9.dp
-            else -> 6.dp
+            isUltraTight -> 5.dp
+            isTight -> 7.dp
+            else -> 9.dp
         }
-        val headerGap = if (isTight) 2.dp else 3.dp
+        val headerGap = if (isUltraTight) 2.dp else 3.dp
         val slotHeight = when {
-            isTight -> 92.dp
-            isTall -> 114.dp
-            else -> 102.dp
+            isUltraTight -> 78.dp
+            isTight -> 88.dp
+            isTall -> 106.dp
+            else -> 96.dp
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = outerVertPad),
-            verticalArrangement = if (isTall) {
-                Arrangement.SpaceBetween
-            } else {
-                Arrangement.spacedBy(sectionGap)
-            }
+            verticalArrangement = Arrangement.spacedBy(sectionGap)
         ) {
-            // ==================== PHẦN 1: VÕ HỌC ĐANG TU LUYỆN (50% - 50%) ====================
+            // ==================== PHẦN 1: VÕ HỌC (50% - 50%) ====================
             Column(modifier = Modifier.fillMaxWidth()) {
                 CompactMartialSectionHeader(
-                    title = "Võ Học Đang Tu Luyện",
+                    title = "Võ Học",
                     trailing = "2 Ô Chủ Tu",
                     compact = isTight
                 )
@@ -507,7 +505,7 @@ private fun InsightPavilionCard(
     }
     val def = equippedId?.let { GameCatalog.martialArtById(it) }
     val owned = equippedId?.let { state.ownedMartialArts[it] }
-    val innerSpacing = if (compact) 5.dp else 7.dp
+    val innerSpacing = if (compact) 3.5.dp else 5.5.dp
 
     Box(
         modifier = Modifier
@@ -524,7 +522,7 @@ private fun InsightPavilionCard(
                 inset = 2.5.dp,
                 cornerLength = 6.dp
             )
-            .padding(horizontal = 10.dp, vertical = if (compact) 7.dp else 9.dp)
+            .padding(horizontal = 10.dp, vertical = if (compact) 5.dp else 7.5.dp)
             .testTag("insight_pavilion")
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(innerSpacing)) {
@@ -714,7 +712,7 @@ private fun InsightPavilionCard(
                     accentColor = def.rarity.color,
                     stageLabel = "${stage.label} (${stage.percentTotal}%)",
                     valueLabel = "${GameFormulas.formatDecimal(owned.masteryXp, 0)} / 1000",
-                    height = if (compact) 19.dp else 20.dp
+                    height = if (compact) 16.dp else 19.dp
                 )
 
                 JadeGlowButton(
@@ -749,7 +747,7 @@ private fun InsightSwitchTab(
     val jade = JadeTheme.colors
     Box(
         modifier = modifier
-            .height(if (compact) 28.dp else 31.dp)
+            .height(if (compact) 25.dp else 29.dp)
             .background(
                 color = if (selected) jade.glowStart.copy(alpha = 0.22f) else jade.progressTrack.copy(alpha = 0.65f),
                 shape = RectangleShape
@@ -810,7 +808,7 @@ private fun PermanentAttributesSummaryBar(
                 contentDescription = "Tổng thuộc tính vĩnh viễn, ${summary.completedSetIds.size} trên ${GameCatalog.martialSets.size} bộ đủ. Chạm để xem chi tiết các bộ võ học."
             }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = if (compact) 6.dp else 8.dp)
+            .padding(horizontal = 10.dp, vertical = if (compact) 5.dp else 7.dp)
             .testTag("permanent_stats_summary_bar")
     ) {
         // Outer Row centers the right progress badge vertically across the ENTIRE card

@@ -1,0 +1,1288 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.model.ActiveEquipmentSetInfo
+import com.example.model.ComputedStats
+import com.example.model.ConsumableDef
+import com.example.model.EquipmentDef
+import com.example.model.EquipmentSetDef
+import com.example.model.EquipmentSlot
+import com.example.model.GameCatalog
+import com.example.model.GameFormulas
+import com.example.model.GameState
+import com.example.model.RegenBreakdown
+import com.example.model.StatBlock
+import com.example.ui.components.ancientDoubleFrame
+import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.WuxiaDisplayFamily
+import com.example.ui.theme.WuxiaMonoFamily
+import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+internal enum class StatType {
+    STRENGTH,
+    VITALITY,
+    AGILITY,
+    SPIRIT,
+    COMPREHENSION
+}
+
+internal enum class RegenPopupKind {
+    HP,
+    STAMINA
+}
+
+internal data class StatRowData(
+    val type: StatType,
+    val name: String,
+    val hint: String,
+    val base: Int,
+    val bonus: Int,
+    val icon: ImageVector,
+    val color: Color
+)
+
+internal data class StatSourceBreakdown(
+    val base: Int,
+    val rawBase: Int,
+    val statCap: Int,
+    val fromMartialActive: Int,
+    val fromMartialPermanent: Int,
+    val fromEquipment: Int,
+    val fromEquipmentSet: Int,
+    val fromQiBlood: Int,
+    val qiBloodPercentBonus: Double
+) {
+    val totalBonus: Int
+        get() = fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromQiBlood
+
+    val total: Int
+        get() = base + totalBonus
+}
+
+private fun StatBlock.valueOf(type: StatType): Int = when (type) {
+    StatType.STRENGTH -> strength
+    StatType.VITALITY -> vitality
+    StatType.AGILITY -> agility
+    StatType.SPIRIT -> spirit
+    StatType.COMPREHENSION -> comprehension
+}
+
+/**
+ * Mirrors [GameFormulas.computeStats] line-for-line so every stat breakdown popup sums accurately
+ * to `stats.total.<stat>`.
+ */
+internal fun computeStatSourceBreakdown(
+    state: GameState,
+    stats: ComputedStats,
+    statType: StatType
+): StatSourceBreakdown {
+    val cap = state.majorRealm.baseStatCap
+    val rawBase = state.baseStats.valueOf(statType)
+    val clampedBase = min(rawBase, cap)
+
+    var fromEquipment = 0
+    val eqCountBySet = mutableMapOf<String, Int>()
+    state.equippedBySlot.values.forEach { eqId ->
+        GameCatalog.equipmentById(eqId)?.let { eq ->
+            fromEquipment += eq.statBonus.valueOf(statType)
+            eq.setId?.let { setId ->
+                eqCountBySet[setId] = (eqCountBySet[setId] ?: 0) + 1
+            }
+        }
+    }
+
+    var fromEquipmentSet = 0
+    GameCatalog.equipmentSets.forEach { setDef ->
+        val count = eqCountBySet[setDef.id] ?: 0
+        if (count > 0) {
+            setDef.tiers.forEach { tier ->
+                if (count >= tier.requiredCount) {
+                    fromEquipmentSet += tier.statBonus.valueOf(statType)
+                }
+            }
+        }
+    }
+
+    val permMastery = stats.permanentMasterySummary
+    val fromMartialPermanent = permMastery.statBonus.valueOf(statType)
+
+    var fromMartialActive = 0
+    val equippedMartialIds = state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
+        state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS)
+    equippedMartialIds.forEach { artId ->
+        if (artId in permMastery.masteredArtIds) return@forEach
+        val def = GameCatalog.martialArtById(artId) ?: return@forEach
+        val owned = state.ownedMartialArts[artId] ?: return@forEach
+        val stageMult = GameFormulas.masteryStage(owned.masteryXp).multiplier
+        fromMartialActive += (def.statBonus.valueOf(statType) * (0.8 + 0.2 * stageMult)).roundToInt()
+    }
+
+    val qiPct = stats.qiBloodPercentBonus
+    val fromQiBlood = floor(clampedBase * (qiPct / 100.0)).toInt()
+
+    return StatSourceBreakdown(
+        base = clampedBase,
+        rawBase = rawBase,
+        statCap = cap,
+        fromMartialActive = fromMartialActive,
+        fromMartialPermanent = fromMartialPermanent,
+        fromEquipment = fromEquipment,
+        fromEquipmentSet = fromEquipmentSet,
+        fromQiBlood = fromQiBlood,
+        qiBloodPercentBonus = qiPct
+    )
+}
+
+/**
+ * Aggregates all currently unlocked 2/4/6 equipment set tier bonuses into concise abbreviated chips
+ * (matching `buildPermanentStatBadges` from Tab Tàng Kinh).
+ */
+internal fun buildActiveEquipmentSetBadges(activeSets: List<ActiveEquipmentSetInfo>): List<String> {
+    var statSum = StatBlock()
+    var maxHp = 0.0
+    var maxStam = 0.0
+    var hpRegen = 0.0
+    var stamRegen = 0.0
+
+    activeSets.forEach { info ->
+        info.setDef.tiers.forEach { tier ->
+            if (info.equippedCount >= tier.requiredCount) {
+                statSum += tier.statBonus
+                maxHp += tier.maxHpBonus
+                maxStam += tier.maxStaminaBonus
+                hpRegen += tier.hpRegenBonus
+                stamRegen += tier.staminaRegenBonus
+            }
+        }
+    }
+
+    val badges = mutableListOf<String>()
+    if (statSum.strength > 0) badges += "SM +${statSum.strength}"
+    if (statSum.vitality > 0) badges += "TC +${statSum.vitality}"
+    if (statSum.agility > 0) badges += "TP +${statSum.agility}"
+    if (statSum.spirit > 0) badges += "TT +${statSum.spirit}"
+    if (statSum.comprehension > 0) badges += "NT +${statSum.comprehension}"
+    if (maxHp > 0.0) badges += "HP +${maxHp.toInt()}"
+    if (maxStam > 0.0) badges += "TL +${maxStam.toInt()}"
+    if (hpRegen > 0.0) badges += "Hồi HP +${GameFormulas.formatDecimal(hpRegen, 2)}/s"
+    if (stamRegen > 0.0) badges += "Hồi TL +${GameFormulas.formatDecimal(stamRegen, 2)}/s"
+    return badges
+}
+
+// ==================== POPUP 1: NGUỒN CHỈ SỐ CĂN CỐT ====================
+
+@Composable
+internal fun StatSourceDialog(
+    row: StatRowData,
+    breakdown: StatSourceBreakdown,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val qiPctLabel = if (breakdown.qiBloodPercentBonus > 0.0) {
+        "Từ Nén Khí Huyết (+${GameFormulas.formatDecimal(breakdown.qiBloodPercentBonus, 1)}%)"
+    } else {
+        "Từ Nén Khí Huyết"
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RectangleShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .ancientDoubleFrame(
+                    outerColor = row.color.copy(alpha = 0.85f),
+                    innerColor = row.color.copy(alpha = 0.30f),
+                    cornerAccentColor = row.color,
+                    outerWidth = 1.2.dp,
+                    inset = 3.dp,
+                    cornerLength = 8.dp
+                )
+                .testTag("stat_source_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = row.icon,
+                            contentDescription = null,
+                            tint = row.color,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Nguồn ${row.name}",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    SharpDialogCloseButton(onClick = onDismiss)
+                }
+
+                Text(
+                    text = row.hint,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+                    color = jade.inkMuted
+                )
+
+                Surface(
+                    color = jade.progressTrack,
+                    shape = RectangleShape,
+                    border = BorderStroke(0.8.dp, jade.borderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatSourceRow(
+                            label = "Chỉ số gốc (Trần ${breakdown.statCap})",
+                            value = breakdown.base,
+                            isPrefixPlus = false,
+                            accent = MaterialTheme.colorScheme.onSurface
+                        )
+                        StatSourceRow(
+                            label = "Từ Võ Học đang tu",
+                            value = breakdown.fromMartialActive,
+                            isPrefixPlus = true,
+                            accent = jade.accentText
+                        )
+                        StatSourceRow(
+                            label = "Từ Bí Tịch Viên Mãn & Bộ",
+                            value = breakdown.fromMartialPermanent,
+                            isPrefixPlus = true,
+                            accent = jade.coinGold
+                        )
+                        StatSourceRow(
+                            label = "Từ Trang Bị",
+                            value = breakdown.fromEquipment,
+                            isPrefixPlus = true,
+                            accent = jade.accentText
+                        )
+                        StatSourceRow(
+                            label = "Từ Bộ Trang Bị",
+                            value = breakdown.fromEquipmentSet,
+                            isPrefixPlus = true,
+                            accent = jade.coinGold
+                        )
+                        StatSourceRow(
+                            label = qiPctLabel,
+                            value = breakdown.fromQiBlood,
+                            isPrefixPlus = true,
+                            accent = jade.coinGold
+                        )
+                        HorizontalDivider(color = jade.borderSubtle, thickness = 0.8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Tổng cộng",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (breakdown.totalBonus > 0) {
+                                    "${breakdown.total}  (${breakdown.base} +${breakdown.totalBonus})"
+                                } else {
+                                    "${breakdown.total}"
+                                },
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = row.color
+                            )
+                        }
+                    }
+                }
+
+                if (breakdown.rawBase > breakdown.statCap) {
+                    Text(
+                        text = "* Gốc tích lũy ${breakdown.rawBase} đang bị khóa ở trần ${breakdown.statCap}. Đột phá Đại Cảnh Giới để giải phong.",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 14.sp),
+                        color = jade.coinGold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RectangleShape,
+                    border = BorderStroke(0.9.dp, jade.borderBright),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Đóng", color = jade.accentText, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatSourceRow(
+    label: String,
+    value: Int,
+    isPrefixPlus: Boolean,
+    accent: Color
+) {
+    val jade = JadeTheme.colors
+    val valueText = if (isPrefixPlus) "+$value" else "$value"
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = valueText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = WuxiaMonoFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = if (value > 0 || !isPrefixPlus) accent else jade.inkMuted
+        )
+    }
+}
+
+// ==================== POPUP 2: NGUỒN HỒI PHỤC ====================
+
+@Composable
+internal fun RegenSourceDialog(
+    kind: RegenPopupKind,
+    breakdown: RegenBreakdown,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val isHp = kind == RegenPopupKind.HP
+    val title = if (isHp) "Nguồn Hồi Sinh Lực" else "Nguồn Hồi Thể Lực"
+    val accent = if (isHp) jade.hpEnd else jade.staminaEnd
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RectangleShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .ancientDoubleFrame(
+                    outerColor = accent.copy(alpha = 0.85f),
+                    innerColor = accent.copy(alpha = 0.30f),
+                    cornerAccentColor = accent,
+                    outerWidth = 1.2.dp,
+                    inset = 3.dp,
+                    cornerLength = 8.dp
+                )
+                .testTag("regen_source_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = if (isHp) Icons.Filled.Favorite else Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    SharpDialogCloseButton(onClick = onDismiss)
+                }
+
+                Surface(
+                    color = jade.progressTrack,
+                    shape = RectangleShape,
+                    border = BorderStroke(0.8.dp, jade.borderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        RegenSourceRow("Chỉ số gốc", breakdown.base, isPrefixPlus = false, accent = MaterialTheme.colorScheme.onSurface)
+                        RegenSourceRow("Từ Võ Học đang tu", breakdown.fromMartialActive, isPrefixPlus = true, accent = jade.accentText)
+                        RegenSourceRow("Từ Bí Tịch Viên Mãn & Bộ", breakdown.fromMartialPermanent, isPrefixPlus = true, accent = jade.coinGold)
+                        RegenSourceRow("Từ Trang Bị", breakdown.fromEquipment, isPrefixPlus = true, accent = jade.accentText)
+                        RegenSourceRow("Từ Bộ Trang Bị", breakdown.fromEquipmentSet, isPrefixPlus = true, accent = jade.coinGold)
+                        RegenSourceRow("Từ Cảnh Giới", breakdown.fromRealm, isPrefixPlus = true, accent = jade.inkMuted)
+                        HorizontalDivider(color = jade.borderSubtle, thickness = 0.8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Tổng cộng",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${GameFormulas.formatDecimal(breakdown.total, 2)}/s",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = accent
+                            )
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RectangleShape,
+                    border = BorderStroke(0.9.dp, jade.borderBright),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Đóng", color = jade.accentText, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegenSourceRow(
+    label: String,
+    value: Double,
+    isPrefixPlus: Boolean,
+    accent: Color
+) {
+    val jade = JadeTheme.colors
+    val formatted = GameFormulas.formatDecimal(value, 2)
+    val valueText = if (isPrefixPlus) "+$formatted/s" else "$formatted/s"
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = valueText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = WuxiaMonoFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = if (value > 0.0 || !isPrefixPlus) accent else jade.inkMuted
+        )
+    }
+}
+
+// ==================== POPUP 3: DANH SÁCH BỘ TRANG BỊ VÕ LÂM ====================
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun EquipmentSetsCatalogDialog(
+    state: GameState,
+    activeSets: List<ActiveEquipmentSetInfo>,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val equippedIds = remember(state.equippedBySlot) { state.equippedBySlot.values.toSet() }
+    val activeBadges = remember(activeSets) { buildActiveEquipmentSetBadges(activeSets) }
+    val unlockedSetCount = remember(activeSets) {
+        activeSets.count { info -> info.setDef.tiers.any { info.equippedCount >= it.requiredCount } }
+    }
+    val piecesBySet = remember {
+        GameCatalog.equipmentSets.associate { setDef ->
+            setDef.id to GameCatalog.equipments
+                .filter { it.setId == setDef.id }
+                .sortedBy { it.slot.ordinal }
+        }
+    }
+    val listState = rememberLazyListState()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val listViewportHeight = if (maxHeight != Dp.Infinity) {
+                (maxHeight * 0.62f).coerceIn(280.dp, 490.dp)
+            } else {
+                390.dp
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .ancientDoubleFrame(
+                        outerColor = jade.coinGold.copy(alpha = 0.85f),
+                        innerColor = jade.borderBright.copy(alpha = 0.35f),
+                        cornerAccentColor = jade.coinGold,
+                        outerWidth = 1.25.dp,
+                        inset = 3.dp,
+                        cornerLength = 9.dp
+                    )
+                    .testTag("equipment_sets_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = jade.coinGold,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Kích Hoạt Bộ Trang Bị",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = WuxiaDisplayFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = jade.coinGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "$unlockedSetCount/${GameCatalog.equipmentSets.size} bộ đang kích hoạt cộng hưởng",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = WuxiaMonoFamily,
+                                        fontSize = 10.sp
+                                    ),
+                                    color = jade.inkMuted
+                                )
+                            }
+                        }
+                        SharpDialogCloseButton(onClick = onDismiss)
+                    }
+
+                    // Active total badges
+                    if (activeBadges.isNotEmpty()) {
+                        Surface(
+                            color = jade.cardElevated,
+                            shape = RectangleShape,
+                            border = BorderStroke(0.8.dp, jade.coinGold.copy(alpha = 0.50f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                activeBadges.forEach { badge ->
+                                    CompactStatChip(text = badge)
+                                }
+                            }
+                        }
+                    }
+
+                    // Fixed-height scrollable list of all equipment sets
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(listViewportHeight)
+                            .border(0.8.dp, jade.borderSubtle, RectangleShape)
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.55f), RectangleShape)
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .sharpVerticalScrollbar(
+                                    listState = listState,
+                                    trackColor = jade.borderSubtle.copy(alpha = 0.45f),
+                                    thumbColor = jade.coinGold.copy(alpha = 0.8f),
+                                    width = 3.dp
+                                ),
+                            contentPadding = PaddingValues(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(GameCatalog.equipmentSets, key = { it.id }) { setDef ->
+                                val pieces = piecesBySet[setDef.id].orEmpty()
+                                val equippedCount = pieces.count { it.id in equippedIds }
+                                EquipmentSetCatalogCard(
+                                    setDef = setDef,
+                                    pieces = pieces,
+                                    equippedIds = equippedIds,
+                                    ownedIds = state.ownedEquipmentIds,
+                                    equippedCount = equippedCount
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RectangleShape,
+                        border = BorderStroke(0.9.dp, jade.borderBright),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Đóng", color = jade.accentText, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EquipmentSetCatalogCard(
+    setDef: EquipmentSetDef,
+    pieces: List<EquipmentDef>,
+    equippedIds: Set<String>,
+    ownedIds: Set<String>,
+    equippedCount: Int
+) {
+    val jade = JadeTheme.colors
+    val hasUnlockedTier = setDef.tiers.any { equippedCount >= it.requiredCount }
+    val totalPieces = pieces.size.coerceAtLeast(6)
+    val setRarityColor = pieces.firstOrNull()?.rarity?.color ?: jade.accentText
+
+    Surface(
+        color = if (hasUnlockedTier) jade.cardElevated else MaterialTheme.colorScheme.surface,
+        shape = RectangleShape,
+        border = BorderStroke(
+            width = if (hasUnlockedTier) 1.1.dp else 0.8.dp,
+            color = if (hasUnlockedTier) jade.coinGold.copy(alpha = 0.78f) else jade.borderSubtle
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = setDef.name,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = if (hasUnlockedTier) jade.coinGold else setRarityColor,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    color = if (hasUnlockedTier) jade.coinGold.copy(alpha = 0.16f) else jade.progressTrack,
+                    shape = RectangleShape,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (hasUnlockedTier) jade.coinGold else jade.borderSubtle
+                    )
+                ) {
+                    Text(
+                        text = "$equippedCount/$totalPieces món",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        ),
+                        color = if (hasUnlockedTier) jade.coinGold else jade.inkMuted,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            // 6 member pieces (2 columns x 3 rows)
+            if (pieces.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    pieces.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            pair.forEach { piece ->
+                                val isEq = piece.id in equippedIds
+                                val isOwned = piece.id in ownedIds
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .background(
+                                            color = when {
+                                                isEq -> jade.softSky.copy(alpha = 0.65f)
+                                                isOwned -> jade.progressTrack.copy(alpha = 0.85f)
+                                                else -> jade.progressTrack.copy(alpha = 0.42f)
+                                            },
+                                            shape = RectangleShape
+                                        )
+                                        .border(
+                                            width = if (isEq) 0.9.dp else 0.6.dp,
+                                            color = when {
+                                                isEq -> jade.statusSuccess
+                                                isOwned -> jade.borderBright.copy(alpha = 0.55f)
+                                                else -> jade.borderSubtle
+                                            },
+                                            shape = RectangleShape
+                                        )
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isEq) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                            contentDescription = null,
+                                            tint = when {
+                                                isEq -> jade.statusSuccess
+                                                isOwned -> jade.accentText
+                                                else -> jade.inkMuted.copy(alpha = 0.55f)
+                                            },
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = piece.name,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (isEq) FontWeight.Bold else FontWeight.Medium,
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 13.sp
+                                                ),
+                                                color = when {
+                                                    isEq -> MaterialTheme.colorScheme.onSurface
+                                                    isOwned -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    else -> jade.inkMuted.copy(alpha = 0.7f)
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${piece.slot.displayName} • " + when {
+                                                    isEq -> "Đang mặc"
+                                                    isOwned -> "Đã có"
+                                                    else -> "Chưa có"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 8.8.sp,
+                                                    lineHeight = 12.sp
+                                                ),
+                                                color = when {
+                                                    isEq -> jade.statusSuccess
+                                                    isOwned -> jade.accentText
+                                                    else -> jade.inkMuted.copy(alpha = 0.6f)
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = jade.borderSubtle, thickness = 0.7.dp)
+
+            // 2 / 4 / 6 resonance tiers
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                setDef.tiers.forEach { tier ->
+                    val unlocked = equippedCount >= tier.requiredCount
+                    val alpha = if (unlocked) 1f else 0.55f
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (unlocked) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = (if (unlocked) jade.statusSuccess else jade.inkMuted).copy(alpha = alpha),
+                            modifier = Modifier
+                                .padding(top = 1.dp)
+                                .size(13.dp)
+                        )
+                        Text(
+                            text = "[${tier.requiredCount} món]",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp
+                            ),
+                            color = (if (unlocked) jade.coinGold else jade.inkMuted).copy(alpha = alpha)
+                        )
+                        Text(
+                            text = tier.description,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.5.sp,
+                                lineHeight = 14.5.sp
+                            ),
+                            color = (if (unlocked) MaterialTheme.colorScheme.onSurface else jade.inkMuted).copy(alpha = alpha),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ==================== POPUP 4: CHỌN TRANG BỊ THEO Ô ====================
+
+@Composable
+internal fun EquipmentPickerDialog(
+    slot: EquipmentSlot,
+    ownedEquipmentIds: Set<String>,
+    activeId: String?,
+    onEquipOrUnequip: (String) -> Unit,
+    onGoToEquipmentShop: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val ownedForSlot = remember(ownedEquipmentIds, slot) {
+        ownedEquipmentIds
+            .mapNotNull { GameCatalog.equipmentById(it) }
+            .filter { it.slot == slot }
+            .sortedByDescending { it.rarity.ordinal }
+    }
+    val listState = rememberLazyListState()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val listMaxH = if (maxHeight != Dp.Infinity) {
+                (maxHeight * 0.56f).coerceIn(220.dp, 400.dp)
+            } else {
+                320.dp
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp)
+                    .ancientDoubleFrame(
+                        outerColor = jade.borderBright,
+                        innerColor = jade.borderBright.copy(alpha = 0.35f),
+                        cornerAccentColor = jade.coinGold,
+                        outerWidth = 1.2.dp,
+                        inset = 3.dp,
+                        cornerLength = 8.dp
+                    )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Chọn ${slot.displayName} (${slot.classicalName})",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        SharpDialogCloseButton(onClick = onDismiss)
+                    }
+
+                    if (ownedForSlot.isEmpty()) {
+                        Surface(
+                            color = jade.progressTrack.copy(alpha = 0.65f),
+                            shape = RectangleShape,
+                            border = BorderStroke(0.8.dp, jade.borderSubtle),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Bạn chưa sở hữu ${slot.displayName.lowercase()} nào. Hãy ghé Thần Binh Phố (Thanh Khê Thành) để thỉnh thêm trang bị.",
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onGoToEquipmentShop,
+                            shape = RectangleShape,
+                            border = BorderStroke(0.9.dp, jade.borderBright),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Đến Thần Binh Phố", color = jade.accentText, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = listMaxH)
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .sharpVerticalScrollbar(
+                                        listState = listState,
+                                        trackColor = jade.borderSubtle.copy(alpha = 0.45f),
+                                        thumbColor = jade.borderBright.copy(alpha = 0.8f),
+                                        width = 3.dp
+                                    ),
+                                contentPadding = PaddingValues(end = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(ownedForSlot, key = { it.id }) { eq ->
+                                    val isEq = eq.id == activeId
+                                    val setLabel = eq.setId?.let { GameCatalog.equipmentSetById(it)?.name }
+                                    Surface(
+                                        color = if (isEq) jade.cardElevated else jade.progressTrack,
+                                        shape = RectangleShape,
+                                        border = BorderStroke(
+                                            0.9.dp,
+                                            if (isEq) jade.glowEnd else eq.rarity.color.copy(alpha = 0.50f)
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onEquipOrUnequip(eq.id) }
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = eq.name,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = eq.rarity.color,
+                                                    modifier = Modifier.weight(1f),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = if (isEq) "Đang mặc (Tháo)" else "Trang bị",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = if (isEq) jade.accentText else jade.statusSuccess
+                                                )
+                                            }
+                                            if (setLabel != null) {
+                                                Text(
+                                                    text = "Thuộc $setLabel",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = buildStatSummary(
+                                                    stats = eq.statBonus,
+                                                    hpRegen = eq.hpRegenBonus,
+                                                    stamRegen = eq.staminaRegenBonus,
+                                                    maxHp = eq.maxHpBonus,
+                                                    maxStam = eq.maxStaminaBonus
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RectangleShape,
+                        border = BorderStroke(0.9.dp, jade.borderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Đóng", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ==================== POPUP 5: TÚI ĐAN DƯỢC DÙNG NHANH ====================
+
+@Composable
+internal fun ConsumablesBagDialog(
+    ownedPills: List<Pair<ConsumableDef, Int>>,
+    onUseConsumable: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val listState = rememberLazyListState()
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RectangleShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .ancientDoubleFrame(
+                    outerColor = jade.borderBright,
+                    innerColor = jade.borderBright.copy(alpha = 0.35f),
+                    cornerAccentColor = jade.coinGold,
+                    outerWidth = 1.2.dp,
+                    inset = 3.dp,
+                    cornerLength = 8.dp
+                )
+                .testTag("consumables_bag_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Medication,
+                            contentDescription = null,
+                            tint = jade.accentText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Túi Đan Dược (${ownedPills.sumOf { it.second }})",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    SharpDialogCloseButton(onClick = onDismiss)
+                }
+
+                if (ownedPills.isEmpty()) {
+                    Text(
+                        text = "Túi đan dược hiện đang trống.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = jade.inkMuted
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .sharpVerticalScrollbar(
+                                listState = listState,
+                                trackColor = jade.borderSubtle.copy(alpha = 0.45f),
+                                thumbColor = jade.borderBright.copy(alpha = 0.8f),
+                                width = 3.dp
+                            ),
+                        contentPadding = PaddingValues(end = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(ownedPills, key = { it.first.id }) { (pill, qty) ->
+                            Surface(
+                                color = jade.progressTrack,
+                                shape = RectangleShape,
+                                border = BorderStroke(0.8.dp, pill.rarity.color.copy(alpha = 0.55f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${pill.name} (x$qty)",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = pill.rarity.color,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = pill.description,
+                                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
+                                            color = jade.inkMuted,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onUseConsumable(pill.id) },
+                                        shape = RectangleShape,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = jade.glowStart,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    ) {
+                                        Text("Dùng", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RectangleShape,
+                    border = BorderStroke(0.9.dp, jade.borderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Đóng", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}

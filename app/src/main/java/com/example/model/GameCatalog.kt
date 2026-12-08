@@ -61,6 +61,9 @@ object GameCatalog {
         else -> 0
     }
 
+    fun seedUnlockedAtSoilLevel(soilLevel: Int): SeedDef? =
+        seeds.find { it.requiredSoilLevel == soilLevel }
+
     // ==================== CÔNG PHÁP & VÕ KỸ ====================
     val martialArts: List<MartialArtDef> = listOf(
         // Starters / Phàm Phẩm
@@ -689,11 +692,12 @@ object GameCatalog {
         FoodDef("food_feast", "Ngọc Lộ Tiên Yến", 5_500L, 2500.0, 900.0, "Yến tiệc thượng hạng của cao thủ Tông Sư.")
     )
 
-    // ==================== HẠT GIỐNG & NÔNG SẢN (PHÂN CẤP ĐẤT 1-5) ====================
+    // ==================== HẠT GIỐNG & LINH DƯỢC (10 LOẠI TƯƠNG ỨNG 10 CẤP ĐẤT 1-10) ====================
     val seeds: List<SeedDef> = listOf(
+        // Cấp 1 — Phàm Phẩm
         SeedDef(
             id = "seed_barley",
-            name = "Hạt Lúa Mạch",
+            name = "Hạt Lúa Mạch Linh",
             cropId = "crop_barley",
             cropName = "Lúa Mạch Vàng",
             requiredSoilLevel = 1,
@@ -702,97 +706,182 @@ object GameCatalog {
             cropSellCopper = 95L,
             growSeconds = 12.0,
             yieldMin = 2,
-            yieldMax = 3
+            yieldMax = 3,
+            qiBloodEatGain = 3.0,
+            isHerb = true,
+            hpRestore = 12.0,
+            staminaRestore = 18.0
         ),
+        // Cấp 2 — Phàm Phẩm
         SeedDef(
             id = "seed_blood_grass",
             name = "Hạt Cỏ Huyết Nhung",
             cropId = "crop_blood_grass",
             cropName = "Cỏ Huyết Nhung",
-            requiredSoilLevel = 1,
+            requiredSoilLevel = 2,
             rarity = ItemRarity.PHAM,
             seedPriceCopper = 75L,
             cropSellCopper = 190L,
             growSeconds = 20.0,
             yieldMin = 2,
             yieldMax = 3,
-            qiBloodEatGain = 6.0,
-            isHerb = true
+            qiBloodEatGain = 8.0,
+            isHerb = true,
+            hpRestore = 20.0,
+            staminaRestore = 8.0
         ),
+        // Cấp 3 — Phàm Phẩm
+        SeedDef(
+            id = "seed_thanh_tam",
+            name = "Hạt Thanh Tâm Thảo",
+            cropId = "crop_thanh_tam",
+            cropName = "Thanh Tâm Thảo",
+            requiredSoilLevel = 3,
+            rarity = ItemRarity.PHAM,
+            seedPriceCopper = 180L,
+            cropSellCopper = 460L,
+            growSeconds = 28.0,
+            yieldMin = 2,
+            yieldMax = 4,
+            qiBloodEatGain = 14.0,
+            isHerb = true,
+            hpRestore = 24.0,
+            staminaRestore = 28.0
+        ),
+        // Cấp 4 — Linh Phẩm
         SeedDef(
             id = "seed_jade_tea",
             name = "Hạt Trà Bích Ngọc",
             cropId = "crop_jade_tea",
             cropName = "Lá Trà Bích Ngọc",
-            requiredSoilLevel = 2,
+            requiredSoilLevel = 4,
             rarity = ItemRarity.LINH,
-            seedPriceCopper = 240L,
-            cropSellCopper = 620L,
-            growSeconds = 30.0,
+            seedPriceCopper = 420L,
+            cropSellCopper = 1_100L,
+            growSeconds = 36.0,
             yieldMin = 2,
             yieldMax = 4,
-            qiBloodEatGain = 14.0,
-            isHerb = true
+            qiBloodEatGain = 24.0,
+            isHerb = true,
+            hpRestore = 32.0,
+            staminaRestore = 40.0
         ),
+        // Cấp 5 — Linh Phẩm
         SeedDef(
             id = "seed_ginseng",
             name = "Hạt Nhân Sâm Núi",
             cropId = "crop_ginseng",
             cropName = "Nhân Sâm Mười Năm",
-            requiredSoilLevel = 2,
+            requiredSoilLevel = 5,
             rarity = ItemRarity.LINH,
-            seedPriceCopper = 520L,
-            cropSellCopper = 1_350L,
-            growSeconds = 42.0,
+            seedPriceCopper = 950L,
+            cropSellCopper = 2_500L,
+            growSeconds = 48.0,
             yieldMin = 2,
             yieldMax = 3,
-            qiBloodEatGain = 26.0,
-            isHerb = true
+            qiBloodEatGain = 40.0,
+            isHerb = true,
+            hpRestore = 65.0,
+            staminaRestore = 25.0
         ),
+        // Cấp 6 — Huyền Phẩm
         SeedDef(
             id = "seed_lingzhi",
             name = "Bào Tử Linh Chi Lam",
             cropId = "crop_lingzhi",
             cropName = "Linh Chi Lam Ngọc",
-            requiredSoilLevel = 3,
+            requiredSoilLevel = 6,
             rarity = ItemRarity.HUYEN,
-            seedPriceCopper = 1_800L,
-            cropSellCopper = 4_800L,
-            growSeconds = 55.0,
+            seedPriceCopper = 2_400L,
+            cropSellCopper = 6_400L,
+            growSeconds = 62.0,
             yieldMin = 2,
             yieldMax = 4,
-            qiBloodEatGain = 55.0,
-            isHerb = true
+            qiBloodEatGain = 68.0,
+            isHerb = true,
+            hpRestore = 95.0,
+            staminaRestore = 45.0
         ),
+        // Cấp 7 — Huyền Phẩm
+        SeedDef(
+            id = "seed_chu_qua",
+            name = "Hạt Xích Diễm Chu Quả",
+            cropId = "crop_chu_qua",
+            cropName = "Xích Diễm Chu Quả",
+            requiredSoilLevel = 7,
+            rarity = ItemRarity.HUYEN,
+            seedPriceCopper = 6_500L,
+            cropSellCopper = 17_500L,
+            growSeconds = 80.0,
+            yieldMin = 2,
+            yieldMax = 3,
+            qiBloodEatGain = 115.0,
+            isHerb = true,
+            hpRestore = 140.0,
+            staminaRestore = 60.0,
+            statBoost = StatBlock(strength = 1)
+        ),
+        // Cấp 8 — Địa Phẩm
         SeedDef(
             id = "seed_snow_lotus",
             name = "Hạt Tuyết Liên Cổ",
             cropId = "crop_snow_lotus",
             cropName = "Thiên Sơn Tuyết Liên",
-            requiredSoilLevel = 4,
+            requiredSoilLevel = 8,
             rarity = ItemRarity.DIA,
-            seedPriceCopper = 6_500L,
-            cropSellCopper = 18_500L,
-            growSeconds = 75.0,
+            seedPriceCopper = 18_000L,
+            cropSellCopper = 48_000L,
+            growSeconds = 100.0,
             yieldMin = 2,
             yieldMax = 3,
-            qiBloodEatGain = 110.0,
-            isHerb = true
+            qiBloodEatGain = 185.0,
+            isHerb = true,
+            hpRestore = 220.0,
+            staminaRestore = 90.0,
+            statBoost = StatBlock(vitality = 1, spirit = 1)
         ),
+        // Cấp 9 — Thiên Phẩm
         SeedDef(
             id = "seed_sky_fruit",
             name = "Hạt Cửu Tiêu Linh Quả",
             cropId = "crop_sky_fruit",
             cropName = "Cửu Tiêu Linh Quả",
-            requiredSoilLevel = 5,
+            requiredSoilLevel = 9,
             rarity = ItemRarity.THIEN,
-            seedPriceCopper = 24_000L,
-            cropSellCopper = 72_000L,
-            growSeconds = 95.0,
+            seedPriceCopper = 52_000L,
+            cropSellCopper = 140_000L,
+            growSeconds = 130.0,
             yieldMin = 2,
             yieldMax = 4,
-            qiBloodEatGain = 220.0,
-            isHerb = true
+            qiBloodEatGain = 300.0,
+            isHerb = true,
+            hpRestore = 340.0,
+            staminaRestore = 140.0,
+            statBoost = StatBlock(agility = 1, comprehension = 1)
+        ),
+        // Cấp 10 — Thiên Phẩm (Tử Kim)
+        SeedDef(
+            id = "seed_tu_kim_lien",
+            name = "Hạt Tử Kim Đạo Liên",
+            cropId = "crop_tu_kim_lien",
+            cropName = "Tử Kim Đạo Liên",
+            requiredSoilLevel = 10,
+            rarity = ItemRarity.THIEN,
+            seedPriceCopper = 150_000L,
+            cropSellCopper = 420_000L,
+            growSeconds = 170.0,
+            yieldMin = 2,
+            yieldMax = 4,
+            qiBloodEatGain = 520.0,
+            isHerb = true,
+            statBoost = StatBlock(
+                strength = 2,
+                vitality = 2,
+                agility = 2,
+                spirit = 2,
+                comprehension = 2
+            ),
+            restoreFullVitals = true
         )
     )
 

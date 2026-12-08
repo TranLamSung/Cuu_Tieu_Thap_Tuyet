@@ -310,7 +310,11 @@ data class SeedDef(
     val yieldMin: Int,
     val yieldMax: Int,
     val qiBloodEatGain: Double = 0.0,
-    val isHerb: Boolean = false
+    val isHerb: Boolean = false,
+    val hpRestore: Double = 0.0,
+    val staminaRestore: Double = 0.0,
+    val statBoost: StatBlock = StatBlock(),
+    val restoreFullVitals: Boolean = false
 )
 
 data class FarmPlot(
