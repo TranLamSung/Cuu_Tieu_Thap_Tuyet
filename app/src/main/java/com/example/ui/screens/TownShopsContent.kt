@@ -263,33 +263,52 @@ fun LazyListScope.equipmentShopItems(
                 FilterChip(
                     selected = slotFilter == null,
                     onClick = { onSelectSlot(null) },
+                    shape = androidx.compose.ui.graphics.RectangleShape,
                     label = { Text("Tất cả", fontSize = 11.sp) },
                     colors = chipColors
                 )
                 FilterChip(
                     selected = slotFilter == EquipmentSlot.WEAPON,
                     onClick = { onSelectSlot(EquipmentSlot.WEAPON) },
+                    shape = androidx.compose.ui.graphics.RectangleShape,
                     label = { Text("Vũ Khí", fontSize = 11.sp) },
+                    colors = chipColors
+                )
+                FilterChip(
+                    selected = slotFilter == EquipmentSlot.HELMET,
+                    onClick = { onSelectSlot(EquipmentSlot.HELMET) },
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                    label = { Text("Mũ", fontSize = 11.sp) },
                     colors = chipColors
                 )
                 FilterChip(
                     selected = slotFilter == EquipmentSlot.ARMOR,
                     onClick = { onSelectSlot(EquipmentSlot.ARMOR) },
-                    label = { Text("Y Phục", fontSize = 11.sp) },
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                    label = { Text("Áo", fontSize = 11.sp) },
                     colors = chipColors
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(
-                    selected = slotFilter == EquipmentSlot.ACCESSORY,
-                    onClick = { onSelectSlot(EquipmentSlot.ACCESSORY) },
-                    label = { Text("Ngọc Bội", fontSize = 11.sp) },
+                    selected = slotFilter == EquipmentSlot.PANTS,
+                    onClick = { onSelectSlot(EquipmentSlot.PANTS) },
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                    label = { Text("Quần", fontSize = 11.sp) },
                     colors = chipColors
                 )
                 FilterChip(
                     selected = slotFilter == EquipmentSlot.BOOTS,
                     onClick = { onSelectSlot(EquipmentSlot.BOOTS) },
+                    shape = androidx.compose.ui.graphics.RectangleShape,
                     label = { Text("Hài", fontSize = 11.sp) },
+                    colors = chipColors
+                )
+                FilterChip(
+                    selected = slotFilter == EquipmentSlot.ACCESSORY,
+                    onClick = { onSelectSlot(EquipmentSlot.ACCESSORY) },
+                    shape = androidx.compose.ui.graphics.RectangleShape,
+                    label = { Text("Ngọc Bội", fontSize = 11.sp) },
                     colors = chipColors
                 )
             }
@@ -302,6 +321,7 @@ fun LazyListScope.equipmentShopItems(
         val owned = eq.id in state.ownedEquipmentIds
         val realmOk = state.majorRealm.order >= eq.minRealm.order
         val canAfford = state.totalCopper >= eq.priceCopper
+        val setName = eq.setId?.let { GameCatalog.equipmentSetById(it)?.name }
 
         JadeCard(
             borderColor = eq.rarity.color.copy(alpha = if (owned) 0.7f else 0.42f),
@@ -321,6 +341,13 @@ fun LazyListScope.equipmentShopItems(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (setName != null) {
+                            Text(
+                                text = setName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = jade.coinGold
                             )
                         }
                     }

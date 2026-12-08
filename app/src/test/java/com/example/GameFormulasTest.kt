@@ -170,4 +170,63 @@ class GameFormulasTest {
         assertEquals(2, setStats.totalBonus.agility)
         assertEquals(4, setStats.totalBonus.spirit)
     }
+
+    @Test
+    fun equipmentSetBonuses246AndRegenBreakdown_areAccurate() {
+        // 2 pieces of Bộ Thanh Phong: eq_wp_bamboo (+2 SM, +1 TP) + eq_hm_cloth (+2 TT, +1 NT, +15 HP)
+        // 2-piece set bonus: +2 SM, +2 TC
+        val twoPieces = GameState(
+            equippedBySlot = mapOf(
+                com.example.model.EquipmentSlot.WEAPON to "eq_wp_bamboo",
+                com.example.model.EquipmentSlot.HELMET to "eq_hm_cloth"
+            )
+        )
+        val stats2 = GameFormulas.computeStats(twoPieces)
+        assertEquals(1, stats2.activeEquipmentSets.size)
+        assertEquals(2, stats2.activeEquipmentSets.first().equippedCount)
+        assertEquals(4, stats2.totalBonus.strength) // 2 + 2
+        assertEquals(2, stats2.totalBonus.vitality) // 0 + 2
+        assertEquals(1, stats2.totalBonus.agility)
+        assertEquals(2, stats2.totalBonus.spirit)
+        assertEquals(1, stats2.totalBonus.comprehension)
+        assertEquals(0.0, stats2.hpRegenBreakdown.fromEquipmentSet, 0.0001)
+
+        // 4 pieces: add eq_ar_cloth (+2 TC, +25 HP, +0.02/s HP regen) + eq_pt_cloth (+1 TC, +2 TP, +15 Stam)
+        // 4-piece set bonus: +35 maxHP, +0.04/s HP regen
+        val fourPieces = twoPieces.copy(
+            equippedBySlot = twoPieces.equippedBySlot + mapOf(
+                com.example.model.EquipmentSlot.ARMOR to "eq_ar_cloth",
+                com.example.model.EquipmentSlot.PANTS to "eq_pt_cloth"
+            )
+        )
+        val stats4 = GameFormulas.computeStats(fourPieces)
+        assertEquals(4, stats4.activeEquipmentSets.first().equippedCount)
+        assertEquals(0.09, stats4.hpRegenBreakdown.base, 0.0001)
+        assertEquals(0.02, stats4.hpRegenBreakdown.fromEquipment, 0.0001)
+        assertEquals(0.04, stats4.hpRegenBreakdown.fromEquipmentSet, 0.0001)
+        assertEquals(0.09 + 0.02 + 0.04, stats4.hpRegenPerSec, 0.0001)
+        assertEquals(stats4.hpRegenBreakdown.total, stats4.hpRegenPerSec, 0.0001)
+
+        // 6 pieces: add eq_bt_straw (+2 TP, +15 Stam, +0.02/s Stam) + eq_ac_wood (+2 TT, +2 NT, +0.03/s Stam)
+        // 6-piece set bonus: +4 all stats, +25 Stam, +0.05/s Stam regen
+        val sixPieces = fourPieces.copy(
+            equippedBySlot = fourPieces.equippedBySlot + mapOf(
+                com.example.model.EquipmentSlot.BOOTS to "eq_bt_straw",
+                com.example.model.EquipmentSlot.ACCESSORY to "eq_ac_wood"
+            )
+        )
+        val stats6 = GameFormulas.computeStats(sixPieces)
+        assertEquals(6, stats6.activeEquipmentSets.first().equippedCount)
+        // Base items: SM 2, TC 3, TP 5, TT 4, NT 3 + Set 2 (+2 SM,+2 TC) + Set 6 (+4 all)
+        assertEquals(8, stats6.totalBonus.strength)
+        assertEquals(9, stats6.totalBonus.vitality)
+        assertEquals(9, stats6.totalBonus.agility)
+        assertEquals(8, stats6.totalBonus.spirit)
+        assertEquals(7, stats6.totalBonus.comprehension)
+        assertEquals(0.09, stats6.staminaRegenBreakdown.base, 0.0001)
+        assertEquals(0.05, stats6.staminaRegenBreakdown.fromEquipment, 0.0001)
+        assertEquals(0.05, stats6.staminaRegenBreakdown.fromEquipmentSet, 0.0001)
+        assertEquals(0.09 + 0.05 + 0.05, stats6.staminaRegenPerSec, 0.0001)
+        assertEquals(stats6.staminaRegenBreakdown.total, stats6.staminaRegenPerSec, 0.0001)
+    }
 }

@@ -344,7 +344,83 @@ object GameCatalog {
         )
     )
 
-    // ==================== TRANG BỊ ====================
+    // ==================== BỘ TRANG BỊ VÕ LÂM (SET BONUS 2 / 4 / 6 MÓN) ====================
+    val equipmentSets: List<EquipmentSetDef> = listOf(
+        EquipmentSetDef(
+            id = "eq_set_thanh_phong",
+            name = "Bộ Thanh Phong",
+            tiers = listOf(
+                EquipmentSetTier(
+                    requiredCount = 2,
+                    statBonus = StatBlock(strength = 2, vitality = 2),
+                    description = "+2 Sức Mạnh, +2 Thể Chất"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 4,
+                    maxHpBonus = 35.0,
+                    hpRegenBonus = 0.04,
+                    description = "+35 Sinh Lực tối đa, +0.04/s Hồi Sinh Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 6,
+                    statBonus = StatBlock(strength = 4, vitality = 4, agility = 4, spirit = 4, comprehension = 4),
+                    maxStaminaBonus = 25.0,
+                    staminaRegenBonus = 0.05,
+                    description = "+4 Ngũ Đại Căn Cốt, +25 Thể Lực, +0.05/s Hồi Thể Lực"
+                )
+            )
+        ),
+        EquipmentSetDef(
+            id = "eq_set_han_thiet",
+            name = "Bộ Hàn Thiết",
+            tiers = listOf(
+                EquipmentSetTier(
+                    requiredCount = 2,
+                    statBonus = StatBlock(strength = 6, agility = 6),
+                    description = "+6 Sức Mạnh, +6 Thân Pháp"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 4,
+                    maxHpBonus = 140.0,
+                    hpRegenBonus = 0.12,
+                    description = "+140 Sinh Lực tối đa, +0.12/s Hồi Sinh Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 6,
+                    statBonus = StatBlock(strength = 10, vitality = 10, agility = 10, spirit = 10, comprehension = 10),
+                    maxStaminaBonus = 80.0,
+                    staminaRegenBonus = 0.15,
+                    description = "+10 Ngũ Đại Căn Cốt, +80 Thể Lực, +0.15/s Hồi Thể Lực"
+                )
+            )
+        ),
+        EquipmentSetDef(
+            id = "eq_set_cuu_tieu",
+            name = "Bộ Lưu Vân Cửu Tiêu",
+            tiers = listOf(
+                EquipmentSetTier(
+                    requiredCount = 2,
+                    statBonus = StatBlock(spirit = 15, comprehension = 15),
+                    description = "+15 Tinh Thần, +15 Ngộ Tính"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 4,
+                    maxHpBonus = 450.0,
+                    hpRegenBonus = 0.35,
+                    description = "+450 Sinh Lực tối đa, +0.35/s Hồi Sinh Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 6,
+                    statBonus = StatBlock(strength = 22, vitality = 22, agility = 22, spirit = 22, comprehension = 22),
+                    maxStaminaBonus = 200.0,
+                    staminaRegenBonus = 0.40,
+                    description = "+22 Ngũ Đại Căn Cốt, +200 Thể Lực, +0.40/s Hồi Thể Lực"
+                )
+            )
+        )
+    )
+
+    // ==================== TRANG BỊ (6 Ô VÕ LÂM) ====================
     val equipments: List<EquipmentDef> = listOf(
         // Weapons
         EquipmentDef(
@@ -355,7 +431,8 @@ object GameCatalog {
             priceCopper = 1_500L,
             minRealm = MajorRealm.PHAM_NHAN,
             statBonus = StatBlock(strength = 2, agility = 1),
-            description = "Kiếm trúc dẻo dai của đệ tử mới nhập môn."
+            description = "Kiếm trúc dẻo dai của đệ tử mới nhập môn.",
+            setId = "eq_set_thanh_phong"
         ),
         EquipmentDef(
             id = "eq_wp_iron",
@@ -365,7 +442,8 @@ object GameCatalog {
             priceCopper = 14_000L,
             minRealm = MajorRealm.MINH_KINH,
             statBonus = StatBlock(strength = 7, vitality = 2, agility = 3),
-            description = "Rèn từ hàn thiết phương bắc, sắc bén nặng tay."
+            description = "Rèn từ hàn thiết phương bắc, sắc bén nặng tay.",
+            setId = "eq_set_han_thiet"
         ),
         EquipmentDef(
             id = "eq_wp_jade",
@@ -375,9 +453,49 @@ object GameCatalog {
             priceCopper = 78_000L,
             minRealm = MajorRealm.TONG_SU,
             statBonus = StatBlock(strength = 18, agility = 12, spirit = 10),
-            description = "Thân kiếm trong như xanh ngọc da trời, dẫn kình cực nhạy."
+            description = "Thân kiếm trong như xanh ngọc da trời, dẫn kình cực nhạy.",
+            setId = "eq_set_cuu_tieu"
         ),
-        // Armor
+        // Helmets (Mũ - Quan Mão)
+        EquipmentDef(
+            id = "eq_hm_cloth",
+            name = "Thanh Phong Quan Mão",
+            slot = EquipmentSlot.HELMET,
+            rarity = ItemRarity.PHAM,
+            priceCopper = 1_100L,
+            minRealm = MajorRealm.PHAM_NHAN,
+            statBonus = StatBlock(spirit = 2, comprehension = 1),
+            maxHpBonus = 15.0,
+            description = "Khăn vấn đầu vải thanh lam giúp định thần khi tọa thiền.",
+            setId = "eq_set_thanh_phong"
+        ),
+        EquipmentDef(
+            id = "eq_hm_iron",
+            name = "Hàn Thiết Khôi Mão",
+            slot = EquipmentSlot.HELMET,
+            rarity = ItemRarity.LINH,
+            priceCopper = 13_500L,
+            minRealm = MajorRealm.MINH_KINH,
+            statBonus = StatBlock(vitality = 4, spirit = 5, comprehension = 3),
+            maxHpBonus = 65.0,
+            hpRegenBonus = 0.03,
+            description = "Mão hộ đầu khảm hàn thiết, giữ thanh tỉnh trước kình phong.",
+            setId = "eq_set_han_thiet"
+        ),
+        EquipmentDef(
+            id = "eq_hm_cloud",
+            name = "Lưu Vân Tử Kim Quán",
+            slot = EquipmentSlot.HELMET,
+            rarity = ItemRarity.DIA,
+            priceCopper = 195_000L,
+            minRealm = MajorRealm.DAI_TONG_SU,
+            statBonus = StatBlock(spirit = 22, comprehension = 18, vitality = 12),
+            maxHpBonus = 360.0,
+            hpRegenBonus = 0.16,
+            description = "Đạo quán tử kim khắc vân mây, ngưng tụ thần thức cực nhanh.",
+            setId = "eq_set_cuu_tieu"
+        ),
+        // Armor (Áo - Y Phục)
         EquipmentDef(
             id = "eq_ar_cloth",
             name = "Võ Phục Vải Thô",
@@ -388,7 +506,8 @@ object GameCatalog {
             statBonus = StatBlock(vitality = 2),
             maxHpBonus = 25.0,
             hpRegenBonus = 0.02,
-            description = "Áo võ thoáng nhẹ, bền chắc khi luyện công."
+            description = "Áo võ thoáng nhẹ, bền chắc khi luyện công.",
+            setId = "eq_set_thanh_phong"
         ),
         EquipmentDef(
             id = "eq_ar_silk",
@@ -400,7 +519,8 @@ object GameCatalog {
             statBonus = StatBlock(vitality = 6, agility = 3),
             maxHpBonus = 95.0,
             hpRegenBonus = 0.06,
-            description = "Dệt từ tơ tằm băng, nhẹ như lông vũ mà khó đâm thủng."
+            description = "Dệt từ tơ tằm băng, nhẹ như lông vũ mà khó đâm thủng.",
+            setId = "eq_set_han_thiet"
         ),
         EquipmentDef(
             id = "eq_ar_cloud",
@@ -412,9 +532,91 @@ object GameCatalog {
             statBonus = StatBlock(vitality = 26, spirit = 18, comprehension = 10),
             maxHpBonus = 520.0,
             hpRegenBonus = 0.25,
-            description = "Đạo bào cổ dệt văn mây xanh, tự động tụ linh hộ thân."
+            description = "Đạo bào cổ dệt văn mây xanh, tự động tụ linh hộ thân.",
+            setId = "eq_set_cuu_tieu"
         ),
-        // Accessory
+        // Pants (Quần - Hạ Y)
+        EquipmentDef(
+            id = "eq_pt_cloth",
+            name = "Thanh Phong Hạ Y",
+            slot = EquipmentSlot.PANTS,
+            rarity = ItemRarity.PHAM,
+            priceCopper = 1_000L,
+            minRealm = MajorRealm.PHAM_NHAN,
+            statBonus = StatBlock(vitality = 1, agility = 2),
+            maxStaminaBonus = 15.0,
+            description = "Quần võ ống gọn bó cổ chân, thuận tiện luyện tấn pháp.",
+            setId = "eq_set_thanh_phong"
+        ),
+        EquipmentDef(
+            id = "eq_pt_iron",
+            name = "Huyền Thiết Hộ Thoái",
+            slot = EquipmentSlot.PANTS,
+            rarity = ItemRarity.LINH,
+            priceCopper = 13_000L,
+            minRealm = MajorRealm.MINH_KINH,
+            statBonus = StatBlock(vitality = 5, agility = 5),
+            maxHpBonus = 55.0,
+            maxStaminaBonus = 45.0,
+            staminaRegenBonus = 0.04,
+            description = "Hạ y gia cố giáp nhẹ bảo vệ khớp gối và kinh mạch chân.",
+            setId = "eq_set_han_thiet"
+        ),
+        EquipmentDef(
+            id = "eq_pt_cloud",
+            name = "Lưu Vân Hộ Tĩnh Quần",
+            slot = EquipmentSlot.PANTS,
+            rarity = ItemRarity.HUYEN,
+            priceCopper = 72_000L,
+            minRealm = MajorRealm.TONG_SU,
+            statBonus = StatBlock(agility = 16, vitality = 14, strength = 8),
+            maxHpBonus = 220.0,
+            maxStaminaBonus = 110.0,
+            staminaRegenBonus = 0.14,
+            description = "Dệt từ tơ băng ngàn năm, hạ bàn vững như bàn thạch.",
+            setId = "eq_set_cuu_tieu"
+        ),
+        // Boots (Hài)
+        EquipmentDef(
+            id = "eq_bt_straw",
+            name = "Thảo Hài Bền Bỉ",
+            slot = EquipmentSlot.BOOTS,
+            rarity = ItemRarity.PHAM,
+            priceCopper = 900L,
+            minRealm = MajorRealm.PHAM_NHAN,
+            statBonus = StatBlock(agility = 2),
+            maxStaminaBonus = 15.0,
+            staminaRegenBonus = 0.02,
+            description = "Giày cỏ đan chặt tay, đỡ mỏi chân khi gánh nước làm đồng.",
+            setId = "eq_set_thanh_phong"
+        ),
+        EquipmentDef(
+            id = "eq_bt_wind",
+            name = "Truy Phong Hài",
+            slot = EquipmentSlot.BOOTS,
+            rarity = ItemRarity.LINH,
+            priceCopper = 12_000L,
+            minRealm = MajorRealm.MINH_KINH,
+            statBonus = StatBlock(agility = 8, vitality = 2),
+            maxStaminaBonus = 50.0,
+            staminaRegenBonus = 0.07,
+            description = "Đế khâu da hươu núi, bước chân nhẹ nhàng bền sức.",
+            setId = "eq_set_han_thiet"
+        ),
+        EquipmentDef(
+            id = "eq_bt_mist",
+            name = "Đạp Vụ Ngọc Hài",
+            slot = EquipmentSlot.BOOTS,
+            rarity = ItemRarity.HUYEN,
+            priceCopper = 68_000L,
+            minRealm = MajorRealm.TONG_SU,
+            statBonus = StatBlock(agility = 20, comprehension = 6),
+            maxStaminaBonus = 120.0,
+            staminaRegenBonus = 0.16,
+            description = "Khảm phù văn khinh linh, lướt qua mây mù không tốn sức.",
+            setId = "eq_set_cuu_tieu"
+        ),
+        // Accessories (Ngọc Bội)
         EquipmentDef(
             id = "eq_ac_wood",
             name = "Bội Ngọc Trầm Hương",
@@ -424,7 +626,8 @@ object GameCatalog {
             minRealm = MajorRealm.PHAM_NHAN,
             statBonus = StatBlock(spirit = 2, comprehension = 2),
             staminaRegenBonus = 0.03,
-            description = "Hương trầm dịu nhẹ giúp tĩnh tâm khi hành chu thiên."
+            description = "Hương trầm dịu nhẹ giúp tĩnh tâm khi hành chu thiên.",
+            setId = "eq_set_thanh_phong"
         ),
         EquipmentDef(
             id = "eq_ac_skyjade",
@@ -436,7 +639,8 @@ object GameCatalog {
             statBonus = StatBlock(spirit = 14, comprehension = 12),
             hpRegenBonus = 0.09,
             staminaRegenBonus = 0.11,
-            description = "Cổ ngọc màu xanh da trời tỏa hàn khí dưỡng thần."
+            description = "Cổ ngọc màu xanh da trời tỏa hàn khí dưỡng thần.",
+            setId = "eq_set_han_thiet"
         ),
         EquipmentDef(
             id = "eq_ac_nineheavens",
@@ -450,44 +654,8 @@ object GameCatalog {
             maxStaminaBonus = 240.0,
             hpRegenBonus = 0.45,
             staminaRegenBonus = 0.45,
-            description = "Tín vật thượng cổ cộng hưởng thẳng với Chân Khí Tiên Thiên."
-        ),
-        // Boots
-        EquipmentDef(
-            id = "eq_bt_straw",
-            name = "Thảo Hài Bền Bỉ",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.PHAM,
-            priceCopper = 900L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statBonus = StatBlock(agility = 2),
-            maxStaminaBonus = 15.0,
-            staminaRegenBonus = 0.02,
-            description = "Giày cỏ đan chặt tay, đỡ mỏi chân khi gánh nước làm đồng."
-        ),
-        EquipmentDef(
-            id = "eq_bt_wind",
-            name = "Truy Phong Hài",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.LINH,
-            priceCopper = 12_000L,
-            minRealm = MajorRealm.MINH_KINH,
-            statBonus = StatBlock(agility = 8, vitality = 2),
-            maxStaminaBonus = 50.0,
-            staminaRegenBonus = 0.07,
-            description = "Đế khâu da hươu núi, bước chân nhẹ nhàng bền sức."
-        ),
-        EquipmentDef(
-            id = "eq_bt_mist",
-            name = "Đạp Vụ Ngọc Hài",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.HUYEN,
-            priceCopper = 68_000L,
-            minRealm = MajorRealm.TONG_SU,
-            statBonus = StatBlock(agility = 20, comprehension = 6),
-            maxStaminaBonus = 120.0,
-            staminaRegenBonus = 0.16,
-            description = "Khảm phù văn khinh linh, lướt qua mây mù không tốn sức."
+            description = "Tín vật thượng cổ cộng hưởng thẳng với Chân Khí Tiên Thiên.",
+            setId = "eq_set_cuu_tieu"
         )
     )
 
@@ -723,6 +891,7 @@ object GameCatalog {
     fun martialSetById(id: String): MartialSetDef? = martialSets.find { it.id == id }
     fun martialSetForArt(artId: String): MartialSetDef? = martialSets.find { artId in it.martialArtIds }
     fun equipmentById(id: String): EquipmentDef? = equipments.find { it.id == id }
+    fun equipmentSetById(id: String): EquipmentSetDef? = equipmentSets.find { it.id == id }
     fun consumableById(id: String): ConsumableDef? = consumables.find { it.id == id }
     fun foodById(id: String): FoodDef? = foods.find { it.id == id }
     fun seedById(id: String): SeedDef? = seeds.find { it.id == id }

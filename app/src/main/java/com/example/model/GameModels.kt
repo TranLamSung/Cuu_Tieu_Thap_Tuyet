@@ -215,11 +215,13 @@ data class PermanentMasterySummary(
     val maxStaminaBonusPct: Double = 0.0
 )
 
-enum class EquipmentSlot(val displayName: String) {
-    WEAPON("Vũ Khí"),
-    ARMOR("Y Phục"),
-    ACCESSORY("Ngọc Bội"),
-    BOOTS("Hài")
+enum class EquipmentSlot(val displayName: String, val classicalName: String) {
+    WEAPON("Vũ Khí", "Binh Khí"),
+    HELMET("Mũ", "Quan Mão"),
+    ARMOR("Áo", "Y Phục"),
+    PANTS("Quần", "Hạ Y"),
+    BOOTS("Hài", "Giày"),
+    ACCESSORY("Ngọc Bội", "Phối Sức")
 }
 
 data class EquipmentDef(
@@ -234,8 +236,43 @@ data class EquipmentDef(
     val maxStaminaBonus: Double = 0.0,
     val hpRegenBonus: Double = 0.0,
     val staminaRegenBonus: Double = 0.0,
+    val description: String,
+    val setId: String? = null
+)
+
+data class EquipmentSetTier(
+    val requiredCount: Int,
+    val statBonus: StatBlock = StatBlock(),
+    val maxHpBonus: Double = 0.0,
+    val maxStaminaBonus: Double = 0.0,
+    val hpRegenBonus: Double = 0.0,
+    val staminaRegenBonus: Double = 0.0,
     val description: String
 )
+
+data class EquipmentSetDef(
+    val id: String,
+    val name: String,
+    val tiers: List<EquipmentSetTier>
+)
+
+data class ActiveEquipmentSetInfo(
+    val setDef: EquipmentSetDef,
+    val equippedCount: Int,
+    val totalPieces: Int = 6
+)
+
+data class RegenBreakdown(
+    val base: Double = 0.0,
+    val fromMartialActive: Double = 0.0,
+    val fromMartialPermanent: Double = 0.0,
+    val fromEquipment: Double = 0.0,
+    val fromEquipmentSet: Double = 0.0,
+    val fromRealm: Double = 0.0
+) {
+    val total: Double
+        get() = base + fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromRealm
+}
 
 data class ConsumableDef(
     val id: String,
@@ -369,7 +406,10 @@ data class ComputedStats(
     val cultivationSpeedBonusPct: Double = 0.0,
     val maxHpPercentBonus: Double = 0.0,
     val maxStaminaPercentBonus: Double = 0.0,
-    val permanentMasterySummary: PermanentMasterySummary = PermanentMasterySummary()
+    val permanentMasterySummary: PermanentMasterySummary = PermanentMasterySummary(),
+    val hpRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_HP_REGEN_PER_SEC),
+    val staminaRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_STAMINA_REGEN_PER_SEC),
+    val activeEquipmentSets: List<ActiveEquipmentSetInfo> = emptyList()
 )
 
 data class GameSnapshotInfo(

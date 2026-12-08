@@ -264,27 +264,49 @@ object GameFormulas {
         var flatBonus = StatBlock()
         var eqHpBonus = 0.0
         var eqStamBonus = 0.0
-        var hpRegenBonus = 0.0
-        var stamRegenBonus = 0.0
+        var eqHpRegen = 0.0
+        var eqStamRegen = 0.0
+        val eqCountBySet = mutableMapOf<String, Int>()
 
-        // Equipped equipment
+        // Equipped equipment (6 slots)
         state.equippedBySlot.values.forEach { eqId ->
             GameCatalog.equipmentById(eqId)?.let { eq ->
                 flatBonus += eq.statBonus
                 eqHpBonus += eq.maxHpBonus
                 eqStamBonus += eq.maxStaminaBonus
-                hpRegenBonus += eq.hpRegenBonus
-                stamRegenBonus += eq.staminaRegenBonus
+                eqHpRegen += eq.hpRegenBonus
+                eqStamRegen += eq.staminaRegenBonus
+                eq.setId?.let { setId ->
+                    eqCountBySet[setId] = (eqCountBySet[setId] ?: 0) + 1
+                }
             }
+        }
+
+        // Equipment Set Bonuses (2 / 4 / 6 pieces)
+        var eqSetHpRegen = 0.0
+        var eqSetStamRegen = 0.0
+        val activeEquipmentSets = GameCatalog.equipmentSets.mapNotNull { setDef ->
+            val count = eqCountBySet[setDef.id] ?: 0
+            if (count <= 0) return@mapNotNull null
+            setDef.tiers.forEach { tier ->
+                if (count >= tier.requiredCount) {
+                    flatBonus += tier.statBonus
+                    eqHpBonus += tier.maxHpBonus
+                    eqStamBonus += tier.maxStaminaBonus
+                    eqSetHpRegen += tier.hpRegenBonus
+                    eqSetStamRegen += tier.staminaRegenBonus
+                }
+            }
+            ActiveEquipmentSetInfo(setDef = setDef, equippedCount = count, totalPieces = 6)
         }
 
         // 1. Permanent bonuses from all Viên Mãn manuals & completed Martial Sets (even when unequipped)
         val permMastery = computePermanentMastery(state)
         flatBonus += permMastery.statBonus
-        hpRegenBonus += permMastery.hpRegenBonus
-        stamRegenBonus += permMastery.staminaRegenBonus
 
         // 2. Active equipped Công Pháp (1 slot) & Võ Kỹ (1 slot) — skip if already Viên Mãn to avoid double-counting
+        var activeMartialHpRegen = 0.0
+        var activeMartialStamRegen = 0.0
         val equippedMartialIds = state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
             state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS)
         equippedMartialIds.forEach { artId ->
@@ -299,8 +321,8 @@ object GameFormulas {
                 spirit = (def.statBonus.spirit * (0.8 + 0.2 * stageMult)).roundToInt(),
                 comprehension = (def.statBonus.comprehension * (0.8 + 0.2 * stageMult)).roundToInt()
             )
-            hpRegenBonus += def.hpRegenBonus
-            stamRegenBonus += def.staminaRegenBonus
+            activeMartialHpRegen += def.hpRegenBonus
+            activeMartialStamRegen += def.staminaRegenBonus
         }
 
         // Permanent Khí Huyết compression +% bonus applied to 5 base stats
@@ -326,9 +348,25 @@ object GameFormulas {
         val maxHp = baseMaxHp * (1.0 + permMastery.maxHpBonusPct / 100.0)
         val maxStamina = baseMaxStam * (1.0 + permMastery.maxStaminaBonusPct / 100.0)
 
-        // Exact baseline 0.09/s as specified by user prompt, plus martial/equipment/set bonus
-        val hpRegen = GameCatalog.BASE_HP_REGEN_PER_SEC + hpRegenBonus
-        val staminaRegen = GameCatalog.BASE_STAMINA_REGEN_PER_SEC + stamRegenBonus
+        // Exact baseline 0.09/s + martial/equipment/set breakdowns
+        val hpRegenBreakdown = RegenBreakdown(
+            base = GameCatalog.BASE_HP_REGEN_PER_SEC,
+            fromMartialActive = activeMartialHpRegen,
+            fromMartialPermanent = permMastery.hpRegenBonus,
+            fromEquipment = eqHpRegen,
+            fromEquipmentSet = eqSetHpRegen,
+            fromRealm = 0.0
+        )
+        val staminaRegenBreakdown = RegenBreakdown(
+            base = GameCatalog.BASE_STAMINA_REGEN_PER_SEC,
+            fromMartialActive = activeMartialStamRegen,
+            fromMartialPermanent = permMastery.staminaRegenBonus,
+            fromEquipment = eqStamRegen,
+            fromEquipmentSet = eqSetStamRegen,
+            fromRealm = 0.0
+        )
+        val hpRegen = hpRegenBreakdown.total
+        val staminaRegen = staminaRegenBreakdown.total
 
         val cycleYield = calculateCycleYield(state, total)
         val cycleStamCost = when (state.majorRealm) {
@@ -365,7 +403,10 @@ object GameFormulas {
             cultivationSpeedBonusPct = permMastery.cultivationSpeedBonusPct,
             maxHpPercentBonus = permMastery.maxHpBonusPct,
             maxStaminaPercentBonus = permMastery.maxStaminaBonusPct,
-            permanentMasterySummary = permMastery
+            permanentMasterySummary = permMastery,
+            hpRegenBreakdown = hpRegenBreakdown,
+            staminaRegenBreakdown = staminaRegenBreakdown,
+            activeEquipmentSets = activeEquipmentSets
         )
     }
 
