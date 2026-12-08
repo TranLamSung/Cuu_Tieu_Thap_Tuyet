@@ -1,0 +1,443 @@
+package com.example.model
+
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+object GameFormulas {
+    private const val COPPER_PER_SILVER = 1_000L
+    private const val SILVER_PER_GOLD = 1_000L
+    private const val COPPER_PER_GOLD = COPPER_PER_SILVER * SILVER_PER_GOLD // 1,000,000
+
+    /**
+     * Exact base-1000 currency conversion:
+     * 1,000 đồng = 1 bạc; 1,000 bạc = 1 vàng.
+     * Example: 999đ + 2đ = 1,001đ -> 0 vàng, 1 bạc, 1 đồng.
+     */
+    fun splitCurrency(totalCopper: Long): CurrencyBreakdown {
+        val safe = max(0L, totalCopper)
+        val gold = safe / COPPER_PER_GOLD
+        val remAfterGold = safe % COPPER_PER_GOLD
+        val silver = remAfterGold / COPPER_PER_SILVER
+        val copper = remAfterGold % COPPER_PER_SILVER
+        return CurrencyBreakdown(gold = gold, silver = silver, copper = copper)
+    }
+
+    fun formatCurrencyCompact(totalCopper: Long): String {
+        val b = splitCurrency(totalCopper)
+        val parts = mutableListOf<String>()
+        if (b.gold > 0) parts += "${b.gold} Vàng"
+        if (b.silver > 0) parts += "${b.silver} Bạc"
+        if (b.copper > 0 || parts.isEmpty()) parts += "${b.copper} Đồng"
+        return parts.joinToString(" ")
+    }
+
+    fun formatDecimal(value: Double, decimals: Int = 1): String {
+        return String.format(Locale.US, "%.${decimals}f", value)
+    }
+
+    fun formatResourceAmount(type: RealmResourceType, amount: Double): String = when (type) {
+        RealmResourceType.LOCKED -> "0"
+        RealmResourceType.QI_BLOOD -> formatDecimal(amount, 0)
+        else -> if (amount < 10.0) formatDecimal(amount, 3) else formatDecimal(amount, 1)
+    }
+
+    /**
+     * Classical calendar derived from elapsed in-game days (30 days/month, 12 months/year).
+     */
+    fun calendarInfo(state: GameState): CalendarInfo {
+        val totalDays = max(0, floor(state.inGameElapsedDays).toInt())
+        val yearsPassed = totalDays / 360
+        val remYear = totalDays % 360
+        val month = (remYear / 30) + 1
+        val day = (remYear % 30) + 1
+        return CalendarInfo(
+            year = yearsPassed + 1,
+            month = month,
+            day = day,
+            ageYears = state.startingAge + yearsPassed,
+            lifespanYears = state.majorRealm.lifespanYears
+        )
+    }
+
+    /**
+     * Active permanent +% bonus to all 5 base stats from compressing Khí Huyết (101..999).
+     * While Phàm Nhân: calculated live from current qiBlood above 100.
+     * After breaking into Minh Kình+: permanently locked in [GameState.lockedQiBloodBonusPct].
+     */
+    fun activeQiBloodBonusPercent(state: GameState): Double {
+        return if (state.majorRealm == MajorRealm.PHAM_NHAN) {
+            val extraPoints = max(0.0, floor(state.qiBlood) - GameCatalog.PHAM_NHAN_BREAKTHROUGH_MIN)
+            extraPoints * GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT
+        } else {
+            state.lockedQiBloodBonusPct
+        }
+    }
+
+    /**
+     * Exact breakthrough conversion from Phàm Nhân to Minh Kình:
+     * 999 Khí Huyết = 1.000 Nội Kình.
+     */
+    fun convertQiBloodToInternalForce(qiBlood: Double): Double {
+        return qiBlood.coerceIn(0.0, GameCatalog.PHAM_NHAN_MAX_QI_BLOOD) /
+            GameCatalog.QI_BLOOD_PER_INTERNAL_FORCE
+    }
+
+    /**
+     * Resource requirement to advance from the given (majorRealm, subRealm) to the next stage.
+     */
+    fun breakthroughRequirement(major: MajorRealm, sub: SubRealm): Double = when (major) {
+        MajorRealm.PHAM_NHAN -> GameCatalog.PHAM_NHAN_BREAKTHROUGH_MIN // 100 (optional compress to 999)
+        MajorRealm.MINH_KINH -> when (sub) {
+            SubRealm.SO_KY -> 25.0
+            SubRealm.TRUNG_KY -> 60.0
+            SubRealm.HAU_KY -> 120.0
+            SubRealm.VIEN_MAN -> 220.0
+        }
+        MajorRealm.AM_KINH -> when (sub) {
+            SubRealm.SO_KY -> 360.0
+            SubRealm.TRUNG_KY -> 560.0
+            SubRealm.HAU_KY -> 820.0
+            SubRealm.VIEN_MAN -> 1_200.0
+        }
+        MajorRealm.TONG_SU -> when (sub) {
+            SubRealm.SO_KY -> 150.0
+            SubRealm.TRUNG_KY -> 320.0
+            SubRealm.HAU_KY -> 560.0
+            SubRealm.VIEN_MAN -> 900.0
+        }
+        MajorRealm.DAI_TONG_SU -> when (sub) {
+            SubRealm.SO_KY -> 1_350.0
+            SubRealm.TRUNG_KY -> 1_950.0
+            SubRealm.HAU_KY -> 2_700.0
+            SubRealm.VIEN_MAN -> 3_600.0
+        }
+        MajorRealm.HAU_THIEN -> when (sub) {
+            SubRealm.SO_KY -> 300.0
+            SubRealm.TRUNG_KY -> 680.0
+            SubRealm.HAU_KY -> 1_200.0
+            SubRealm.VIEN_MAN -> 1_950.0
+        }
+        MajorRealm.TIEN_THIEN -> when (sub) {
+            SubRealm.SO_KY -> 2_900.0
+            SubRealm.TRUNG_KY -> 4_200.0
+            SubRealm.HAU_KY -> 6_000.0
+            SubRealm.VIEN_MAN -> 9_999.0
+        }
+    }
+
+    /**
+     * Mastery stage for an owned Công Pháp / Võ Kỹ (0..1000 XP).
+     */
+    data class MasteryStage(
+        val label: String,
+        val levelIndex: Int,
+        val progressInTier: Float,
+        val multiplier: Double,
+        val percentTotal: Int
+    )
+
+    fun masteryStage(xp: Double): MasteryStage {
+        val clamped = xp.coerceIn(0.0, 1000.0)
+        val pct = (clamped / 10.0).roundToInt()
+        return when {
+            clamped < 100.0 -> MasteryStage("Sơ Nhập", 1, (clamped / 100.0).toFloat(), 1.0, pct)
+            clamped < 300.0 -> MasteryStage("Tiểu Thành", 2, ((clamped - 100.0) / 200.0).toFloat(), 1.25, pct)
+            clamped < 600.0 -> MasteryStage("Đại Thành", 3, ((clamped - 300.0) / 300.0).toFloat(), 1.6, pct)
+            clamped < 900.0 -> MasteryStage("Viên Mãn", 4, ((clamped - 600.0) / 300.0).toFloat(), 2.0, pct)
+            else -> MasteryStage("Xuất Thần", 5, ((clamped - 900.0) / 100.0).toFloat(), 2.5, pct)
+        }
+    }
+
+    fun computeStats(state: GameState): ComputedStats {
+        val cap = state.majorRealm.baseStatCap
+        val clampedBase = StatBlock(
+            strength = min(state.baseStats.strength, cap),
+            vitality = min(state.baseStats.vitality, cap),
+            agility = min(state.baseStats.agility, cap),
+            spirit = min(state.baseStats.spirit, cap),
+            comprehension = min(state.baseStats.comprehension, cap)
+        )
+
+        var flatBonus = StatBlock()
+        var eqHpBonus = 0.0
+        var eqStamBonus = 0.0
+        var hpRegenBonus = 0.0
+        var stamRegenBonus = 0.0
+
+        // Equipped equipment
+        state.equippedBySlot.values.forEach { eqId ->
+            GameCatalog.equipmentById(eqId)?.let { eq ->
+                flatBonus += eq.statBonus
+                eqHpBonus += eq.maxHpBonus
+                eqStamBonus += eq.maxStaminaBonus
+                hpRegenBonus += eq.hpRegenBonus
+                stamRegenBonus += eq.staminaRegenBonus
+            }
+        }
+
+        // Equipped Công Pháp & Võ Kỹ
+        val equippedMartialIds = state.equippedCongPhapIds + state.equippedVoKyIds
+        equippedMartialIds.forEach { artId ->
+            val def = GameCatalog.martialArtById(artId) ?: return@forEach
+            val owned = state.ownedMartialArts[artId] ?: return@forEach
+            val stageMult = masteryStage(owned.masteryXp).multiplier
+            flatBonus += StatBlock(
+                strength = (def.statBonus.strength * (0.8 + 0.2 * stageMult)).roundToInt(),
+                vitality = (def.statBonus.vitality * (0.8 + 0.2 * stageMult)).roundToInt(),
+                agility = (def.statBonus.agility * (0.8 + 0.2 * stageMult)).roundToInt(),
+                spirit = (def.statBonus.spirit * (0.8 + 0.2 * stageMult)).roundToInt(),
+                comprehension = (def.statBonus.comprehension * (0.8 + 0.2 * stageMult)).roundToInt()
+            )
+            hpRegenBonus += def.hpRegenBonus
+            stamRegenBonus += def.staminaRegenBonus
+        }
+
+        // Permanent Khí Huyết compression +% bonus applied to 5 base stats
+        val qiPct = activeQiBloodBonusPercent(state)
+        val pctFactor = qiPct / 100.0
+        val qiStatBonus = StatBlock(
+            strength = floor(clampedBase.strength * pctFactor).toInt(),
+            vitality = floor(clampedBase.vitality * pctFactor).toInt(),
+            agility = floor(clampedBase.agility * pctFactor).toInt(),
+            spirit = floor(clampedBase.spirit * pctFactor).toInt(),
+            comprehension = floor(clampedBase.comprehension * pctFactor).toInt()
+        )
+
+        val totalBonus = flatBonus + qiStatBonus
+        val total = clampedBase + totalBonus
+
+        val subRealmBonusScale = if (state.majorRealm.hasSubRealms) {
+            1.0 + state.subRealm.order * 0.14
+        } else 1.0
+
+        val maxHp = (state.majorRealm.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.vitality - 5).coerceAtLeast(0) * 6.0
+        val maxStamina = (state.majorRealm.baseMaxStamina * subRealmBonusScale) + eqStamBonus + (total.agility - 5).coerceAtLeast(0) * 3.0
+
+        // Exact baseline 0.09/s as specified by user prompt, plus martial/equipment bonus
+        val hpRegen = GameCatalog.BASE_HP_REGEN_PER_SEC + hpRegenBonus
+        val staminaRegen = GameCatalog.BASE_STAMINA_REGEN_PER_SEC + stamRegenBonus
+
+        val cycleYield = calculateCycleYield(state, total)
+        val cycleStamCost = when (state.majorRealm) {
+            MajorRealm.PHAM_NHAN -> 3.0
+            MajorRealm.MINH_KINH -> 4.0
+            MajorRealm.AM_KINH -> 5.0
+            MajorRealm.TONG_SU -> 6.5
+            MajorRealm.DAI_TONG_SU -> 8.0
+            MajorRealm.HAU_THIEN -> 10.0
+            MajorRealm.TIEN_THIEN -> 12.0
+        }
+
+        val passiveIncome = state.businessLevels.entries.sumOf { (bizId, level) ->
+            val def = GameCatalog.businessById(bizId) ?: return@sumOf 0L
+            def.incomePerMinuteCopper * level
+        }
+        val passiveIncomePerSec = passiveIncome / 60L
+
+        return ComputedStats(
+            base = clampedBase,
+            flatBonus = flatBonus,
+            qiBloodPercentBonus = qiPct,
+            totalBonus = totalBonus,
+            total = total,
+            statCap = cap,
+            maxHp = maxHp,
+            maxStamina = maxStamina,
+            hpRegenPerSec = hpRegen,
+            staminaRegenPerSec = staminaRegen,
+            cycleYieldEstimate = cycleYield,
+            cycleStaminaCost = cycleStamCost,
+            passiveIncomePerMinCopper = passiveIncome,
+            passiveIncomePerSecCopper = passiveIncomePerSec
+        )
+    }
+
+    /**
+     * Calculates points earned upon completing one 9-second Chu Thiên cycle.
+     */
+    fun calculateCycleYield(state: GameState, totalStats: StatBlock): Double {
+        if (!state.isQiBloodUnlocked) return 0.0
+
+        var congPhapPower = 0.0
+        state.equippedCongPhapIds.forEachIndexed { idx, id ->
+            val def = GameCatalog.martialArtById(id) ?: return@forEachIndexed
+            val owned = state.ownedMartialArts[id] ?: return@forEachIndexed
+            val slotWeight = if (idx == 0) 1.0 else 0.55 // Chính công 100%, Phụ công 55%
+            val masteryMult = masteryStage(owned.masteryXp).multiplier
+            congPhapPower += def.baseCycleYield * def.rarity.multiplier * masteryMult * slotWeight
+        }
+
+        var voKyPower = 0.0
+        state.equippedVoKyIds.forEach { id ->
+            val def = GameCatalog.martialArtById(id) ?: return@forEach
+            val owned = state.ownedMartialArts[id] ?: return@forEach
+            val masteryMult = masteryStage(owned.masteryXp).multiplier
+            voKyPower += def.baseCycleYield * (0.45 + 0.15 * def.rarity.multiplier) * masteryMult * 0.45
+        }
+
+        // Minimum baseline so even a fresh disciple with starter võ kỹ can cultivate smoothly
+        val rawBase = max(
+            if (state.majorRealm == MajorRealm.PHAM_NHAN) 6.0 else 2.2,
+            congPhapPower + voKyPower
+        )
+
+        val mindMultiplier = 1.0 + (totalStats.spirit * 0.015) + (totalStats.comprehension * 0.025)
+        val realmScaling = when (state.majorRealm) {
+            MajorRealm.PHAM_NHAN -> 1.35 // Khí Huyết nén lên 999 nhanh mượt
+            MajorRealm.MINH_KINH -> 0.90
+            MajorRealm.AM_KINH -> 1.25
+            MajorRealm.TONG_SU -> 0.85
+            MajorRealm.DAI_TONG_SU -> 1.15
+            MajorRealm.HAU_THIEN -> 0.90
+            MajorRealm.TIEN_THIEN -> 1.20
+        }
+
+        return (rawBase * mindMultiplier * realmScaling).coerceAtLeast(1.0)
+    }
+
+    fun breakthroughPreview(state: GameState): BreakthroughPreview {
+        if (state.isPeakPartOne) {
+            return BreakthroughPreview(
+                canBreakthrough = false,
+                isPeakRealm = true,
+                currentTitle = state.fullRealmTitle,
+                nextTitle = "Đỉnh Cao Phần 1",
+                requiredAmount = breakthroughRequirement(state.majorRealm, state.subRealm),
+                currentAmount = state.trueQi,
+                resourceName = RealmResourceType.TRUE_QI.displayName,
+                conversionNote = "Bạn đã đạt Tiên Thiên Viên Mãn — đỉnh cao võ học Phần 1 Cửu Tiêu Thập Tuyệt.",
+                bonusStatNote = "Tiếp tục tu luyện Chân Khí và hoàn thiện toàn bộ bí tịch Thiên Phẩm."
+            )
+        }
+
+        if (state.majorRealm == MajorRealm.PHAM_NHAN) {
+            val req = GameCatalog.PHAM_NHAN_BREAKTHROUGH_MIN
+            val unlocked = state.isQiBloodUnlocked
+            val converted = convertQiBloodToInternalForce(state.qiBlood)
+            val bonusPct = activeQiBloodBonusPercent(state)
+            val missingQi = max(0.0, req - if (unlocked) state.qiBlood else 0.0)
+            val conditions = listOf(
+                BreakthroughCondition(
+                    label = "Nhập môn Võ Quán (10 Bạc)",
+                    detail = if (state.hasJoinedSect) "Đã bái sư nhập môn" else "Đến Phường Thị → Võ Quán nộp 10 Bạc",
+                    met = state.hasJoinedSect
+                ),
+                BreakthroughCondition(
+                    label = "Lĩnh ngộ ít nhất 1 Võ Kỹ",
+                    detail = if (state.hasLearnedVoKy) "Đã học võ kỹ nhập môn" else "Tặng kèm Bát Đoạn Cẩm khi nhập môn",
+                    met = state.hasLearnedVoKy
+                ),
+                BreakthroughCondition(
+                    label = "Khí Huyết đạt tối thiểu 100",
+                    detail = if (unlocked && state.qiBlood >= req) {
+                        "Hiện có ${formatDecimal(state.qiBlood, 0)} / 999"
+                    } else if (!unlocked) {
+                        "Đang khóa — cần hoàn tất 2 mục trên"
+                    } else {
+                        "Còn thiếu ${formatDecimal(missingQi, 0)} Khí Huyết"
+                    },
+                    met = unlocked && state.qiBlood >= req
+                )
+            )
+            return BreakthroughPreview(
+                canBreakthrough = unlocked && state.qiBlood >= req,
+                isPeakRealm = false,
+                currentTitle = "Phàm Nhân",
+                nextTitle = "Minh Kình Sơ kỳ",
+                requiredAmount = req,
+                currentAmount = if (unlocked) state.qiBlood else 0.0,
+                resourceName = if (unlocked) "Khí Huyết" else "Đang Khóa",
+                conversionNote = if (!unlocked) {
+                    "Hãy đến Phường Thị → Võ Quán nộp 10 Bạc nhập môn để khai mở Khí Huyết."
+                } else {
+                    "Quy đổi: ${formatDecimal(state.qiBlood, 0)} Khí Huyết → ${formatDecimal(converted, 3)} Nội Kình khởi đầu (tỷ lệ 999 = 1 Nội Kình)."
+                },
+                bonusStatNote = if (state.qiBlood < GameCatalog.PHAM_NHAN_MAX_QI_BLOOD) {
+                    "Chốt vĩnh viễn +${formatDecimal(bonusPct, 1)}% cho 5 chỉ số căn cốt. Có thể tiếp tục nén đến 999 Khí Huyết (+89.9%) trước khi đột phá!"
+                } else {
+                    "CỰC HẠN 999! Chốt vĩnh viễn +${formatDecimal(bonusPct, 1)}% cho 5 chỉ số căn cốt và 1.000 Nội Kình nền tảng!"
+                },
+                conditions = conditions
+            )
+        }
+
+        val req = breakthroughRequirement(state.majorRealm, state.subRealm)
+        val cur = state.currentResourceAmount
+        val nextSub = state.subRealm.next()
+        val nextMajor = state.majorRealm.next()
+
+        val (nextTitle, conversionNote, statNote) = if (nextSub != null) {
+            Triple(
+                "${state.majorRealm.displayName} ${nextSub.displayName}",
+                "Tiêu hao ${formatDecimal(req, 0)} ${state.activeResourceType.displayName} (giữ lại phần dư).",
+                "Tăng +14% Sinh Lực & Thể Lực tối đa, +2 toàn bộ 5 chỉ số cơ bản."
+            )
+        } else {
+            val targetMajor = nextMajor!!
+            val note = when {
+                state.majorRealm.resourceType == targetMajor.resourceType ->
+                    "Tiêu hao ${formatDecimal(req, 0)} ${state.activeResourceType.displayName}, giữ lại phần dư sang ${targetMajor.displayName}."
+                targetMajor.resourceType == RealmResourceType.TRANSFORM_FORCE -> {
+                    val foundation = (cur / 100.0)
+                    "Luyện Nội Kình hóa Hóa Kình: quy đổi nền tảng ${formatDecimal(foundation, 2)} Hóa Kình khởi đầu."
+                }
+                else -> {
+                    val foundation = (cur / 100.0)
+                    "Luyện Hóa Kình hóa Chân Khí: quy đổi nền tảng ${formatDecimal(foundation, 2)} Chân Khí khởi đầu."
+                }
+            }
+            Triple(
+                "${targetMajor.displayName} Sơ kỳ",
+                note,
+                "Mở trần chỉ số cơ bản lên ${targetMajor.baseStatCap}, +4 toàn bộ 5 chỉ số cơ bản."
+            )
+        }
+
+        val missing = max(0.0, req - cur)
+        val conditions = listOf(
+            BreakthroughCondition(
+                label = "${state.activeResourceType.displayName} đạt ${formatDecimal(req, 0)}",
+                detail = if (cur >= req) {
+                    "Hiện có ${formatResourceAmount(state.activeResourceType, cur)} (Đủ điều kiện)"
+                } else {
+                    "Hiện có ${formatResourceAmount(state.activeResourceType, cur)} • Còn thiếu ${formatResourceAmount(state.activeResourceType, missing)}"
+                },
+                met = cur >= req
+            ),
+            BreakthroughCondition(
+                label = "Đã gắn bí tịch tu luyện",
+                detail = if (state.equippedCongPhapIds.isNotEmpty() || state.equippedVoKyIds.isNotEmpty()) {
+                    "Đã trang bị ${state.equippedCongPhapIds.size} Công Pháp, ${state.equippedVoKyIds.size} Võ Kỹ"
+                } else {
+                    "Khuyến nghị gắn Công Pháp tại Tàng Kinh để tụ khí nhanh hơn"
+                },
+                met = true
+            )
+        )
+
+        return BreakthroughPreview(
+            canBreakthrough = cur >= req,
+            isPeakRealm = false,
+            currentTitle = state.fullRealmTitle,
+            nextTitle = nextTitle,
+            requiredAmount = req,
+            currentAmount = cur,
+            resourceName = state.activeResourceType.displayName,
+            conversionNote = conversionNote,
+            bonusStatNote = statNote,
+            conditions = conditions
+        )
+    }
+
+    fun formatStatWithBonus(base: Int, bonus: Int): String = "$base (+$bonus)"
+
+    fun formatDuration(seconds: Double): String {
+        val total = max(0, seconds.roundToInt())
+        val m = total / 60
+        val s = total % 60
+        return if (m > 0) "${m}p ${s}s" else "${s}s"
+    }
+}

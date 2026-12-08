@@ -1,0 +1,54 @@
+<resources>
+    <string name="app_name">Cửu Tiêu Thập Tuyệt</string>
+    <string name="default_character_name">Lâm Thanh Vân</string>
+
+    <!-- 5 classical bottom navigation tabs -->
+    <string name="tab_martial">Tàng Kinh</string>
+    <string name="tab_stats">Căn Cốt</string>
+    <string name="tab_home">Tiểu Viện</string>
+    <string name="tab_farm">Linh Điền</string>
+    <string name="tab_town">Phường Thị</string>
+
+    <!-- Header & classical terms -->
+    <string name="header_region_name">THÔN THANH KHÊ</string>
+    <string name="label_hp">Sinh Lực</string>
+    <string name="label_stamina">Thể Lực</string>
+    <string name="unit_gold">Vàng</string>
+    <string name="unit_silver">Bạc</string>
+    <string name="unit_copper">Đồng</string>
+    <string name="resource_locked">Đang Khóa</string>
+    <string name="resource_qi_blood">Khí Huyết</string>
+    <string name="resource_internal_force">Nội Kình</string>
+    <string name="resource_transform_force">Hóa Kình</string>
+    <string name="resource_true_qi">Chân Khí</string>
+
+    <!-- Tiểu Viện actions -->
+    <string name="action_cultivate">Vận Công</string>
+    <string name="action_cultivating">Đang Vận</string>
+    <string name="action_auto">Tự Động</string>
+    <string name="action_breakthrough">Đột Phá</string>
+
+    <!-- Settings & Guide -->
+    <string name="title_settings">Cài Đặt</string>
+    <string name="title_martial_chronicle">Võ Đạo Chí</string>
+    <string name="theme_light_label">Sáng (Thủy Mặc)</string>
+    <string name="theme_dark_label">Tối (Dạ Ngọc)</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_settings">Mở bảng cài đặt</string>
+    <string name="cd_header_banner">Kiến trúc cổ thủy mặc</string>
+    <string name="cd_cultivator_art">Tranh thủy mặc nhân vật ngồi khoanh chân thiền định</string>
+    <string name="cd_farm_banner">Cảnh linh điền thôn quê</string>
+    <string name="cd_town_banner">Cảnh phường thị cổ trang</string>
+    <string name="cd_rename_character">Đổi danh xưng nhân vật</string>
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_close">Đóng</string>
+    <string name="cd_gold_ingot">Thỏi vàng</string>
+    <string name="cd_silver_ingot">Nén bạc</string>
+    <string name="cd_copper_coin">Đồng tiền xu</string>
+
+    <!-- Save / Load -->
+    <string name="action_save_game">Lưu Dữ Liệu</string>
+    <string name="action_load_game">Tải Dữ Liệu</string>
+    <string name="action_reset_game">Khởi Tạo Lại</string>
+</resources>

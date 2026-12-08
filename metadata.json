@@ -1,0 +1,6 @@
+{
+  "name": "Cửu Tiêu Thập Tuyệt",
+  "description": "Tựa game võ hiệp tu luyện chơi đơn phong cách Xanh Ngọc Da Trời tối giản với 7 đại cảnh giới, vận công chu thiên 9 giây, điền viên trồng trọt và huyện trấn giao thương.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

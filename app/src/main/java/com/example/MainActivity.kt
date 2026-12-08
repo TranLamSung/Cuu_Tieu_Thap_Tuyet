@@ -1,0 +1,352 @@
+package com.example
+
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.BottomTab
+import com.example.model.GameCatalog
+import com.example.model.GameFormulas
+import com.example.model.TownBuilding
+import com.example.ui.components.AutoCultivateDialog
+import com.example.ui.components.BreakthroughDialog
+import com.example.ui.components.FixedGameHeader
+import com.example.ui.components.JadeBottomNavBar
+import com.example.ui.components.MartialChronicleDialog
+import com.example.ui.components.RenameCharacterDialog
+import com.example.ui.components.SettingsDialog
+import com.example.ui.screens.FarmScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.MartialArtsScreen
+import com.example.ui.screens.StatsScreen
+import com.example.ui.screens.TownScreen
+import com.example.ui.theme.CuuTieuTheme
+import com.example.ui.theme.JadeTheme
+import com.example.viewmodel.GameViewModel
+import kotlin.math.floor
+
+class MainActivity : ComponentActivity() {
+
+    private val gameViewModel: GameViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        applySystemBarStyle(isDark = false)
+        setContent {
+            val state by gameViewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(state.isDarkMode) {
+                applySystemBarStyle(isDark = state.isDarkMode)
+            }
+            CuuTieuTheme(darkTheme = state.isDarkMode) {
+                CuuTieuAppRoot(viewModel = gameViewModel)
+            }
+        }
+    }
+
+    private fun applySystemBarStyle(isDark: Boolean) {
+        val style = if (isDark) {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        gameViewModel.triggerAutoSave()
+    }
+}
+
+@Composable
+fun CuuTieuAppRoot(viewModel: GameViewModel) {
+    val jade = JadeTheme.colors
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val stats by viewModel.computedStats.collectAsStateWithLifecycle()
+    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val activeBuilding by viewModel.activeTownBuilding.collectAsStateWithLifecycle()
+    val saveSnapshots by viewModel.saveSnapshots.collectAsStateWithLifecycle()
+    val showBreakthrough by viewModel.showBreakthroughDialog.collectAsStateWithLifecycle()
+    val showRename by viewModel.showRenameDialog.collectAsStateWithLifecycle()
+    val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
+    val showChronicle by viewModel.showChronicleDialog.collectAsStateWithLifecycle()
+    val showAutoDialog by viewModel.showAutoCultivateDialog.collectAsStateWithLifecycle()
+    val toast by viewModel.toast.collectAsStateWithLifecycle()
+    val floatingGains by viewModel.floatingGains.collectAsStateWithLifecycle()
+
+    // Pressing back from secondary bottom tabs returns cleanly to center tab [Tiểu Viện]
+    BackHandler(enabled = selectedTab != BottomTab.HOME && activeBuilding == null) {
+        viewModel.selectTab(BottomTab.HOME)
+    }
+
+    val readyHarvestCount = state.plots.count { plot ->
+        val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+        seed != null && plot.elapsedSeconds >= seed.growSeconds
+    }
+    val preview = GameFormulas.breakthroughPreview(state)
+    val hasPendingIncome = floor(state.pendingBusinessCopper) >= 1.0
+
+    // Responsive 9:16 mobile-first framing: full edge-to-edge on phones, centered vertical frame on wide screens
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    listOf(jade.headerSurface, jade.abyss)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val isWideScreen = maxWidth > 520.dp
+
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .then(
+                    if (isWideScreen) {
+                        Modifier
+                            .widthIn(max = 460.dp)
+                            .fillMaxWidth()
+                            .border(1.dp, jade.borderBright.copy(alpha = 0.45f))
+                    } else {
+                        Modifier.fillMaxWidth()
+                    }
+                )
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Fixed Sticky Header across all 5 tabs
+                FixedGameHeader(
+                    state = state,
+                    stats = stats,
+                    onEditNameClick = { viewModel.openRenameDialog(true) },
+                    onSettingsClick = { viewModel.openSettingsDialog(true) }
+                )
+
+                // Active Tab Scrollable Middle Viewport
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "tab_transition"
+                    ) { tab ->
+                        when (tab) {
+                            BottomTab.MARTIAL -> MartialArtsScreen(
+                                state = state,
+                                onToggleEquip = viewModel::toggleEquipMartialArt,
+                                onGoToManualShop = {
+                                    viewModel.selectTab(BottomTab.TOWN)
+                                    viewModel.openTownBuilding(TownBuilding.MANUAL_SHOP)
+                                }
+                            )
+
+                            BottomTab.STATS -> StatsScreen(
+                                state = state,
+                                stats = stats,
+                                onEquipOrUnequip = viewModel::equipOrUnequipItem,
+                                onUseConsumable = viewModel::useConsumable,
+                                onGoToEquipmentShop = {
+                                    viewModel.selectTab(BottomTab.TOWN)
+                                    viewModel.openTownBuilding(TownBuilding.EQUIPMENT_SHOP)
+                                }
+                            )
+
+                            BottomTab.HOME -> HomeScreen(
+                                state = state,
+                                stats = stats,
+                                floatingGains = floatingGains,
+                                onCultivate = viewModel::startCultivating,
+                                onAutoCultivateClick = viewModel::onAutoCultivateClick,
+                                onOpenAutoPackDialog = { viewModel.openAutoCultivateDialog(true) },
+                                onBreakthroughClick = { viewModel.openBreakthroughDialog(true) }
+                            )
+
+                            BottomTab.FARM -> FarmScreen(
+                                state = state,
+                                onUnlockPlot = viewModel::unlockPlot,
+                                onUpgradeSoil = viewModel::upgradeSoil,
+                                onPlantSeed = viewModel::plantSeed,
+                                onHarvestPlot = viewModel::harvestPlot,
+                                onHarvestAll = viewModel::harvestAllReady,
+                                onConsumeHerb = viewModel::consumeHerbCrop,
+                                onStartJob = viewModel::startVillageJob,
+                                onGoToMarket = viewModel::jumpToMarket
+                            )
+
+                            BottomTab.TOWN -> TownScreen(
+                                state = state,
+                                stats = stats,
+                                activeBuilding = activeBuilding,
+                                saveSnapshots = saveSnapshots,
+                                onOpenBuilding = viewModel::openTownBuilding,
+                                onJoinMartialHall = viewModel::joinMartialHall,
+                                onPayMonthlyTuition = viewModel::payMonthlyTuition,
+                                onBuyMartialArt = viewModel::buyMartialArt,
+                                onBuyConsumable = viewModel::buyConsumable,
+                                onUseConsumable = viewModel::useConsumable,
+                                onBuyEquipment = viewModel::buyEquipment,
+                                onBuyFood = viewModel::buyAndEatFood,
+                                onBuyOrUpgradeBusiness = viewModel::buyOrUpgradeBusiness,
+                                onCollectBusinessIncome = viewModel::collectBusinessIncome,
+                                onBuySeed = viewModel::buySeed,
+                                onSellCrop = viewModel::sellCrop,
+                                onSellAllCrops = viewModel::sellAllCrops,
+                                onSaveGame = viewModel::saveManualGame,
+                                onLoadGame = viewModel::loadManualGame,
+                                onExportJson = viewModel::exportSaveJson,
+                                onImportJson = viewModel::importSaveJson,
+                                onResetGame = viewModel::resetNewGame
+                            )
+                        }
+                    }
+
+                    // Floating Vietnamese Toast Banner
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = toast != null,
+                        enter = fadeIn() + slideInVertically { -it },
+                        exit = fadeOut() + slideOutVertically { -it },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        toast?.let { evt ->
+                            val accent = if (evt.isPositive) jade.accentText else jade.statusGold
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.78f)),
+                                shadowElevation = 8.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.dismissToast() }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (evt.isPositive) Icons.Filled.CheckCircle else Icons.Filled.Info,
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = evt.message,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Fixed 5-Tab Bottom Navigation Bar
+                JadeBottomNavBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = viewModel::selectTab,
+                    readyHarvestCount = readyHarvestCount,
+                    canBreakthrough = preview.canBreakthrough,
+                    hasPendingIncome = hasPendingIncome
+                )
+            }
+        }
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            isDarkMode = state.isDarkMode,
+            saveSnapshots = saveSnapshots,
+            onSetDarkMode = viewModel::setDarkMode,
+            onOpenChronicle = { viewModel.openChronicleDialog(true) },
+            onSaveGame = viewModel::saveManualGame,
+            onLoadGame = viewModel::loadManualGame,
+            onExportJson = viewModel::exportSaveJson,
+            onImportJson = viewModel::importSaveJson,
+            onResetGame = viewModel::resetNewGame,
+            onDismiss = { viewModel.openSettingsDialog(false) }
+        )
+    }
+
+    if (showChronicle) {
+        MartialChronicleDialog(
+            currentRealm = state.majorRealm,
+            onDismiss = { viewModel.openChronicleDialog(false) }
+        )
+    }
+
+    if (showAutoDialog) {
+        AutoCultivateDialog(
+            totalCopper = state.totalCopper,
+            remainingSec = state.autoCultivateRemainingSec,
+            onBuyPack = viewModel::buyAutoCultivatePack,
+            onDismiss = { viewModel.openAutoCultivateDialog(false) }
+        )
+    }
+
+    if (showBreakthrough) {
+        BreakthroughDialog(
+            preview = preview,
+            hasJoinedSect = state.hasJoinedSect,
+            onGoToMartialHall = viewModel::jumpToMartialHall,
+            onDismiss = { viewModel.openBreakthroughDialog(false) },
+            onConfirm = viewModel::confirmBreakthrough
+        )
+    }
+
+    if (showRename) {
+        RenameCharacterDialog(
+            currentName = state.characterName,
+            onDismiss = { viewModel.openRenameDialog(false) },
+            onConfirm = viewModel::updateCharacterName
+        )
+    }
+}

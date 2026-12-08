@@ -1,0 +1,1254 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.model.AutoCultivatePack
+import com.example.model.BreakthroughPreview
+import com.example.model.GameCatalog
+import com.example.model.GameFormulas
+import com.example.model.ItemRarity
+import com.example.ui.theme.CoinCopper
+import com.example.ui.theme.CoinCopperBright
+import com.example.ui.theme.CoinCopperDeep
+import com.example.ui.theme.CoinGold
+import com.example.ui.theme.CoinGoldBright
+import com.example.ui.theme.CoinGoldDeep
+import com.example.ui.theme.CoinSilver
+import com.example.ui.theme.CoinSilverBright
+import com.example.ui.theme.CoinSilverDeep
+import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.WuxiaMonoFamily
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+// ==================== ANCIENT CURRENCY VECTOR ICONS ====================
+
+/** Classical golden sycee ingot (Thỏi Vàng / Kim Nguyên Bảo) */
+@Composable
+fun GoldIngotIcon(modifier: Modifier = Modifier, size: Dp = 16.dp) {
+    val desc = stringResource(R.string.cd_gold_ingot)
+    Canvas(
+        modifier = modifier
+            .size(width = size * 1.25f, height = size)
+            .semantics { contentDescription = desc }
+    ) {
+        val w = this.size.width
+        val h = this.size.height
+
+        // Raised center oval mound
+        drawOval(
+            brush = Brush.verticalGradient(listOf(CoinGoldBright, CoinGold)),
+            topLeft = Offset(w * 0.28f, h * 0.14f),
+            size = Size(w * 0.44f, h * 0.44f)
+        )
+        drawOval(
+            color = CoinGoldDeep,
+            topLeft = Offset(w * 0.28f, h * 0.14f),
+            size = Size(w * 0.44f, h * 0.44f),
+            style = Stroke(width = w * 0.045f)
+        )
+
+        // Boat-shaped sycee body
+        val body = Path().apply {
+            moveTo(w * 0.07f, h * 0.36f)
+            quadraticTo(w * 0.26f, h * 0.50f, w * 0.50f, h * 0.50f)
+            quadraticTo(w * 0.74f, h * 0.50f, w * 0.93f, h * 0.36f)
+            quadraticTo(w * 0.87f, h * 0.86f, w * 0.50f, h * 0.88f)
+            quadraticTo(w * 0.13f, h * 0.86f, w * 0.07f, h * 0.36f)
+            close()
+        }
+        drawPath(
+            path = body,
+            brush = Brush.verticalGradient(listOf(CoinGoldBright, CoinGold, CoinGoldDeep))
+        )
+        drawPath(
+            path = body,
+            color = CoinGoldDeep,
+            style = Stroke(width = w * 0.055f)
+        )
+        // Specular sheen highlight
+        drawLine(
+            color = Color.White.copy(alpha = 0.72f),
+            start = Offset(w * 0.34f, h * 0.65f),
+            end = Offset(w * 0.56f, h * 0.68f),
+            strokeWidth = h * 0.08f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/** Classical silver sycee ingot (Nén Bạc / Ngân Nguyên Bảo) */
+@Composable
+fun SilverIngotIcon(modifier: Modifier = Modifier, size: Dp = 16.dp) {
+    val desc = stringResource(R.string.cd_silver_ingot)
+    Canvas(
+        modifier = modifier
+            .size(width = size * 1.25f, height = size)
+            .semantics { contentDescription = desc }
+    ) {
+        val w = this.size.width
+        val h = this.size.height
+
+        drawOval(
+            brush = Brush.verticalGradient(listOf(Color.White, CoinSilverBright)),
+            topLeft = Offset(w * 0.28f, h * 0.14f),
+            size = Size(w * 0.44f, h * 0.44f)
+        )
+        drawOval(
+            color = CoinSilverDeep,
+            topLeft = Offset(w * 0.28f, h * 0.14f),
+            size = Size(w * 0.44f, h * 0.44f),
+            style = Stroke(width = w * 0.045f)
+        )
+
+        val body = Path().apply {
+            moveTo(w * 0.07f, h * 0.36f)
+            quadraticTo(w * 0.26f, h * 0.50f, w * 0.50f, h * 0.50f)
+            quadraticTo(w * 0.74f, h * 0.50f, w * 0.93f, h * 0.36f)
+            quadraticTo(w * 0.87f, h * 0.86f, w * 0.50f, h * 0.88f)
+            quadraticTo(w * 0.13f, h * 0.86f, w * 0.07f, h * 0.36f)
+            close()
+        }
+        drawPath(
+            path = body,
+            brush = Brush.verticalGradient(listOf(Color.White, CoinSilverBright, CoinSilver))
+        )
+        drawPath(
+            path = body,
+            color = CoinSilverDeep,
+            style = Stroke(width = w * 0.055f)
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.85f),
+            start = Offset(w * 0.34f, h * 0.65f),
+            end = Offset(w * 0.56f, h * 0.68f),
+            strokeWidth = h * 0.08f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/** Ancient round copper coin with square hole (Đồng Tiền Xu) */
+@Composable
+fun CopperCoinIcon(modifier: Modifier = Modifier, size: Dp = 15.dp) {
+    val desc = stringResource(R.string.cd_copper_coin)
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .semantics { contentDescription = desc }
+    ) {
+        val r = this.size.minDimension * 0.46f
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(CoinCopperBright, CoinCopper, CoinCopperDeep),
+                center = Offset(center.x - r * 0.25f, center.y - r * 0.25f),
+                radius = r * 1.45f
+            ),
+            radius = r,
+            center = center
+        )
+        drawCircle(
+            color = CoinCopperDeep,
+            radius = r,
+            center = center,
+            style = Stroke(width = r * 0.16f)
+        )
+        // Inner square cash hole
+        val hole = r * 0.58f
+        drawRect(
+            color = Color(0xFF451A03),
+            topLeft = Offset(center.x - hole / 2f, center.y - hole / 2f),
+            size = Size(hole, hole)
+        )
+        drawRect(
+            color = CoinCopperBright.copy(alpha = 0.7f),
+            topLeft = Offset(center.x - hole / 2f, center.y - hole / 2f),
+            size = Size(hole, hole),
+            style = Stroke(width = r * 0.08f)
+        )
+    }
+}
+
+/**
+ * Icon-only currency purse row (no "Vàng/Bạc/Đồng" text words).
+ */
+@Composable
+fun CurrencyIconRow(
+    totalCopper: Long,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 15.dp
+) {
+    val jade = JadeTheme.colors
+    val split = remember(totalCopper) { GameFormulas.splitCurrency(totalCopper) }
+    val accessibleText = "${split.gold} vàng, ${split.silver} bạc, ${split.copper} đồng"
+
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = accessibleText
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        InlineCoinAmount(value = split.gold, textColor = jade.coinGold) {
+            GoldIngotIcon(size = iconSize)
+        }
+        InlineCoinAmount(value = split.silver, textColor = jade.coinSilver) {
+            SilverIngotIcon(size = iconSize)
+        }
+        InlineCoinAmount(value = split.copper, textColor = jade.coinCopper) {
+            CopperCoinIcon(size = iconSize * 0.94f)
+        }
+    }
+}
+
+@Composable
+private fun InlineCoinAmount(
+    value: Long,
+    textColor: Color,
+    icon: @Composable () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        icon()
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = "$value",
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = WuxiaMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            ),
+            color = textColor,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Borderless inline icon-based passive income per second readout:
+ * e.g. `+ 0 [Đồng]/s` or `+ 6 [Vàng] 163 [Bạc] 500 [Đồng]/s`.
+ */
+@Composable
+fun PassiveIncomePerSecRow(
+    copperPerSec: Long,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val split = remember(copperPerSec) { GameFormulas.splitCurrency(copperPerSec) }
+    val a11y = "Thu nhập thụ động mỗi giây: ${split.gold} vàng, ${split.silver} bạc, ${split.copper} đồng"
+
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = a11y },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        val textColor = if (copperPerSec > 0L) jade.statusSuccess else jade.inkMuted
+        val numStyle = MaterialTheme.typography.labelSmall.copy(
+            fontFamily = WuxiaMonoFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp
+        )
+        Text(text = "+", style = numStyle, color = textColor)
+        if (split.gold > 0L) {
+            Text(text = "${split.gold}", style = numStyle, color = textColor)
+            GoldIngotIcon(size = 12.dp)
+        }
+        if (split.silver > 0L) {
+            Text(text = "${split.silver}", style = numStyle, color = textColor)
+            SilverIngotIcon(size = 12.dp)
+        }
+        if (split.copper > 0L || (split.gold == 0L && split.silver == 0L)) {
+            Text(text = "${split.copper}", style = numStyle, color = textColor)
+            CopperCoinIcon(size = 11.5.dp)
+        }
+        Text(
+            text = "/s",
+            style = numStyle.copy(fontWeight = FontWeight.SemiBold),
+            color = textColor
+        )
+    }
+}
+
+// ==================== CORE INK-WASH CARDS, BUTTONS, & PROGRESS BARS ====================
+
+@Composable
+fun JadeCard(
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    borderColor: Color? = null,
+    contentPadding: PaddingValues = PaddingValues(14.dp),
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val jade = JadeTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    val resolvedBorder = borderColor ?: if (highlighted) {
+        jade.borderBright.copy(alpha = if (jade.isDark) 0.85f else 0.72f)
+    } else {
+        jade.borderSubtle
+    }
+    val bgBrush = if (highlighted) {
+        Brush.verticalGradient(
+            listOf(jade.cardElevated, MaterialTheme.colorScheme.surface)
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+                jade.cardBottom.copy(alpha = 0.98f)
+            )
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .then(
+                if (!jade.isDark) {
+                    Modifier.shadow(
+                        elevation = if (highlighted) 4.dp else 1.5.dp,
+                        shape = shape,
+                        ambientColor = jade.borderBright.copy(alpha = 0.18f),
+                        spotColor = jade.borderBright.copy(alpha = 0.14f)
+                    )
+                } else Modifier
+            )
+            .clip(shape)
+            .background(bgBrush)
+            .border(
+                width = if (highlighted) 1.25.dp else 0.9.dp,
+                color = resolvedBorder,
+                shape = shape
+            )
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(contentPadding),
+            content = content
+        )
+    }
+}
+
+@Composable
+fun JadeGlowButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    clickableWhenDimmed: Boolean = false,
+    accentStart: Color? = null,
+    accentEnd: Color? = null,
+    contentColorOverride: Color? = null,
+    subtitle: String? = null,
+    subtitleContent: (@Composable () -> Unit)? = null,
+    minHeight: Dp = 50.dp
+) {
+    val jade = JadeTheme.colors
+    val start = accentStart ?: jade.glowStart
+    val end = accentEnd ?: jade.glowEnd
+    val shape = RoundedCornerShape(14.dp)
+    val activeTextColor = contentColorOverride ?: jade.onGlowText
+    val isClickable = enabled || clickableWhenDimmed
+
+    val bgBrush = if (enabled) {
+        Brush.horizontalGradient(listOf(start, end))
+    } else {
+        if (jade.isDark) {
+            Brush.horizontalGradient(
+                listOf(
+                    jade.cardElevated.copy(alpha = 0.58f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.58f)
+                )
+            )
+        } else {
+            Brush.horizontalGradient(
+                listOf(
+                    jade.softSky.copy(alpha = 0.65f),
+                    jade.progressTrack.copy(alpha = 0.72f)
+                )
+            )
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .heightIn(min = minHeight)
+            .then(
+                if (enabled) {
+                    Modifier.shadow(
+                        elevation = if (jade.isDark) 8.dp else 5.dp,
+                        shape = shape,
+                        ambientColor = start.copy(alpha = 0.42f),
+                        spotColor = start.copy(alpha = 0.42f)
+                    )
+                } else Modifier
+            )
+            .then(
+                if (enabled) {
+                    Modifier.drawBehind {
+                        drawRoundRect(
+                            color = start.copy(alpha = if (jade.isDark) 0.28f else 0.16f),
+                            size = size,
+                            cornerRadius = CornerRadius(42f, 42f)
+                        )
+                    }
+                } else Modifier
+            )
+            .clip(shape)
+            .background(bgBrush)
+            .border(
+                width = if (enabled) 1.dp else 0.9.dp,
+                color = if (enabled) {
+                    Color.White.copy(alpha = if (jade.isDark) 0.35f else 0.45f)
+                } else {
+                    jade.borderSubtle
+                },
+                shape = shape
+            )
+            .clickable(enabled = isClickable, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (enabled) activeTextColor else jade.inkMuted,
+                    modifier = Modifier.size(19.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp
+                    ),
+                    color = if (enabled) activeTextColor else jade.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitleContent != null) {
+                    subtitleContent()
+                } else if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = 10.sp
+                        ),
+                        color = if (enabled) {
+                            activeTextColor.copy(alpha = 0.86f)
+                        } else jade.inkMuted.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GlowingProgressBar(
+    progress: Float,
+    startColor: Color,
+    endColor: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 14.dp,
+    labelLeft: String? = null,
+    labelCenter: String? = null,
+    labelRight: String? = null,
+    isLocked: Boolean = false,
+    showShimmer: Boolean = false
+) {
+    val jade = JadeTheme.colors
+    val target = progress.coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = 110, easing = LinearEasing),
+        label = "bar_progress"
+    )
+    val shape = RoundedCornerShape(999.dp)
+
+    val shimmerAlpha = if (showShimmer && !isLocked) {
+        val inf = rememberInfiniteTransition(label = "bar_shimmer")
+        val a by inf.animateFloat(
+            initialValue = 0.78f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(850, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "shimmer_alpha"
+        )
+        a
+    } else 1f
+
+    // Adaptive crisp label readability across both Light (Thủy Mặc) and Dark (Dạ Ngọc)
+    val labelShadow = if (jade.isDark) {
+        Shadow(color = Color.Black.copy(alpha = 0.75f), offset = Offset(0f, 1f), blurRadius = 3f)
+    } else {
+        Shadow(color = Color.Black.copy(alpha = 0.40f), offset = Offset(0f, 0.8f), blurRadius = 2.5f)
+    }
+    val leftTextColor = when {
+        isLocked -> jade.inkMuted
+        jade.isDark -> Color.White
+        animatedProgress > 0.25f -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val centerTextColor = when {
+        isLocked -> jade.inkMuted
+        jade.isDark -> Color.White
+        animatedProgress > 0.48f -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val rightTextColor = when {
+        isLocked -> jade.inkMuted
+        jade.isDark -> Color.White
+        animatedProgress > 0.78f -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(shape)
+            .background(jade.progressTrack)
+            .border(
+                width = 0.8.dp,
+                color = if (isLocked) {
+                    jade.inkMuted.copy(alpha = 0.35f)
+                } else {
+                    startColor.copy(alpha = if (jade.isDark) 0.50f else 0.42f)
+                },
+                shape = shape
+            ),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        if (!isLocked && animatedProgress > 0.002f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedProgress)
+                    .fillMaxHeight()
+                    .clip(shape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                startColor.copy(alpha = shimmerAlpha),
+                                endColor.copy(alpha = shimmerAlpha)
+                            )
+                        )
+                    )
+            )
+            // Soft top highlight sheen
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedProgress)
+                    .fillMaxHeight(0.38f)
+                    .align(Alignment.TopStart)
+                    .background(Color.White.copy(alpha = if (jade.isDark) 0.22f else 0.28f))
+            )
+        }
+
+        if (labelCenter != null) {
+            Text(
+                text = labelCenter,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = WuxiaMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    shadow = if (centerTextColor == Color.White) labelShadow else null
+                ),
+                color = centerTextColor,
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+
+        if (labelLeft != null || labelRight != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (labelLeft != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isLocked) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = jade.inkMuted,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Spacer(Modifier.width(3.dp))
+                        }
+                        Text(
+                            text = labelLeft,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 9.5.sp,
+                                shadow = if (leftTextColor == Color.White) labelShadow else null
+                            ),
+                            color = leftTextColor,
+                            maxLines = 1
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.width(1.dp))
+                }
+                if (labelRight != null) {
+                    Text(
+                        text = labelRight,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.5.sp,
+                            shadow = if (rightTextColor == Color.White) labelShadow else null
+                        ),
+                        color = rightTextColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RarityBadge(
+    rarity: ItemRarity,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    Surface(
+        modifier = modifier,
+        color = rarity.color.copy(alpha = if (jade.isDark) 0.18f else 0.12f),
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(0.8.dp, rarity.color.copy(alpha = 0.65f))
+    ) {
+        Text(
+            text = rarity.displayName,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp
+            ),
+            color = rarity.color,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+fun SectionHeader(
+    title: String,
+    trailing: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Brush.verticalGradient(listOf(jade.glowEnd, jade.glowStart)))
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+        if (trailing != null) {
+            Text(
+                text = trailing,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = WuxiaMonoFamily),
+                color = jade.accentText
+            )
+        }
+    }
+}
+
+/**
+ * Animated ink-wash qi meridian aura rings & ascending spirit motes overlaid seamlessly
+ * on the meditating cultivator illustration in Tab 3 [Tiểu Viện].
+ */
+@Composable
+fun FloatingQiAuraCanvas(
+    isCultivating: Boolean,
+    cycleProgress: Float,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val infinite = rememberInfiniteTransition(label = "qi_aura")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isCultivating) 3400 else 12000, easing = LinearEasing)
+        ),
+        label = "qi_phase"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isCultivating) 1100 else 2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "qi_pulse"
+    )
+    val particleRise by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isCultivating) 1700 else 4400, easing = LinearEasing)
+        ),
+        label = "qi_particles"
+    )
+
+    val glowColor = jade.glowStart
+    val paleJade = if (jade.isDark) jade.glowEnd else Color(0xFF38BDF8)
+    val isDark = jade.isDark
+
+    Canvas(modifier = modifier) {
+        val cx = size.width * 0.5f
+        val dantianY = size.height * 0.56f
+        val haloY = size.height * 0.49f
+        val baseRadius = size.minDimension * 0.34f
+
+        // Ambient dantian wash
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    paleJade.copy(alpha = if (isCultivating) (if (isDark) 0.40f else 0.28f) else (if (isDark) 0.14f else 0.10f)),
+                    glowColor.copy(alpha = if (isCultivating) (if (isDark) 0.18f else 0.12f) else 0.03f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, dantianY),
+                radius = baseRadius * (if (isCultivating) 0.92f * pulse else 0.55f)
+            ),
+            radius = baseRadius * pulse,
+            center = Offset(cx, dantianY)
+        )
+
+        // Subtle meridian ring
+        drawCircle(
+            color = glowColor.copy(alpha = if (isCultivating) (if (isDark) 0.36f else 0.32f) else (if (isDark) 0.14f else 0.12f)),
+            radius = baseRadius * 0.96f,
+            center = Offset(cx, haloY),
+            style = Stroke(width = if (isCultivating) 2.4f else 1.2f)
+        )
+
+        if (isCultivating) {
+            drawArc(
+                brush = Brush.sweepGradient(
+                    colors = listOf(Color.Transparent, paleJade, glowColor, if (isDark) Color.White else Color(0xFF0369A1)),
+                    center = Offset(cx, haloY)
+                ),
+                startAngle = -90f,
+                sweepAngle = (cycleProgress * 360f).coerceIn(8f, 360f),
+                useCenter = false,
+                topLeft = Offset(cx - baseRadius * 1.07f, haloY - baseRadius * 1.07f),
+                size = Size(baseRadius * 2.14f, baseRadius * 2.14f),
+                style = Stroke(width = 5f, cap = StrokeCap.Round)
+            )
+
+            // Orbiting qi orbs
+            for (i in 0 until 4) {
+                val angleRad = (phase + i * 90f) * (PI / 180.0)
+                val ox = cx + (cos(angleRad) * baseRadius * 0.96f).toFloat()
+                val oy = haloY + (sin(angleRad) * baseRadius * 0.96f).toFloat()
+                drawCircle(
+                    color = if (isDark) paleJade.copy(alpha = 0.88f) else glowColor.copy(alpha = 0.88f),
+                    radius = 5.2f,
+                    center = Offset(ox, oy)
+                )
+                drawCircle(
+                    color = paleJade.copy(alpha = 0.28f),
+                    radius = 13f,
+                    center = Offset(ox, oy)
+                )
+            }
+        }
+
+        // Ascending spirit motes
+        val moteCount = if (isCultivating) 16 else 6
+        for (i in 0 until moteCount) {
+            val offsetPhase = (particleRise + i * (1f / moteCount)) % 1f
+            val spread = sin(i * 2.37 + offsetPhase * 4.0).toFloat()
+            val mx = cx + spread * size.width * (if (isCultivating) 0.35f else 0.26f)
+            val my = size.height * (0.84f - offsetPhase * 0.68f)
+            val alpha = sin(offsetPhase * PI).toFloat() * (if (isCultivating) (if (isDark) 0.85f else 0.62f) else 0.25f)
+            val r = if (isCultivating) 3.0f + (i % 3) * 1.3f else 2.1f
+            drawCircle(
+                color = if (i % 2 == 0) paleJade.copy(alpha = alpha) else glowColor.copy(alpha = alpha),
+                radius = r,
+                center = Offset(mx, my)
+            )
+        }
+    }
+}
+
+// ==================== DIALOGS: BREAKTHROUGH, AUTO-CULTIVATE, RENAME ====================
+
+@Composable
+fun BreakthroughDialog(
+    preview: BreakthroughPreview,
+    hasJoinedSect: Boolean,
+    onGoToMartialHall: () -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 8.dp,
+        shape = RoundedCornerShape(18.dp),
+        icon = {
+            Icon(
+                imageVector = if (preview.canBreakthrough) Icons.Filled.AutoAwesome else Icons.Filled.Warning,
+                contentDescription = null,
+                tint = if (preview.canBreakthrough) jade.accentText else jade.statusGold,
+                modifier = Modifier.size(30.dp)
+            )
+        },
+        title = {
+            Text(
+                text = when {
+                    preview.isPeakRealm -> "Đỉnh Cao Võ Đạo"
+                    preview.canBreakthrough -> "Đột Phá Cảnh Giới"
+                    else -> "Chưa Đủ Điều Kiện Đột Phá"
+                },
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    color = jade.softSky,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = preview.currentTitle,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "→",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = jade.accentText
+                        )
+                        Text(
+                            text = preview.nextTitle,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = jade.accentText
+                        )
+                    }
+                }
+
+                // Detailed conditions checklist (especially clear when missing requirements!)
+                if (preview.conditions.isNotEmpty() && !preview.isPeakRealm) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Điều kiện đột phá:",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        preview.conditions.forEach { cond ->
+                            Surface(
+                                color = if (cond.met) {
+                                    jade.statusSuccess.copy(alpha = if (jade.isDark) 0.14f else 0.10f)
+                                } else {
+                                    jade.statusDanger.copy(alpha = if (jade.isDark) 0.14f else 0.08f)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(
+                                    0.7.dp,
+                                    if (cond.met) jade.statusSuccess.copy(alpha = 0.45f) else jade.statusDanger.copy(alpha = 0.45f)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (cond.met) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                                        contentDescription = null,
+                                        tint = if (cond.met) jade.statusSuccess else jade.statusDanger,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = cond.label,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = cond.detail,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = preview.conversionNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = preview.bonusStatNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = jade.coinGold
+                )
+            }
+        },
+        confirmButton = {
+            when {
+                !preview.isPeakRealm && preview.canBreakthrough -> {
+                    Button(
+                        onClick = onConfirm,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = jade.glowStart,
+                            contentColor = jade.onGlowText
+                        ),
+                        modifier = Modifier.testTag("confirm_breakthrough_button")
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Đột Phá Ngay", fontWeight = FontWeight.Bold)
+                    }
+                }
+                !hasJoinedSect -> {
+                    Button(
+                        onClick = onGoToMartialHall,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = jade.goldBtnStart,
+                            contentColor = jade.goldBtnText
+                        ),
+                        modifier = Modifier.testTag("dialog_go_martial_hall")
+                    ) {
+                        Text("Đến Võ Quán", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.5f)),
+                modifier = Modifier.testTag("dismiss_breakthrough_button")
+            ) {
+                Text(
+                    text = if (preview.canBreakthrough) "Tiếp Tục Nén" else "Đã Hiểu",
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    )
+}
+
+@Composable
+fun AutoCultivateDialog(
+    totalCopper: Long,
+    remainingSec: Double,
+    onBuyPack: (AutoCultivatePack) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val goldBalance = GameFormulas.splitCurrency(totalCopper).gold
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
+        title = {
+            Text(
+                text = "Tự Động Vận Công (Treo Máy)",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Tiêu tốn Vàng để kích hoạt Tụ Linh Trận, tự động hành chu thiên 9 giây liên tục khi đủ Thể Lực (1 Vàng = 60 giây).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    color = jade.softSky,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(0.8.dp, jade.borderSubtle)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Hiện có:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            GoldIngotIcon(size = 15.dp)
+                            Text(
+                                text = "$goldBalance",
+                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                                color = jade.coinGold
+                            )
+                            if (remainingSec > 0.0) {
+                                Text(
+                                    text = "• Còn ${GameFormulas.formatDuration(remainingSec)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                    color = jade.accentText
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameCatalog.autoCultivatePacks.forEach { pack ->
+                        val affordable = totalCopper >= pack.copperCost
+                        Surface(
+                            color = if (affordable) jade.cardElevated else jade.progressTrack.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                0.9.dp,
+                                if (affordable) jade.borderBright.copy(alpha = 0.65f) else jade.borderSubtle
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = affordable) { onBuyPack(pack) }
+                                .testTag("auto_pack_${pack.goldCost}g")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Treo máy ${pack.label}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (affordable) MaterialTheme.colorScheme.onSurface else jade.inkMuted
+                                    )
+                                    Text(
+                                        text = "Đếm ngược trực tiếp trên nút Tự Động",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = jade.inkMuted
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (affordable) jade.goldBtnStart else jade.inkMuted.copy(alpha = 0.25f))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    GoldIngotIcon(size = 13.dp)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "${pack.goldCost}",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = WuxiaMonoFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (affordable) jade.goldBtnText else jade.inkMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (goldBalance == 0L) {
+                    Text(
+                        text = "Mẹo: 1.000 Bạc = 1 Vàng. Tích lũy qua Sản Nghiệp và Thương Thị tại Phường Thị.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = jade.inkMuted
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Đóng", color = jade.accentText)
+            }
+        }
+    )
+}
+
+@Composable
+fun RenameCharacterDialog(
+    currentName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val jade = JadeTheme.colors
+    var text by remember(currentName) { mutableStateOf(currentName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
+        title = {
+            Text(
+                text = "Đổi Danh Xưng",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { if (it.length <= 20) text = it },
+                singleLine = true,
+                label = { Text("Danh xưng hiệp khách") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = jade.borderBright,
+                    unfocusedBorderColor = jade.borderBright.copy(alpha = 0.4f),
+                    focusedLabelColor = jade.accentText,
+                    cursorColor = jade.accentText
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("rename_input")
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(text) },
+                enabled = text.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = jade.glowStart,
+                    contentColor = jade.onGlowText
+                ),
+                modifier = Modifier.testTag("confirm_rename_button")
+            ) {
+                Text("Xác Nhận", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Hủy", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
+}
