@@ -122,7 +122,7 @@ fun StatsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(0.dp))
                             .background(jade.progressTrack)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -180,7 +180,7 @@ fun StatsScreen(
                                                     ),
                                                     color = jade.coinGold,
                                                     modifier = Modifier
-                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .clip(RoundedCornerShape(0.dp))
                                                         .background(jade.coinGold.copy(alpha = 0.16f))
                                                         .padding(horizontal = 4.dp, vertical = 1.dp)
                                                 )
@@ -438,7 +438,7 @@ fun StatsScreen(
         AlertDialog(
             onDismissRequest = { pickingSlot = null },
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(0.dp),
             title = {
                 Text(
                     text = "Chọn ${slot.displayName}",
@@ -470,7 +470,7 @@ fun StatsScreen(
                             val isEq = eq.id == activeId
                             Surface(
                                 color = if (isEq) jade.cardElevated else jade.progressTrack,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(0.dp),
                                 border = BorderStroke(
                                     0.9.dp,
                                     if (isEq) jade.glowEnd else eq.rarity.color.copy(alpha = 0.45f)
@@ -590,9 +590,9 @@ private fun EquipmentSlotCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(0.dp))
                     .background(jade.progressTrack)
-                    .border(0.7.dp, jade.borderBright.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                    .border(0.7.dp, jade.borderBright.copy(alpha = 0.2f), RoundedCornerShape(0.dp))
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {

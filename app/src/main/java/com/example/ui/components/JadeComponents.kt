@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cancel
@@ -263,18 +263,30 @@ fun CurrencyIconRow(
             contentDescription = accessibleText
         },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(13.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         InlineCoinAmount(value = split.gold, textColor = jade.coinGold) {
             GoldIngotIcon(size = iconSize)
         }
+        CurrencyPipeDivider(color = jade.borderBright.copy(alpha = if (jade.isDark) 0.35f else 0.40f))
         InlineCoinAmount(value = split.silver, textColor = jade.coinSilver) {
             SilverIngotIcon(size = iconSize)
         }
+        CurrencyPipeDivider(color = jade.borderBright.copy(alpha = if (jade.isDark) 0.35f else 0.40f))
         InlineCoinAmount(value = split.copper, textColor = jade.coinCopper) {
             CopperCoinIcon(size = iconSize * 0.94f)
         }
     }
+}
+
+@Composable
+private fun CurrencyPipeDivider(color: Color) {
+    Box(
+        modifier = Modifier
+            .width(0.9.dp)
+            .height(12.dp)
+            .background(color)
+    )
 }
 
 @Composable
@@ -291,7 +303,8 @@ private fun InlineCoinAmount(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = WuxiaMonoFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                fontFeatureSettings = "tnum"
             ),
             color = textColor,
             maxLines = 1
@@ -356,11 +369,11 @@ fun JadeCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val jade = JadeTheme.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RectangleShape
     val resolvedBorder = borderColor ?: if (highlighted) {
-        jade.borderBright.copy(alpha = if (jade.isDark) 0.85f else 0.72f)
+        jade.borderBright.copy(alpha = if (jade.isDark) 0.88f else 0.78f)
     } else {
-        jade.borderSubtle
+        jade.borderBright.copy(alpha = if (jade.isDark) 0.36f else 0.45f)
     }
     val bgBrush = if (highlighted) {
         Brush.verticalGradient(
@@ -380,19 +393,22 @@ fun JadeCard(
             .then(
                 if (!jade.isDark) {
                     Modifier.shadow(
-                        elevation = if (highlighted) 4.dp else 1.5.dp,
+                        elevation = if (highlighted) 3.dp else 1.dp,
                         shape = shape,
-                        ambientColor = jade.borderBright.copy(alpha = 0.18f),
-                        spotColor = jade.borderBright.copy(alpha = 0.14f)
+                        ambientColor = jade.borderBright.copy(alpha = 0.16f),
+                        spotColor = jade.borderBright.copy(alpha = 0.12f)
                     )
                 } else Modifier
             )
             .clip(shape)
             .background(bgBrush)
-            .border(
-                width = if (highlighted) 1.25.dp else 0.9.dp,
-                color = resolvedBorder,
-                shape = shape
+            .ancientDoubleFrame(
+                outerColor = resolvedBorder,
+                innerColor = resolvedBorder.copy(alpha = if (highlighted) 0.36f else 0.22f),
+                cornerAccentColor = if (highlighted) jade.accentText else resolvedBorder,
+                outerWidth = if (highlighted) 1.2.dp else 0.9.dp,
+                inset = 3.dp,
+                cornerLength = if (highlighted) 8.dp else 6.dp
             )
             .then(
                 if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
@@ -413,6 +429,7 @@ fun JadeGlowButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    iconContent: (@Composable (Color) -> Unit)? = null,
     enabled: Boolean = true,
     clickableWhenDimmed: Boolean = false,
     accentStart: Color? = null,
@@ -425,7 +442,7 @@ fun JadeGlowButton(
     val jade = JadeTheme.colors
     val start = accentStart ?: jade.glowStart
     val end = accentEnd ?: jade.glowEnd
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RectangleShape
     val activeTextColor = contentColorOverride ?: jade.onGlowText
     val isClickable = enabled || clickableWhenDimmed
 
@@ -435,19 +452,31 @@ fun JadeGlowButton(
         if (jade.isDark) {
             Brush.horizontalGradient(
                 listOf(
-                    jade.cardElevated.copy(alpha = 0.58f),
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.58f)
+                    jade.cardElevated.copy(alpha = 0.62f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
                 )
             )
         } else {
             Brush.horizontalGradient(
                 listOf(
-                    jade.softSky.copy(alpha = 0.65f),
-                    jade.progressTrack.copy(alpha = 0.72f)
+                    jade.softSky.copy(alpha = 0.72f),
+                    jade.progressTrack.copy(alpha = 0.78f)
                 )
             )
         }
     }
+
+    val outerBorder = if (enabled) {
+        if (jade.isDark) end.copy(alpha = 0.85f) else start.copy(alpha = 0.95f)
+    } else {
+        jade.borderBright.copy(alpha = if (jade.isDark) 0.35f else 0.42f)
+    }
+    val innerBorder = if (enabled) {
+        Color.White.copy(alpha = if (jade.isDark) 0.42f else 0.50f)
+    } else {
+        outerBorder.copy(alpha = 0.32f)
+    }
+    val tint = if (enabled) activeTextColor else jade.inkMuted
 
     Box(
         modifier = modifier
@@ -455,34 +484,32 @@ fun JadeGlowButton(
             .then(
                 if (enabled) {
                     Modifier.shadow(
-                        elevation = if (jade.isDark) 8.dp else 5.dp,
+                        elevation = if (jade.isDark) 6.dp else 3.dp,
                         shape = shape,
-                        ambientColor = start.copy(alpha = 0.42f),
-                        spotColor = start.copy(alpha = 0.42f)
+                        ambientColor = start.copy(alpha = 0.38f),
+                        spotColor = start.copy(alpha = 0.38f)
                     )
                 } else Modifier
             )
             .then(
                 if (enabled) {
                     Modifier.drawBehind {
-                        drawRoundRect(
-                            color = start.copy(alpha = if (jade.isDark) 0.28f else 0.16f),
-                            size = size,
-                            cornerRadius = CornerRadius(42f, 42f)
+                        drawRect(
+                            color = start.copy(alpha = if (jade.isDark) 0.22f else 0.14f),
+                            size = size
                         )
                     }
                 } else Modifier
             )
             .clip(shape)
             .background(bgBrush)
-            .border(
-                width = if (enabled) 1.dp else 0.9.dp,
-                color = if (enabled) {
-                    Color.White.copy(alpha = if (jade.isDark) 0.35f else 0.45f)
-                } else {
-                    jade.borderSubtle
-                },
-                shape = shape
+            .ancientDoubleFrame(
+                outerColor = outerBorder,
+                innerColor = innerBorder,
+                cornerAccentColor = if (enabled) activeTextColor.copy(alpha = 0.72f) else outerBorder,
+                outerWidth = if (enabled) 1.15.dp else 0.9.dp,
+                inset = 2.8.dp,
+                cornerLength = 6.dp
             )
             .clickable(enabled = isClickable, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -492,12 +519,15 @@ fun JadeGlowButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            if (icon != null) {
+            if (iconContent != null) {
+                iconContent(tint)
+                Spacer(Modifier.width(7.dp))
+            } else if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (enabled) activeTextColor else jade.inkMuted,
-                    modifier = Modifier.size(19.dp)
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(7.dp))
             }
@@ -506,9 +536,10 @@ fun JadeGlowButton(
                     text = text,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp
+                        fontSize = 14.sp,
+                        letterSpacing = 0.6.sp
                     ),
-                    color = if (enabled) activeTextColor else jade.inkMuted,
+                    color = tint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -519,11 +550,12 @@ fun JadeGlowButton(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
-                            fontSize = 10.sp
+                            fontSize = 10.sp,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = if (enabled) {
-                            activeTextColor.copy(alpha = 0.86f)
-                        } else jade.inkMuted.copy(alpha = 0.85f),
+                            activeTextColor.copy(alpha = 0.88f)
+                        } else jade.inkMuted.copy(alpha = 0.88f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -539,12 +571,16 @@ fun GlowingProgressBar(
     startColor: Color,
     endColor: Color,
     modifier: Modifier = Modifier,
-    height: Dp = 14.dp,
+    height: Dp = 15.dp,
+    trackColor: Color? = null,
+    borderColorOverride: Color? = null,
     labelLeft: String? = null,
     labelCenter: String? = null,
     labelRight: String? = null,
     isLocked: Boolean = false,
-    showShimmer: Boolean = false
+    showShimmer: Boolean = false,
+    useLightTextOnFill: Boolean? = null,
+    accessibleLabel: String? = null
 ) {
     val jade = JadeTheme.colors
     val target = progress.coerceIn(0f, 1f)
@@ -553,15 +589,16 @@ fun GlowingProgressBar(
         animationSpec = tween(durationMillis = 110, easing = LinearEasing),
         label = "bar_progress"
     )
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RectangleShape
+    val resolvedTrack = trackColor ?: jade.progressTrack
 
     val shimmerAlpha = if (showShimmer && !isLocked) {
         val inf = rememberInfiniteTransition(label = "bar_shimmer")
         val a by inf.animateFloat(
-            initialValue = 0.78f,
+            initialValue = 0.82f,
             targetValue = 1.0f,
             animationSpec = infiniteRepeatable(
-                animation = tween(850, easing = FastOutSlowInEasing),
+                animation = tween(900, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "shimmer_alpha"
@@ -569,46 +606,53 @@ fun GlowingProgressBar(
         a
     } else 1f
 
-    // Adaptive crisp label readability across both Light (Thủy Mặc) and Dark (Dạ Ngọc)
-    val labelShadow = if (jade.isDark) {
-        Shadow(color = Color.Black.copy(alpha = 0.75f), offset = Offset(0f, 1f), blurRadius = 3f)
-    } else {
-        Shadow(color = Color.Black.copy(alpha = 0.40f), offset = Offset(0f, 0.8f), blurRadius = 2.5f)
-    }
+    // Determine crisp legible ink color based on actual fill luminance (handles pale yellow / milky white / deep red cleanly!)
+    val avgLuminance = ((startColor.red * 0.299f + startColor.green * 0.587f + startColor.blue * 0.114f) +
+        (endColor.red * 0.299f + endColor.green * 0.587f + endColor.blue * 0.114f)) / 2f
+    val fillNeedsLightText = useLightTextOnFill ?: (avgLuminance < 0.54f)
+    val trackLuminance = resolvedTrack.red * 0.299f + resolvedTrack.green * 0.587f + resolvedTrack.blue * 0.114f
+    val trackTextColor = if (trackLuminance < 0.45f) Color(0xFFEAF3F7) else Color(0xFF1E293B)
+    val fillTextColor = if (fillNeedsLightText) Color(0xFFFFFDF8) else Color(0xFF1E293B)
+
+    val lightShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 0.8f), blurRadius = 2.5f)
     val leftTextColor = when {
         isLocked -> jade.inkMuted
-        jade.isDark -> Color.White
-        animatedProgress > 0.25f -> Color.White
-        else -> MaterialTheme.colorScheme.onSurface
+        animatedProgress > 0.24f -> fillTextColor
+        else -> trackTextColor
     }
     val centerTextColor = when {
         isLocked -> jade.inkMuted
-        jade.isDark -> Color.White
-        animatedProgress > 0.48f -> Color.White
-        else -> MaterialTheme.colorScheme.onSurface
+        animatedProgress > 0.48f -> fillTextColor
+        else -> trackTextColor
     }
     val rightTextColor = when {
         isLocked -> jade.inkMuted
-        jade.isDark -> Color.White
-        animatedProgress > 0.78f -> Color.White
-        else -> MaterialTheme.colorScheme.onSurface
+        animatedProgress > 0.80f -> fillTextColor
+        else -> trackTextColor
+    }
+
+    val resolvedBorder = borderColorOverride ?: if (isLocked) {
+        jade.inkMuted.copy(alpha = 0.40f)
+    } else {
+        if (avgLuminance > 0.82f) {
+            jade.borderBright.copy(alpha = if (jade.isDark) 0.55f else 0.50f)
+        } else {
+            startColor.copy(alpha = if (jade.isDark) 0.62f else 0.55f)
+        }
     }
 
     Box(
         modifier = modifier
+            .then(
+                if (accessibleLabel != null) {
+                    Modifier.semantics(mergeDescendants = true) { contentDescription = accessibleLabel }
+                } else Modifier
+            )
             .fillMaxWidth()
             .height(height)
             .clip(shape)
-            .background(jade.progressTrack)
-            .border(
-                width = 0.8.dp,
-                color = if (isLocked) {
-                    jade.inkMuted.copy(alpha = 0.35f)
-                } else {
-                    startColor.copy(alpha = if (jade.isDark) 0.50f else 0.42f)
-                },
-                shape = shape
-            ),
+            .background(resolvedTrack)
+            .border(width = 0.9.dp, color = resolvedBorder, shape = shape),
         contentAlignment = Alignment.CenterStart
     ) {
         if (!isLocked && animatedProgress > 0.002f) {
@@ -616,7 +660,6 @@ fun GlowingProgressBar(
                 modifier = Modifier
                     .fillMaxWidth(animatedProgress)
                     .fillMaxHeight()
-                    .clip(shape)
                     .background(
                         Brush.horizontalGradient(
                             listOf(
@@ -626,15 +669,23 @@ fun GlowingProgressBar(
                         )
                     )
             )
-            // Soft top highlight sheen
+            // Delicate top ink-wash edge sheen
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animatedProgress)
-                    .fillMaxHeight(0.38f)
+                    .fillMaxHeight(0.32f)
                     .align(Alignment.TopStart)
-                    .background(Color.White.copy(alpha = if (jade.isDark) 0.22f else 0.28f))
+                    .background(Color.White.copy(alpha = if (fillNeedsLightText) 0.16f else 0.30f))
             )
         }
+
+        // Tiny crisp end-cap inset divider line inside frame
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(1.2.dp)
+                .border(0.45.dp, Color.White.copy(alpha = if (jade.isDark) 0.08f else 0.28f), shape)
+        )
 
         if (labelCenter != null) {
             Text(
@@ -642,8 +693,9 @@ fun GlowingProgressBar(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = WuxiaMonoFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    shadow = if (centerTextColor == Color.White) labelShadow else null
+                    fontSize = 10.sp,
+                    fontFeatureSettings = "tnum",
+                    shadow = if (centerTextColor == Color(0xFFFFFDF8)) lightShadow else null
                 ),
                 color = centerTextColor,
                 maxLines = 1,
@@ -655,7 +707,7 @@ fun GlowingProgressBar(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -675,7 +727,7 @@ fun GlowingProgressBar(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 9.5.sp,
-                                shadow = if (leftTextColor == Color.White) labelShadow else null
+                                shadow = if (leftTextColor == Color(0xFFFFFDF8)) lightShadow else null
                             ),
                             color = leftTextColor,
                             maxLines = 1
@@ -689,11 +741,12 @@ fun GlowingProgressBar(
                         text = labelRight,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 9.5.sp,
-                            shadow = if (rightTextColor == Color.White) labelShadow else null
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 9.2.sp,
+                            fontFeatureSettings = "tnum",
+                            shadow = if (rightTextColor == Color(0xFFFFFDF8)) lightShadow else null
                         ),
-                        color = rightTextColor,
+                        color = rightTextColor.copy(alpha = 0.90f),
                         maxLines = 1
                     )
                 }
@@ -710,15 +763,16 @@ fun RarityBadge(
     val jade = JadeTheme.colors
     Surface(
         modifier = modifier,
-        color = rarity.color.copy(alpha = if (jade.isDark) 0.18f else 0.12f),
-        shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(0.8.dp, rarity.color.copy(alpha = 0.65f))
+        color = rarity.color.copy(alpha = if (jade.isDark) 0.18f else 0.11f),
+        shape = RectangleShape,
+        border = BorderStroke(0.8.dp, rarity.color.copy(alpha = 0.70f))
     ) {
         Text(
             text = rarity.displayName,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp
+                fontSize = 9.5.sp,
+                letterSpacing = 0.3.sp
             ),
             color = rarity.color,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -745,7 +799,6 @@ fun SectionHeader(
                 modifier = Modifier
                     .width(3.dp)
                     .height(16.dp)
-                    .clip(RoundedCornerShape(2.dp))
                     .background(Brush.verticalGradient(listOf(jade.glowEnd, jade.glowStart)))
             )
             Spacer(Modifier.width(8.dp))
@@ -901,7 +954,7 @@ fun BreakthroughDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 8.dp,
-        shape = RoundedCornerShape(18.dp),
+        shape = RectangleShape,
         icon = {
             Icon(
                 imageVector = if (preview.canBreakthrough) Icons.Filled.AutoAwesome else Icons.Filled.Warning,
@@ -925,8 +978,8 @@ fun BreakthroughDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     color = jade.softSky,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.45f))
+                    shape = RectangleShape,
+                    border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.5f))
                 ) {
                     Row(
                         modifier = Modifier
@@ -968,10 +1021,10 @@ fun BreakthroughDialog(
                                 } else {
                                     jade.statusDanger.copy(alpha = if (jade.isDark) 0.14f else 0.08f)
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RectangleShape,
                                 border = BorderStroke(
                                     0.7.dp,
-                                    if (cond.met) jade.statusSuccess.copy(alpha = 0.45f) else jade.statusDanger.copy(alpha = 0.45f)
+                                    if (cond.met) jade.statusSuccess.copy(alpha = 0.50f) else jade.statusDanger.copy(alpha = 0.50f)
                                 )
                             ) {
                                 Row(
@@ -1022,6 +1075,7 @@ fun BreakthroughDialog(
                 !preview.isPeakRealm && preview.canBreakthrough -> {
                     Button(
                         onClick = onConfirm,
+                        shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = jade.glowStart,
                             contentColor = jade.onGlowText
@@ -1036,6 +1090,7 @@ fun BreakthroughDialog(
                 !hasJoinedSect -> {
                     Button(
                         onClick = onGoToMartialHall,
+                        shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = jade.goldBtnStart,
                             contentColor = jade.goldBtnText
@@ -1050,7 +1105,8 @@ fun BreakthroughDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
-                border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.5f)),
+                shape = RectangleShape,
+                border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.55f)),
                 modifier = Modifier.testTag("dismiss_breakthrough_button")
             ) {
                 Text(
@@ -1075,10 +1131,10 @@ fun AutoCultivateDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RectangleShape,
         title = {
             Text(
-                text = "Tự Động Vận Công (Treo Máy)",
+                text = "Bế Quan Tu Luyện",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -1092,7 +1148,7 @@ fun AutoCultivateDialog(
                 )
                 Surface(
                     color = jade.softSky,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RectangleShape,
                     border = BorderStroke(0.8.dp, jade.borderSubtle)
                 ) {
                     Row(
@@ -1126,10 +1182,10 @@ fun AutoCultivateDialog(
                         val affordable = totalCopper >= pack.copperCost
                         Surface(
                             color = if (affordable) jade.cardElevated else jade.progressTrack.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RectangleShape,
                             border = BorderStroke(
                                 0.9.dp,
-                                if (affordable) jade.borderBright.copy(alpha = 0.65f) else jade.borderSubtle
+                                if (affordable) jade.borderBright.copy(alpha = 0.70f) else jade.borderSubtle
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1145,12 +1201,12 @@ fun AutoCultivateDialog(
                             ) {
                                 Column {
                                     Text(
-                                        text = "Treo máy ${pack.label}",
+                                        text = "Bế quan ${pack.label}",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = if (affordable) MaterialTheme.colorScheme.onSurface else jade.inkMuted
                                     )
                                     Text(
-                                        text = "Đếm ngược trực tiếp trên nút Tự Động",
+                                        text = "Tự động vận chuyển chu thiên liên tục",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = jade.inkMuted
                                     )
@@ -1158,8 +1214,8 @@ fun AutoCultivateDialog(
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
                                         .background(if (affordable) jade.goldBtnStart else jade.inkMuted.copy(alpha = 0.25f))
+                                        .border(0.7.dp, if (affordable) jade.goldBtnEnd else Color.Transparent, RectangleShape)
                                         .padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) {
                                     GoldIngotIcon(size = 13.dp)
@@ -1189,7 +1245,7 @@ fun AutoCultivateDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shape = RectangleShape) {
                 Text("Đóng", color = jade.accentText)
             }
         }
@@ -1207,7 +1263,7 @@ fun RenameCharacterDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RectangleShape,
         title = {
             Text(
                 text = "Đổi Danh Xưng",

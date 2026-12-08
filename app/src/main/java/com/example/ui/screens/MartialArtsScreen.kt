@@ -272,9 +272,9 @@ private fun ActiveMartialSlotCard(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(0.dp))
                 .background(jade.progressTrack.copy(alpha = 0.85f))
-                .border(0.9.dp, jade.borderBright.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                .border(0.9.dp, jade.borderBright.copy(alpha = 0.25f), RoundedCornerShape(0.dp))
                 .padding(horizontal = 12.dp, vertical = if (compactRow) 12.dp else 18.dp),
             contentAlignment = if (compactRow) Alignment.CenterStart else Alignment.Center
         ) {
@@ -441,7 +441,7 @@ private fun OwnedMartialBookCard(
                     RarityBadge(rarity = def.rarity)
                     Surface(
                         color = jade.cardElevated,
-                        shape = RoundedCornerShape(6.dp)
+                        shape = RoundedCornerShape(0.dp)
                     ) {
                         Text(
                             text = def.type.displayName,

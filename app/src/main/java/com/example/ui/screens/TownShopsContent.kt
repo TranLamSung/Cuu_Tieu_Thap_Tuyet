@@ -96,7 +96,7 @@ fun LazyListScope.manualShopItems(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         RarityBadge(def.rarity)
-                        Surface(color = jade.cardElevated, shape = RoundedCornerShape(6.dp)) {
+                        Surface(color = jade.cardElevated, shape = RoundedCornerShape(0.dp)) {
                             Text(
                                 text = def.type.displayName,
                                 style = MaterialTheme.typography.labelSmall,
@@ -315,7 +315,7 @@ fun LazyListScope.equipmentShopItems(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         RarityBadge(eq.rarity)
-                        Surface(color = jade.cardElevated, shape = RoundedCornerShape(6.dp)) {
+                        Surface(color = jade.cardElevated, shape = RoundedCornerShape(0.dp)) {
                             Text(
                                 text = eq.slot.displayName,
                                 style = MaterialTheme.typography.labelSmall,

@@ -159,8 +159,8 @@ fun TownScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(110.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(0.9.dp, jade.borderBright.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(0.dp))
+                    .border(0.9.dp, jade.borderBright.copy(alpha = 0.45f), RoundedCornerShape(0.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_town_banner_1796657521665),
@@ -252,9 +252,9 @@ fun TownScreen(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(0.dp))
                                 .background(tint.copy(alpha = 0.16f))
-                                .border(0.8.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(10.dp)),
+                                .border(0.8.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(0.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -284,7 +284,7 @@ fun TownScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             color = tint.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(999.dp),
+                            shape = RoundedCornerShape(0.dp),
                             border = BorderStroke(0.7.dp, tint.copy(alpha = 0.5f))
                         ) {
                             Text(
@@ -400,7 +400,7 @@ fun TownScreen(
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(0.dp),
             title = { Text("Khởi Tạo Hành Trình Mới?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
@@ -787,9 +787,9 @@ private fun TownBuildingDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(0.dp))
                                 .background(jade.progressTrack)
-                                .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RoundedCornerShape(0.dp))
                                 .padding(3.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -798,9 +798,9 @@ private fun TownBuildingDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(RoundedCornerShape(0.dp))
                                         .background(if (selected) jade.glowStart.copy(alpha = 0.25f) else Color.Transparent)
-                                        .border(if (selected) 0.9.dp else 0.dp, if (selected) jade.borderBright else Color.Transparent, RoundedCornerShape(9.dp))
+                                        .border(if (selected) 0.9.dp else 0.dp, if (selected) jade.borderBright else Color.Transparent, RoundedCornerShape(0.dp))
                                         .clickable { marketModeSell = isSell }
                                         .padding(vertical = 9.dp),
                                     contentAlignment = Alignment.Center

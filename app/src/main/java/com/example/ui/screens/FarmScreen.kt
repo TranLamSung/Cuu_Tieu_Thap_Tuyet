@@ -114,8 +114,8 @@ fun FarmScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(108.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(0.9.dp, jade.borderBright.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(0.dp))
+                    .border(0.9.dp, jade.borderBright.copy(alpha = 0.42f), RoundedCornerShape(0.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_farm_banner_1796657520492),
@@ -179,9 +179,9 @@ fun FarmScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(0.dp))
                     .background(jade.progressTrack)
-                    .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RoundedCornerShape(0.dp))
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -190,14 +190,14 @@ fun FarmScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(RoundedCornerShape(0.dp))
                             .background(
                                 if (selected) jade.glowStart.copy(alpha = 0.25f) else Color.Transparent
                             )
                             .border(
                                 width = if (selected) 0.9.dp else 0.dp,
                                 color = if (selected) jade.glowEnd else Color.Transparent,
-                                shape = RoundedCornerShape(9.dp)
+                                shape = RoundedCornerShape(0.dp)
                             )
                             .clickable { subTab = tab }
                             .padding(vertical = 9.dp)
@@ -527,7 +527,7 @@ fun FarmScreen(
             AlertDialog(
                 onDismissRequest = { plantingPlotIndex = null },
                 containerColor = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(0.dp),
                 title = {
                     Text(
                         text = "Gieo Hạt — Mẫu ${idx + 1} (Đất cấp ${plot.soilLevel})",
@@ -559,7 +559,7 @@ fun FarmScreen(
                                 val canPlant = plot.soilLevel >= seed.requiredSoilLevel
                                 Surface(
                                     color = jade.progressTrack,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(0.dp),
                                     border = BorderStroke(
                                         0.8.dp,
                                         if (canPlant) seed.rarity.color.copy(alpha = 0.65f) else jade.inkMuted.copy(alpha = 0.3f)
@@ -690,7 +690,7 @@ private fun FarmPlotCard(
                 Spacer(Modifier.width(6.dp))
                 Surface(
                     color = jade.glowStart.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(0.dp),
                     border = BorderStroke(0.7.dp, jade.borderBright.copy(alpha = 0.5f))
                 ) {
                     Text(
@@ -706,9 +706,9 @@ private fun FarmPlotCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(0.dp))
                         .background(if (canUpgrade) jade.coinGold.copy(alpha = 0.16f) else jade.progressTrack)
-                        .border(0.7.dp, if (canUpgrade) jade.coinGold else jade.inkMuted.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                        .border(0.7.dp, if (canUpgrade) jade.coinGold else jade.inkMuted.copy(alpha = 0.3f), RoundedCornerShape(0.dp))
                         .clickable(enabled = canUpgrade, onClick = onUpgradeSoil)
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {

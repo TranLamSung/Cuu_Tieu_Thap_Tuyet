@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,22 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Agriculture
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Agriculture
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.SelfImprovement
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,13 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -66,22 +52,42 @@ import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.RealmResourceType
+import com.example.ui.theme.HpSoftDarkEnd
+import com.example.ui.theme.HpSoftDarkStart
+import com.example.ui.theme.HpSoftLightEnd
+import com.example.ui.theme.HpSoftLightStart
+import com.example.ui.theme.HpSoftLightTrack
+import com.example.ui.theme.InternalForceEnd
+import com.example.ui.theme.InternalForceStart
 import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.QiBloodEnd
 import com.example.ui.theme.QiBloodOvercap
+import com.example.ui.theme.QiBloodStart
+import com.example.ui.theme.StaminaSoftDarkEnd
+import com.example.ui.theme.StaminaSoftDarkStart
+import com.example.ui.theme.StaminaSoftLightEnd
+import com.example.ui.theme.StaminaSoftLightStart
+import com.example.ui.theme.StaminaSoftLightTrack
+import com.example.ui.theme.TransformForceEnd
+import com.example.ui.theme.TransformForceStart
+import com.example.ui.theme.TrueQiEnd
+import com.example.ui.theme.TrueQiStart
 import com.example.ui.theme.WuxiaMonoFamily
 
 /**
- * Fixed persistent Header pinned across all 5 tabs (ordered top to bottom):
- * 1. Grand Classical Ink-Wash Architecture Banner (~122.dp):
- *    - Top-left: Current region label (THÔN THANH KHÊ)
- *    - Middle: Calendar (Năm • Tháng • Ngày) & Age / Lifespan (16/80)
- *    - Bottom: Large Character Name + Edit icon + Current Realm seal (NO "Chiến Lực")
- *    - Top-right: Single Gear (Settings) icon button
- * 2. 3 stacked horizontal status bars directly under the Banner:
- *    Sinh Lực (+.../s), Thể Lực (+.../s), Current Realm Resource
- * 3. Unified full-width horizontal Currency bar below the 3 status bars:
- *    Left: `[Icon Vàng] 0   [Icon Bạc] 0   [Icon Đồng] 100` (no individual pill borders)
- *    Right: `+ 0 [Icon Đồng]/s` passive income per second
+ * Fixed persistent Header pinned across all 5 tabs — sharp square classical wuxia aesthetic:
+ * 1. Tier 1 — Grand Classical Ink-Wash Banner (122.dp, double border + corner seal brackets):
+ *    - Top-left: Region label (THÔN THANH KHÊ) with diamond seal mark
+ *    - Middle: Calendar (Năm • Tháng • Ngày) & Age/Lifespan (Thọ 16/80)
+ *    - Bottom: Large Serif Character Name + Calligraphy Brush icon + Hyphenated Realm Seal
+ *    - Top-right: Single Bagua/Taiji ancient seal button (Settings)
+ * 2. Tier 2 — 3 Sharp Square Horizontal Status Bars (NO stat names shown):
+ *    - Centered: current/max (e.g. `100/100`)
+ *    - Right: regen rate in parentheses (e.g. `(+0.09/s)`)
+ *    - Dynamic 3rd bar palette: Khí Huyết (deep red), Nội Kình (pale yellow), Hóa Kình (pale celadon), Chân Khí (milky white)
+ * 3. Tier 3 — Unified Full-Width Sharp Resource Bar:
+ *    - Left: `[Icon Vàng] 1 | [Icon Bạc] 212 | [Icon Đồng] 132`
+ *    - Right: `+ 0 [Icon Đồng]/s`
  */
 @Composable
 fun FixedGameHeader(
@@ -95,6 +101,9 @@ fun FixedGameHeader(
     val calendar = remember(state.inGameElapsedDays.toInt(), state.majorRealm, state.startingAge) {
         GameFormulas.calendarInfo(state)
     }
+    val realmTitle = remember(state.majorRealm, state.subRealm) {
+        formatClassicalRealmTitle(state.majorRealm, state.subRealm)
+    }
 
     Column(
         modifier = modifier
@@ -102,17 +111,21 @@ fun FixedGameHeader(
             .background(jade.headerSurface)
             .statusBarsPadding()
     ) {
-        // TIER 1 — Grand Classical Ink-Wash Architecture Banner (122.dp)
+        // TIER 1 — Grand Classical Ink-Wash Architecture Banner (122.dp, sharp square double frame)
+        val bannerOuter = if (jade.isDark) jade.borderBright.copy(alpha = 0.62f) else Color(0xFF0284C7).copy(alpha = 0.55f)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 5.dp)
                 .height(122.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .border(
-                    width = 0.95.dp,
-                    color = if (jade.isDark) jade.borderBright.copy(alpha = 0.52f) else jade.skyWash,
-                    shape = RoundedCornerShape(14.dp)
+                .clip(RectangleShape)
+                .ancientDoubleFrame(
+                    outerColor = bannerOuter,
+                    innerColor = bannerOuter.copy(alpha = 0.32f),
+                    cornerAccentColor = if (jade.isDark) jade.glowEnd else Color(0xFF0369A1),
+                    outerWidth = 1.1.dp,
+                    inset = 3.5.dp,
+                    cornerLength = 9.dp
                 )
         ) {
             InkArchitectureBannerBackdrop(
@@ -124,39 +137,35 @@ fun FixedGameHeader(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
+                    .padding(start = 15.dp, end = 15.dp, top = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top group: Region label + Calendar & Age/Lifespan directly below
+                // Top group: Region label + Calendar & Age/Lifespan
                 Column(
-                    modifier = Modifier.padding(end = 44.dp),
+                    modifier = Modifier.padding(end = 46.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Region stamp: THÔN THANH KHÊ
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.testTag("header_region_label")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(if (jade.isDark) jade.glowEnd else Color(0xFF0284C7))
+                        RegionSealDiamond(
+                            tint = if (jade.isDark) jade.glowEnd else Color(0xFF0284C7),
+                            size = 7.dp
                         )
                         Text(
                             text = stringResource(R.string.header_region_name),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 10.5.sp,
-                                letterSpacing = 1.4.sp
+                                letterSpacing = 1.6.sp
                             ),
                             color = if (jade.isDark) Color(0xFF7DD3FC) else Color(0xFF0369A1),
                             maxLines = 1
                         )
                     }
 
-                    // Calendar (Năm • Tháng • Ngày) + Age/Lifespan (Tuổi/Thọ nguyên)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -167,7 +176,8 @@ fun FixedGameHeader(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = WuxiaMonoFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.5.sp
+                                fontSize = 10.5.sp,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = if (jade.isDark) Color(0xFFE0F2FE) else Color(0xFF0C4A6E),
                             maxLines = 1,
@@ -179,7 +189,7 @@ fun FixedGameHeader(
                                 .height(10.dp)
                                 .background(
                                     if (jade.isDark) jade.borderBright.copy(alpha = 0.5f)
-                                    else Color(0xFF0284C7).copy(alpha = 0.35f)
+                                    else Color(0xFF0284C7).copy(alpha = 0.40f)
                                 )
                         )
                         Text(
@@ -187,7 +197,8 @@ fun FixedGameHeader(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = WuxiaMonoFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 10.5.sp
+                                fontSize = 10.5.sp,
+                                fontFeatureSettings = "tnum"
                             ),
                             color = if (jade.isDark) Color(0xFFBAE6FD) else Color(0xFF334155),
                             maxLines = 1
@@ -195,17 +206,16 @@ fun FixedGameHeader(
                     }
                 }
 
-                // Bottom group: Large Character Name + Edit icon + Realm seal pill
+                // Bottom group: Large Classical Serif Character Name + Brush Pen + Sharp Square Realm Seal
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            .clip(RoundedCornerShape(6.dp))
                             .clickable(onClick = onEditNameClick)
                             .padding(end = 3.dp, top = 2.dp, bottom = 2.dp)
                             .testTag("character_name_button")
@@ -213,55 +223,57 @@ fun FixedGameHeader(
                         Text(
                             text = state.characterName,
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = 22.sp,
-                                lineHeight = 26.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 23.sp,
+                                lineHeight = 27.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.4.sp
                             ),
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.width(5.dp))
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = stringResource(R.string.cd_rename_character),
+                        Spacer(Modifier.width(6.dp))
+                        BrushPenIcon(
                             tint = if (jade.isDark) Color(0xFF94A3B8) else Color(0xFF475569),
-                            modifier = Modifier.size(14.dp)
+                            contentDescription = stringResource(R.string.cd_rename_character),
+                            size = 14.dp
                         )
                     }
 
-                    // Realm Seal Pill
+                    // Sharp Square Ancient Realm Stamp Seal
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
                             .background(
                                 if (jade.isDark) {
                                     Brush.horizontalGradient(
                                         listOf(
-                                            jade.glowStart.copy(alpha = 0.32f),
-                                            jade.glowEnd.copy(alpha = 0.18f)
+                                            jade.glowStart.copy(alpha = 0.28f),
+                                            jade.glowEnd.copy(alpha = 0.14f)
                                         )
                                     )
                                 } else {
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF0284C7), Color(0xFF0EA5E9))
+                                        listOf(Color(0xFF0369A1), Color(0xFF0284C7))
                                     )
                                 }
                             )
-                            .border(
-                                width = 0.85.dp,
-                                color = if (jade.isDark) jade.borderBright.copy(alpha = 0.8f) else Color(0xFF0369A1),
-                                shape = RoundedCornerShape(999.dp)
+                            .ancientDoubleFrame(
+                                outerColor = if (jade.isDark) jade.borderBright.copy(alpha = 0.85f) else Color(0xFF0C4A6E),
+                                innerColor = Color.White.copy(alpha = if (jade.isDark) 0.25f else 0.40f),
+                                cornerAccentColor = if (jade.isDark) jade.glowEnd else Color(0xFFE0F2FE),
+                                outerWidth = 0.85.dp,
+                                inset = 2.dp,
+                                cornerLength = 4.dp
                             )
-                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                            .padding(horizontal = 10.dp, vertical = 3.5.dp)
                             .testTag("header_realm_badge")
                     ) {
                         Text(
-                            text = state.fullRealmTitle,
+                            text = realmTitle,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
-                                letterSpacing = 0.25.sp
+                                fontSize = 10.sp,
+                                letterSpacing = 0.4.sp
                             ),
                             color = if (jade.isDark) jade.glowEnd else Color.White,
                             maxLines = 1
@@ -270,12 +282,11 @@ fun FixedGameHeader(
                 }
             }
 
-            // Single Settings Gear icon button in top-right corner of Banner (48dp touch area)
+            // Single Ancient Bagua Seal Settings button in top-right corner (48dp touch target)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .size(48.dp)
-                    .clip(CircleShape)
                     .clickable(onClick = onSettingsClick)
                     .testTag("header_settings_button"),
                 contentAlignment = Alignment.Center
@@ -283,57 +294,75 @@ fun FixedGameHeader(
                 Box(
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(CircleShape)
                         .background(
-                            if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.72f)
+                            if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.78f)
                             else Color.White.copy(alpha = 0.86f)
                         )
-                        .border(
-                            0.85.dp,
-                            if (jade.isDark) jade.borderBright.copy(alpha = 0.55f) else Color(0xFF7DD3FC),
-                            CircleShape
+                        .ancientDoubleFrame(
+                            outerColor = if (jade.isDark) jade.borderBright.copy(alpha = 0.70f) else Color(0xFF0284C7).copy(alpha = 0.65f),
+                            innerColor = if (jade.isDark) jade.glowEnd.copy(alpha = 0.25f) else Color(0xFF7DD3FC).copy(alpha = 0.6f),
+                            cornerAccentColor = jade.accentText,
+                            outerWidth = 0.9.dp,
+                            inset = 2.2.dp,
+                            cornerLength = 4.5.dp
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = stringResource(R.string.cd_settings),
+                    BaguaSealIcon(
                         tint = jade.accentText,
-                        modifier = Modifier.size(19.dp)
+                        contentDescription = stringResource(R.string.cd_settings),
+                        size = 20.dp
                     )
                 }
             }
         }
 
-        // TIER 2 — 3 Stacked Horizontal Vital & Resource Bars (immediately beneath Banner)
+        // TIER 2 — 3 Sharp Square Soft Status Bars (Names hidden; center = curr/max; right = (+x/s))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // Bar 1: Sinh Lực (soft pale red; name hidden)
             val hpRatio = (state.hp / stats.maxHp).toFloat().coerceIn(0f, 1f)
+            val hpCurStr = GameFormulas.formatDecimal(state.hp, 0)
+            val hpMaxStr = GameFormulas.formatDecimal(stats.maxHp, 0)
+            val hpRegenStr = GameFormulas.formatDecimal(stats.hpRegenPerSec, 2)
             GlowingProgressBar(
                 progress = hpRatio,
-                startColor = jade.hpStart,
-                endColor = jade.hpEnd,
-                height = 14.dp,
-                labelLeft = "Sinh Lực (+${GameFormulas.formatDecimal(stats.hpRegenPerSec, 2)}/s)",
-                labelRight = "${GameFormulas.formatDecimal(state.hp, 1)} / ${GameFormulas.formatDecimal(stats.maxHp, 0)}",
+                startColor = if (jade.isDark) HpSoftDarkStart else HpSoftLightStart,
+                endColor = if (jade.isDark) HpSoftDarkEnd else HpSoftLightEnd,
+                trackColor = if (jade.isDark) Color(0xFF1A2026) else HpSoftLightTrack,
+                borderColorOverride = if (jade.isDark) Color(0xFF9C4650).copy(alpha = 0.65f) else Color(0xFFD68C8C),
+                height = 15.dp,
+                labelCenter = "$hpCurStr/$hpMaxStr",
+                labelRight = "(+$hpRegenStr/s)",
+                useLightTextOnFill = jade.isDark,
+                accessibleLabel = "Sinh lực $hpCurStr trên $hpMaxStr, hồi $hpRegenStr mỗi giây",
                 modifier = Modifier.testTag("header_hp_bar")
             )
 
+            // Bar 2: Thể Lực (soft pale jade-green; name hidden)
             val stamRatio = (state.stamina / stats.maxStamina).toFloat().coerceIn(0f, 1f)
+            val stCurStr = GameFormulas.formatDecimal(state.stamina, 0)
+            val stMaxStr = GameFormulas.formatDecimal(stats.maxStamina, 0)
+            val stRegenStr = GameFormulas.formatDecimal(stats.staminaRegenPerSec, 2)
             GlowingProgressBar(
                 progress = stamRatio,
-                startColor = jade.staminaStart,
-                endColor = jade.staminaEnd,
-                height = 14.dp,
-                labelLeft = "Thể Lực (+${GameFormulas.formatDecimal(stats.staminaRegenPerSec, 2)}/s)",
-                labelRight = "${GameFormulas.formatDecimal(state.stamina, 1)} / ${GameFormulas.formatDecimal(stats.maxStamina, 0)}",
+                startColor = if (jade.isDark) StaminaSoftDarkStart else StaminaSoftLightStart,
+                endColor = if (jade.isDark) StaminaSoftDarkEnd else StaminaSoftLightEnd,
+                trackColor = if (jade.isDark) Color(0xFF132422) else StaminaSoftLightTrack,
+                borderColorOverride = if (jade.isDark) Color(0xFF3F856B).copy(alpha = 0.65f) else Color(0xFF7CB898),
+                height = 15.dp,
+                labelCenter = "$stCurStr/$stMaxStr",
+                labelRight = "(+$stRegenStr/s)",
+                useLightTextOnFill = jade.isDark,
+                accessibleLabel = "Thể lực $stCurStr trên $stMaxStr, hồi $stRegenStr mỗi giây",
                 modifier = Modifier.testTag("header_stamina_bar")
             )
 
+            // Bar 3: Active Realm Energy (name hidden; color switches dynamically by energy type!)
             val resType = state.activeResourceType
             val isLocked = resType == RealmResourceType.LOCKED
             val isOvercapQi = resType == RealmResourceType.QI_BLOOD &&
@@ -345,44 +374,60 @@ fun FixedGameHeader(
                 req
             }
             val resRatio = if (isLocked) 0f else (state.currentResourceAmount / denom).toFloat().coerceIn(0f, 1f)
-            val rightText = when {
-                isLocked -> "Võ Quán: 10 Bạc"
+
+            val (barStart, barEnd, barTrack, barBorder, lightOnFill) = resolveEnergyBarPalette(
+                resType = resType,
+                isOvercapQi = isOvercapQi,
+                isDark = jade.isDark
+            )
+
+            val centerText = when {
+                isLocked -> "0/100"
                 state.majorRealm == MajorRealm.PHAM_NHAN ->
-                    "${GameFormulas.formatDecimal(state.qiBlood, 0)} / ${if (isOvercapQi) "999 (Nén)" else "100 (Cực 999)"}"
+                    "${GameFormulas.formatDecimal(state.qiBlood, 0)}/${if (isOvercapQi) "999" else "100"}"
                 state.isPeakPartOne ->
-                    "${GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)} (Đỉnh)"
+                    GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)
                 else ->
-                    "${GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)} / ${GameFormulas.formatDecimal(req, 0)}"
+                    "${GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)}/${GameFormulas.formatDecimal(req, 0)}"
+            }
+            val rightText = when {
+                isLocked -> "(+0.00/s)"
+                state.isPeakPartOne -> "(Viên mãn)"
+                else -> "(+0.00/s)"
             }
 
             GlowingProgressBar(
                 progress = resRatio,
-                startColor = resType.startColor,
-                endColor = if (isOvercapQi) QiBloodOvercap else resType.endColor,
-                height = 14.dp,
-                labelLeft = if (isLocked) "Tài Nguyên: Đang Khóa" else resType.displayName,
+                startColor = barStart,
+                endColor = barEnd,
+                trackColor = barTrack,
+                borderColorOverride = barBorder,
+                height = 15.dp,
+                labelCenter = centerText,
                 labelRight = rightText,
                 isLocked = isLocked,
                 showShimmer = state.isCultivating,
+                useLightTextOnFill = lightOnFill,
+                accessibleLabel = "${resType.displayName} $centerText $rightText",
                 modifier = Modifier.testTag("header_resource_bar")
             )
         }
 
-        // Subtle hairline separating status bars from unified currency strip
+        // Sharp hairline dividing status bars from unified currency strip
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(0.75.dp)
-                .background(jade.borderSubtle.copy(alpha = if (jade.isDark) 0.55f else 0.75f))
+                .height(0.8.dp)
+                .background(jade.borderBright.copy(alpha = if (jade.isDark) 0.36f else 0.35f))
         )
 
-        // TIER 3 — Single Unified Full-Width Currency Bar (below the 3 status bars, NO individual coin pills)
+        // TIER 3 — Single Unified Full-Width Resource Bar: [Vàng] X | [Bạc] Y | [Đồng] Z   + 0 [Đồng]/s
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     if (jade.isDark) Color(0xFF0A161C)
-                    else Color(0xFFE0F2FE).copy(alpha = 0.62f)
+                    else Color(0xFFE0F2FE).copy(alpha = 0.58f)
                 )
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -399,30 +444,75 @@ fun FixedGameHeader(
             )
         }
 
-        // Delicate bottom divider hairline below Header
+        // Double hairline bottom edge closing the fixed Header
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            jade.borderBright.copy(alpha = if (jade.isDark) 0.55f else 0.35f),
-                            jade.glowEnd.copy(alpha = if (jade.isDark) 0.8f else 0.55f),
-                            jade.borderBright.copy(alpha = if (jade.isDark) 0.55f else 0.35f),
-                            Color.Transparent
-                        )
-                    )
-                )
+                .height(1.2.dp)
+                .background(jade.borderBright.copy(alpha = if (jade.isDark) 0.62f else 0.50f))
         )
     }
 }
 
+private data class EnergyBarPalette(
+    val start: Color,
+    val end: Color,
+    val track: Color,
+    val border: Color,
+    val lightTextOnFill: Boolean
+)
+
+/**
+ * Dynamic 3rd bar color mapping strictly matching user specification:
+ * - Khí Huyết -> Đỏ đậm cổ điển (deep wine/cinnabar red)
+ * - Nội Kình  -> Vàng nhạt (pale imperial gold)
+ * - Hóa Kình  -> Lục ngọc nhạt (pale celadon bridging Nội Kình & Chân Khí)
+ * - Chân Khí  -> Trắng sữa ngà ngọc (milky jade white)
+ */
+private fun resolveEnergyBarPalette(
+    resType: RealmResourceType,
+    isOvercapQi: Boolean,
+    isDark: Boolean
+): EnergyBarPalette = when (resType) {
+    RealmResourceType.LOCKED -> EnergyBarPalette(
+        start = Color(0xFF94A3B8),
+        end = Color(0xFFCBD5E1),
+        track = if (isDark) Color(0xFF15222A) else Color(0xFFE7EFF5),
+        border = if (isDark) Color(0xFF475569) else Color(0xFF94A3B8),
+        lightTextOnFill = isDark
+    )
+    RealmResourceType.QI_BLOOD -> EnergyBarPalette(
+        start = if (isOvercapQi) QiBloodOvercap else QiBloodStart,
+        end = if (isOvercapQi) QiBloodStart else QiBloodEnd,
+        track = if (isDark) Color(0xFF231317) else Color(0xFFF3E4E6),
+        border = if (isDark) Color(0xFFA63440) else Color(0xFF7F1D26).copy(alpha = 0.85f),
+        lightTextOnFill = true
+    )
+    RealmResourceType.INTERNAL_FORCE -> EnergyBarPalette(
+        start = if (isDark) Color(0xFFCBB66E) else InternalForceStart,
+        end = if (isDark) Color(0xFFE2D08E) else InternalForceEnd,
+        track = if (isDark) Color(0xFF222015) else Color(0xFFFAF6E6),
+        border = if (isDark) Color(0xFFCBB66E).copy(alpha = 0.80f) else Color(0xFFC7B267),
+        lightTextOnFill = false
+    )
+    RealmResourceType.TRANSFORM_FORCE -> EnergyBarPalette(
+        start = if (isDark) Color(0xFF6B8E7A) else TransformForceStart,
+        end = if (isDark) Color(0xFF8AA896) else TransformForceEnd,
+        track = if (isDark) Color(0xFF16221C) else Color(0xFFEDF4EF),
+        border = if (isDark) Color(0xFF8AA896).copy(alpha = 0.72f) else Color(0xFF8FB09C),
+        lightTextOnFill = false
+    )
+    RealmResourceType.TRUE_QI -> EnergyBarPalette(
+        start = TrueQiStart,
+        end = TrueQiEnd,
+        track = if (isDark) Color(0xFF25323B) else Color(0xFFD2E1EC),
+        border = if (isDark) Color(0xFFE5DFCE) else Color(0xFF9FB4C4),
+        lightTextOnFill = false
+    )
+}
+
 /**
  * Classical ancient ink-wash architecture backdrop for the grand sticky Header Banner.
- * Light Mode: pale sky-blue (#E0F2FE / #BAE6FD) watercolor paper + monochrome architectural texture + layered sumi-e mountains, moon & three-tier pavilion eaves with mist depth.
- * Dark Mode: rich moonlit night-jade ancient pavilion photography with deep atmospheric left veil.
  */
 @Composable
 private fun InkArchitectureBannerBackdrop(
@@ -464,7 +554,6 @@ private fun InkArchitectureBannerBackdrop(
                     )
             )
         } else {
-            // Soft sky-blue watercolor paper base
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -476,7 +565,6 @@ private fun InkArchitectureBannerBackdrop(
                         )
                     )
             )
-            // Clear monochrome ancient architecture ink texture with depth
             Image(
                 painter = painterResource(id = R.drawable.img_town_banner_1796657521665),
                 contentDescription = stringResource(R.string.cd_header_banner),
@@ -486,12 +574,10 @@ private fun InkArchitectureBannerBackdrop(
                     .fillMaxSize()
                     .alpha(0.24f)
             )
-            // Layered sumi-e mountains, drifting mist, curved classical pavilion & moon on the right
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
 
-                // Distant ink-wash mountain ridge (far layer)
                 val farPeak = Path().apply {
                     moveTo(w * 0.18f, h)
                     quadraticTo(w * 0.38f, h * 0.42f, w * 0.54f, h * 0.62f)
@@ -510,7 +596,6 @@ private fun InkArchitectureBannerBackdrop(
                     )
                 )
 
-                // Mid-ground mountain slope for layered depth
                 val midPeak = Path().apply {
                     moveTo(w * 0.44f, h)
                     quadraticTo(w * 0.60f, h * 0.56f, w * 0.76f, h * 0.70f)
@@ -528,18 +613,15 @@ private fun InkArchitectureBannerBackdrop(
                     )
                 )
 
-                // Soft glowing pale moon disc behind the pavilion
                 drawCircle(
                     color = Color.White.copy(alpha = 0.80f),
                     radius = h * 0.21f,
                     center = Offset(w * 0.78f, h * 0.31f)
                 )
 
-                // Classical curved multi-tier pavilion silhouette (Kiến trúc cổ thủy mặc)
                 val roofInk = Color(0xFF0C4A6E).copy(alpha = 0.28f)
                 val bodyInk = Color(0xFF0C4A6E).copy(alpha = 0.16f)
 
-                // Spire finial
                 drawLine(
                     color = roofInk,
                     start = Offset(w * 0.77f, h * 0.24f),
@@ -547,7 +629,6 @@ private fun InkArchitectureBannerBackdrop(
                     strokeWidth = 2.2f
                 )
 
-                // Top curved eave
                 val topRoof = Path().apply {
                     moveTo(w * 0.68f, h * 0.50f)
                     quadraticTo(w * 0.74f, h * 0.44f, w * 0.77f, h * 0.33f)
@@ -560,10 +641,9 @@ private fun InkArchitectureBannerBackdrop(
                 drawRect(
                     color = bodyInk,
                     topLeft = Offset(w * 0.73f, h * 0.48f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.08f, h * 0.12f)
+                    size = Size(w * 0.08f, h * 0.12f)
                 )
 
-                // Middle curved eave
                 val midRoof = Path().apply {
                     moveTo(w * 0.63f, h * 0.68f)
                     quadraticTo(w * 0.73f, h * 0.61f, w * 0.77f, h * 0.53f)
@@ -573,14 +653,12 @@ private fun InkArchitectureBannerBackdrop(
                 }
                 drawPath(midRoof, color = roofInk)
 
-                // Lower base & pillars
                 drawRect(
                     color = bodyInk,
                     topLeft = Offset(w * 0.695f, h * 0.66f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.15f, h * 0.34f)
+                    size = Size(w * 0.15f, h * 0.34f)
                 )
 
-                // Secondary courtyard side roof
                 val sideRoof = Path().apply {
                     moveTo(w * 0.52f, h * 0.83f)
                     quadraticTo(w * 0.60f, h * 0.77f, w * 0.64f, h * 0.72f)
@@ -589,7 +667,6 @@ private fun InkArchitectureBannerBackdrop(
                 }
                 drawPath(sideRoof, color = roofInk.copy(alpha = 0.22f))
 
-                // Soft ivory mist veil across left text region so text stays crisp
                 drawRect(
                     brush = Brush.horizontalGradient(
                         0.0f to Color(0xFFF8FAFC).copy(alpha = 0.84f),
@@ -604,8 +681,9 @@ private fun InkArchitectureBannerBackdrop(
 }
 
 /**
- * Fixed 5-Tab Bottom Navigation Bar with classical names:
- * Tàng Kinh • Căn Cốt • Tiểu Viện (center elevated) • Linh Điền • Phường Thị
+ * Fixed 5-Tab Classical Square Bottom Navigation Bar (0dp sharp corners, vertical dividers,
+ * custom ancient Canvas icons, active top seal accent bar):
+ * Tàng Kinh | Căn Cốt | Tiểu Viện | Linh Điền | Phường Thị
  */
 @Composable
 fun JadeBottomNavBar(
@@ -617,177 +695,140 @@ fun JadeBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
+    val dividerColor = jade.borderBright.copy(alpha = if (jade.isDark) 0.32f else 0.34f)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(jade.headerSurface)
     ) {
+        // Sharp top double hairline border
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            jade.borderBright.copy(alpha = if (jade.isDark) 0.55f else 0.32f),
-                            jade.glowEnd.copy(alpha = if (jade.isDark) 0.85f else 0.52f),
-                            jade.borderBright.copy(alpha = if (jade.isDark) 0.55f else 0.32f),
-                            Color.Transparent
-                        )
-                    )
-                )
+                .height(1.25.dp)
+                .background(jade.borderBright.copy(alpha = if (jade.isDark) 0.65f else 0.52f))
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .height(66.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
+                .height(62.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomTab.entries.forEach { tab ->
+            BottomTab.entries.forEachIndexed { index, tab ->
                 val isSelected = tab == selectedTab
                 val isCenter = tab == BottomTab.HOME
-                val icon = when (tab) {
-                    BottomTab.MARTIAL -> if (isSelected) Icons.Filled.AutoStories else Icons.Outlined.AutoStories
-                    BottomTab.STATS -> if (isSelected) Icons.Filled.BarChart else Icons.Outlined.BarChart
-                    BottomTab.HOME -> if (isSelected) Icons.Filled.SelfImprovement else Icons.Outlined.SelfImprovement
-                    BottomTab.FARM -> if (isSelected) Icons.Filled.Agriculture else Icons.Outlined.Agriculture
-                    BottomTab.TOWN -> if (isSelected) Icons.Filled.AccountBalance else Icons.Outlined.AccountBalance
-                }
                 val showDot = when (tab) {
                     BottomTab.FARM -> readyHarvestCount > 0
                     BottomTab.HOME -> canBreakthrough
                     BottomTab.TOWN -> hasPendingIncome
                     else -> false
                 }
+                val dotColor = if (tab == BottomTab.HOME) jade.goldBtnStart else jade.statusSuccess
 
-                if (isCenter) {
+                val cellBg = when {
+                    isSelected -> Brush.verticalGradient(
+                        listOf(
+                            jade.glowStart.copy(alpha = if (jade.isDark) 0.26f else 0.17f),
+                            jade.glowStart.copy(alpha = if (jade.isDark) 0.08f else 0.04f)
+                        )
+                    )
+                    isCenter -> Brush.verticalGradient(
+                        listOf(
+                            jade.softSky.copy(alpha = if (jade.isDark) 0.25f else 0.38f),
+                            Color.Transparent
+                        )
+                    )
+                    else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                }
+
+                val tint = if (isSelected) jade.accentText else jade.inkMuted
+
+                Box(
+                    modifier = Modifier
+                        .weight(if (isCenter) 1.08f else 1f)
+                        .fillMaxHeight()
+                        .background(cellBg)
+                        .then(
+                            if (isSelected) {
+                                Modifier.ancientDoubleFrame(
+                                    outerColor = jade.accentText.copy(alpha = if (jade.isDark) 0.72f else 0.55f),
+                                    innerColor = Color.Transparent,
+                                    cornerAccentColor = jade.accentText,
+                                    outerWidth = 0.75.dp,
+                                    cornerLength = 5.dp,
+                                    drawInnerLine = false
+                                )
+                            } else Modifier
+                        )
+                        .clickable { onSelectTab(tab) }
+                        .testTag(tab.testTag),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Crisp top highlight bar + tiny diamond ornament on active tab
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(2.5.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(jade.glowStart, jade.glowEnd, jade.glowStart)
+                                    )
+                                )
+                        )
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            AncientTabIcon(
+                                tab = tab,
+                                tint = tint,
+                                selected = isSelected,
+                                contentDescription = tab.title,
+                                size = if (isCenter) 23.dp else 20.dp
+                            )
+                            if (showDot) {
+                                // Sharp square ancient diamond seal dot
+                                RegionSealDiamond(
+                                    tint = dotColor,
+                                    size = 7.dp,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 5.dp, y = (-3).dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = tab.title,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.25.sp
+                            ),
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Delicate vertical divider between adjacent rectangular tab cells
+                if (index < BottomTab.entries.lastIndex) {
                     Box(
                         modifier = Modifier
-                            .weight(1.18f)
-                            .height(64.dp)
-                            .clickable { onSelectTab(tab) }
-                            .testTag(tab.testTag),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.offset(y = (-6).dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .shadow(
-                                        elevation = if (isSelected) 10.dp else 4.dp,
-                                        shape = CircleShape,
-                                        ambientColor = jade.glowStart,
-                                        spotColor = jade.glowStart
-                                    )
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSelected) {
-                                            Brush.linearGradient(listOf(jade.glowStart, jade.glowEnd))
-                                        } else {
-                                            Brush.linearGradient(
-                                                listOf(jade.cardElevated, MaterialTheme.colorScheme.surface)
-                                            )
-                                        }
-                                    )
-                                    .border(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) Color.White.copy(alpha = 0.8f) else jade.borderBright.copy(alpha = 0.55f),
-                                        shape = CircleShape
-                                    )
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = tab.title,
-                                    tint = if (isSelected) jade.onGlowText else jade.accentText,
-                                    modifier = Modifier.size(25.dp)
-                                )
-                                if (showDot) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(9.dp)
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = (-6).dp, y = 6.dp)
-                                            .clip(CircleShape)
-                                            .background(jade.goldBtnStart)
-                                            .border(1.dp, jade.headerSurface, CircleShape)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = tab.title,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    fontSize = 10.sp
-                                ),
-                                color = if (isSelected) jade.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(58.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSelectTab(tab) }
-                            .testTag(tab.testTag),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(
-                                        if (isSelected) jade.glowStart.copy(alpha = if (jade.isDark) 0.22f else 0.14f)
-                                        else Color.Transparent
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = tab.title,
-                                    tint = if (isSelected) jade.accentText else jade.inkMuted,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                                if (showDot) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 3.dp, y = (-2).dp)
-                                            .clip(CircleShape)
-                                            .background(jade.statusSuccess)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = tab.title,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 10.sp
-                                ),
-                                color = if (isSelected) jade.accentText else jade.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                            .width(0.75.dp)
+                            .fillMaxHeight()
+                            .padding(vertical = 8.dp)
+                            .background(dividerColor)
+                    )
                 }
             }
         }

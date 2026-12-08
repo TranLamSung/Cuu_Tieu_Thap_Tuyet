@@ -54,17 +54,30 @@ val HpCoralEnd = Color(0xFFFF7B7B)
 val StaminaEmeraldStart = Color(0xFF10B981)
 val StaminaEmeraldEnd = Color(0xFF6EE7B7)
 
+// Soft Refined Vital Bars (Thanh thoát, dịu mắt)
+val HpSoftLightStart = Color(0xFFE79A9A)
+val HpSoftLightEnd = Color(0xFFF2BABA)
+val HpSoftLightTrack = Color(0xFFF6EBEB)
+val HpSoftDarkStart = Color(0xFF7D343C)
+val HpSoftDarkEnd = Color(0xFF9C4650)
+
+val StaminaSoftLightStart = Color(0xFF8CC9A8)
+val StaminaSoftLightEnd = Color(0xFFAEDEC3)
+val StaminaSoftLightTrack = Color(0xFFEAF3EE)
+val StaminaSoftDarkStart = Color(0xFF2B6852)
+val StaminaSoftDarkEnd = Color(0xFF3F856B)
+
 // Realm Resources (used dynamically across both themes)
-val ResourceLockedColor = Color(0xFF64748B)
-val QiBloodStart = Color(0xFFE11D48)          // Khí Huyết
-val QiBloodEnd = Color(0xFFFB7185)
-val QiBloodOvercap = Color(0xFFF59E0B)        // Nén Khí Huyết 101-999
-val InternalForceStart = Color(0xFF0284C7)    // Nội Kình
-val InternalForceEnd = Color(0xFF38BDF8)
-val TransformForceStart = Color(0xFF0D9488)   // Hóa Kình
-val TransformForceEnd = Color(0xFF2DD4BF)
-val TrueQiStart = Color(0xFF0284C7)           // Chân Khí
-val TrueQiEnd = Color(0xFFF59E0B)
+val ResourceLockedColor = Color(0xFF8A99A8)
+val QiBloodStart = Color(0xFF7F1D26)          // Khí Huyết — Đỏ đậm cổ điển (trầm)
+val QiBloodEnd = Color(0xFF9E2A35)
+val QiBloodOvercap = Color(0xFF6B141D)        // Nén Khí Huyết 101-999 (đỏ huyết trầm đậm)
+val InternalForceStart = Color(0xFFE9D896)    // Nội Kình — Vàng nhạt thanh tao
+val InternalForceEnd = Color(0xFFF5E9B8)
+val TransformForceStart = Color(0xFFBDD4C4)   // Hóa Kình — Lục ngọc nhạt cổ điển
+val TransformForceEnd = Color(0xFFD5E6DA)
+val TrueQiStart = Color(0xFFF6F2E7)           // Chân Khí — Trắng sữa ngà ngọc
+val TrueQiEnd = Color(0xFFFFFDF8)
 
 // Currency Icon Palette (metallic sycee & coin tones)
 val CoinGold = Color(0xFFF59E0B)

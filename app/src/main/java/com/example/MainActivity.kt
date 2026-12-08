@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
@@ -260,7 +260,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                             val accent = if (evt.isPositive) jade.accentText else jade.statusGold
                             Surface(
                                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RectangleShape,
                                 border = BorderStroke(1.dp, accent.copy(alpha = 0.78f)),
                                 shadowElevation = 8.dp,
                                 modifier = Modifier

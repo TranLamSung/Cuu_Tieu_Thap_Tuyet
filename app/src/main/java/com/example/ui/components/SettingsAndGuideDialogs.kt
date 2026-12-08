@@ -91,13 +91,11 @@ fun SettingsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(0.dp),
         icon = {
-            Icon(
-                imageVector = Icons.Filled.Settings,
-                contentDescription = null,
+            BaguaSealIcon(
                 tint = jade.accentText,
-                modifier = Modifier.size(26.dp)
+                size = 28.dp
             )
         },
         title = {
@@ -122,9 +120,9 @@ fun SettingsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(0.dp))
                             .background(jade.progressTrack)
-                            .border(0.8.dp, jade.borderSubtle, RoundedCornerShape(12.dp))
+                            .border(0.8.dp, jade.borderSubtle, RoundedCornerShape(0.dp))
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -158,7 +156,7 @@ fun SettingsDialog(
                         onOpenChronicle()
                     },
                     border = BorderStroke(1.dp, jade.borderBright),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("open_martial_chronicle_button")
@@ -309,7 +307,7 @@ fun SettingsDialog(
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(0.dp),
             title = { Text("Khởi Tạo Hành Trình Mới?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
@@ -349,7 +347,7 @@ private fun ThemeTogglePill(
     val jade = JadeTheme.colors
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(0.dp))
             .background(if (selected) jade.glowStart else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -391,7 +389,7 @@ fun MartialChronicleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(0.dp),
         icon = {
             Icon(
                 imageVector = Icons.Filled.MenuBook,
@@ -421,7 +419,7 @@ fun MartialChronicleDialog(
                 )
                 Surface(
                     color = jade.softSky,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(0.dp),
                     border = BorderStroke(0.8.dp, jade.borderSubtle)
                 ) {
                     Column(
@@ -447,7 +445,7 @@ fun MartialChronicleDialog(
                     val isCurrent = realm == currentRealm
                     Surface(
                         color = if (isCurrent) jade.cardElevated else MaterialTheme.colorScheme.background,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(0.dp),
                         border = BorderStroke(
                             width = if (isCurrent) 1.2.dp else 0.7.dp,
                             color = if (isCurrent) jade.borderBright else jade.borderSubtle
@@ -539,7 +537,7 @@ fun SaveJsonBackupDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(0.dp),
         title = { Text("Sao Lưu / Khôi Phục Mã JSON", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
