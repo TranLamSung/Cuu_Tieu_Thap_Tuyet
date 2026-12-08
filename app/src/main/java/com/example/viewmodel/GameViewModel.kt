@@ -168,9 +168,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 1. Chu Thiên 9-second cultivation timer
+            // 1. Chu Thiên 9-second cultivation timer (accelerated by Set Bonus cultivation speed)
             if (isCultivating) {
-                cycleElapsed += dt
+                val speedMult = 1.0 + (stats.cultivationSpeedBonusPct / 100.0)
+                cycleElapsed += dt * speedMult
                 if (cycleElapsed >= GameCatalog.CHU_THIEN_DURATION_SEC) {
                     cycleElapsed = 0.0
                     totalCycles += 1
@@ -197,18 +198,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         RealmResourceType.LOCKED -> Unit
                     }
 
-                    // Mastery XP gain for all equipped martial arts
-                    val equippedIds = current.equippedCongPhapIds + current.equippedVoKyIds
+                    // Mastery XP gain for equipped Tâm Pháp & Võ Kỹ
+                    val equippedIds = (current.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
+                        current.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS)).distinct()
                     if (equippedIds.isNotEmpty()) {
                         val updatedMap = ownedMartial.toMutableMap()
                         val mindFactor = 1.0 + stats.total.comprehension * 0.02
                         equippedIds.forEach { artId ->
                             val existing = updatedMap[artId] ?: return@forEach
+                            if (GameFormulas.isMartialMastered(existing.masteryXp)) return@forEach
                             val def = GameCatalog.martialArtById(artId) ?: return@forEach
                             val xpGain = (12.0 * mindFactor) / def.rarity.masteryXpScale
-                            updatedMap[artId] = existing.copy(
-                                masteryXp = min(1000.0, existing.masteryXp + xpGain)
-                            )
+                            val nextXp = min(GameFormulas.MASTERY_MAX_XP, existing.masteryXp + xpGain)
+                            updatedMap[artId] = existing.copy(masteryXp = nextXp)
+                            if (GameFormulas.isMartialMastered(nextXp)) {
+                                jobCompletedText = "${def.name} đã đạt Viên Mãn! Chỉ số khắc cốt vĩnh viễn."
+                            }
                         }
                         ownedMartial = updatedMap
                     }
@@ -547,6 +552,38 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     // ==================== MARTIAL ARTS (TAB 1 - TÀNG KINH) ====================
+    fun equipMartialSlot(artId: String) {
+        val def = GameCatalog.martialArtById(artId) ?: return
+        val current = _state.value
+        val owned = current.ownedMartialArts[artId] ?: return
+        if (GameFormulas.isMartialMastered(owned.masteryXp)) {
+            emitToast("${def.name} đã đạt Viên Mãn, thuộc tính đã cộng vĩnh viễn!", isPositive = true)
+            return
+        }
+        if (def.type == MartialType.CONG_PHAP) {
+            _state.update { it.copy(equippedCongPhapIds = listOf(artId)) }
+            emitToast("Đã gắn Tâm Pháp Chủ Tu: ${def.name}.")
+        } else {
+            _state.update { it.copy(equippedVoKyIds = listOf(artId)) }
+            emitToast("Đã gắn Võ Kỹ Chủ Tu: ${def.name}.")
+        }
+    }
+
+    fun unequipMartialSlot(type: MartialType) {
+        val current = _state.value
+        if (type == MartialType.CONG_PHAP) {
+            val id = current.equippedCongPhapIds.firstOrNull() ?: return
+            val name = GameCatalog.martialArtById(id)?.name ?: "Tâm Pháp"
+            _state.update { it.copy(equippedCongPhapIds = emptyList()) }
+            emitToast("Đã tháo $name.")
+        } else {
+            val id = current.equippedVoKyIds.firstOrNull() ?: return
+            val name = GameCatalog.martialArtById(id)?.name ?: "Võ Kỹ"
+            _state.update { it.copy(equippedVoKyIds = emptyList()) }
+            emitToast("Đã tháo $name.")
+        }
+    }
+
     fun toggleEquipMartialArt(artId: String) {
         val def = GameCatalog.martialArtById(artId) ?: return
         val current = _state.value
@@ -554,25 +591,62 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         if (def.type == MartialType.CONG_PHAP) {
             if (artId in current.equippedCongPhapIds) {
-                _state.update { it.copy(equippedCongPhapIds = it.equippedCongPhapIds - artId) }
-                emitToast("Đã tháo công pháp ${def.name}.")
-            } else if (current.equippedCongPhapIds.size >= GameCatalog.MAX_CONG_PHAP_SLOTS) {
-                emitToast("Đã đầy ${GameCatalog.MAX_CONG_PHAP_SLOTS} ô Công Pháp. Hãy tháo bớt một cuốn.", isPositive = false)
+                unequipMartialSlot(MartialType.CONG_PHAP)
             } else {
-                _state.update { it.copy(equippedCongPhapIds = it.equippedCongPhapIds + artId) }
-                emitToast("Đã gắn công pháp ${def.name}.")
+                equipMartialSlot(artId)
             }
         } else {
             if (artId in current.equippedVoKyIds) {
-                _state.update { it.copy(equippedVoKyIds = it.equippedVoKyIds - artId) }
-                emitToast("Đã tháo võ kỹ ${def.name}.")
-            } else if (current.equippedVoKyIds.size >= GameCatalog.MAX_VO_KY_SLOTS) {
-                emitToast("Đã đầy ${GameCatalog.MAX_VO_KY_SLOTS} ô Võ Kỹ. Hãy tháo bớt một cuốn.", isPositive = false)
+                unequipMartialSlot(MartialType.VO_KY)
             } else {
-                _state.update { it.copy(equippedVoKyIds = it.equippedVoKyIds + artId) }
-                emitToast("Đã gắn võ kỹ ${def.name}.")
+                equipMartialSlot(artId)
             }
         }
+    }
+
+    fun thamNgoMartialArt(artId: String) {
+        val def = GameCatalog.martialArtById(artId) ?: return
+        val current = _state.value
+        val owned = current.ownedMartialArts[artId] ?: return
+        if (GameFormulas.isMartialMastered(owned.masteryXp)) {
+            emitToast("${def.name} đã đạt Viên Mãn (100%)!", isPositive = true)
+            return
+        }
+        val cost = GameCatalog.thamNgoCost(def.rarity)
+        if (current.totalCopper < cost) {
+            emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)} để Tham Ngộ ${def.name}.", isPositive = false)
+            return
+        }
+
+        val beforePerm = GameFormulas.computePermanentMastery(current)
+        val stats = GameFormulas.computeStats(current)
+        val xpGain = GameCatalog.THAM_NGO_BASE_XP * (1.0 + stats.total.comprehension * 0.015)
+        val nextXp = min(GameFormulas.MASTERY_MAX_XP, owned.masteryXp + xpGain)
+
+        var unlockedSetName: String? = null
+        _state.update { s ->
+            val updatedMap = s.ownedMartialArts.toMutableMap()
+            updatedMap[artId] = owned.copy(masteryXp = nextXp)
+            val updatedState = s.copy(
+                totalCopper = s.totalCopper - cost,
+                ownedMartialArts = updatedMap
+            )
+            val afterPerm = GameFormulas.computePermanentMastery(updatedState)
+            val newlyCompletedSetId = (afterPerm.completedSetIds - beforePerm.completedSetIds).firstOrNull()
+            unlockedSetName = newlyCompletedSetId?.let { GameCatalog.martialSetById(it)?.name }
+            updatedState
+        }
+
+        val toastMsg = when {
+            unlockedSetName != null ->
+                "${def.name} đạt Viên Mãn! Kích hoạt Cộng Hưởng [$unlockedSetName]!"
+            GameFormulas.isMartialMastered(nextXp) ->
+                "${def.name} đã đạt Viên Mãn (100%)! Thuộc tính cộng vĩnh viễn."
+            else ->
+                "Tham Ngộ ${def.name}: +${GameFormulas.formatDecimal(xpGain, 0)} Thuần Thục"
+        }
+        emitToast(toastMsg, isPositive = true)
+        triggerAutoSave()
     }
 
     // ==================== EQUIPMENT (TAB 2 - CĂN CỐT) ====================

@@ -7,8 +7,9 @@ object GameCatalog {
     const val CHU_THIEN_DURATION_SEC: Double = 9.0        // Chu thiên chuẩn 9 giây
     const val BASE_HP_REGEN_PER_SEC: Double = 0.09        // Hồi 0.09 HP/s
     const val BASE_STAMINA_REGEN_PER_SEC: Double = 0.09   // Hồi 0.09 Thể lực/s
-    const val MAX_CONG_PHAP_SLOTS: Int = 2
-    const val MAX_VO_KY_SLOTS: Int = 3
+    const val MAX_CONG_PHAP_SLOTS: Int = 1
+    const val MAX_VO_KY_SLOTS: Int = 1
+    const val THAM_NGO_BASE_XP: Double = 50.0
     const val MAX_SOIL_LEVEL: Int = 5
     const val PHAM_NHAN_BREAKTHROUGH_MIN: Double = 100.0
     const val PHAM_NHAN_MAX_QI_BLOOD: Double = 999.0
@@ -193,6 +194,70 @@ object GameCatalog {
             description = "Nhất kiếm xé mây xanh, tụ thiên địa linh khí vào chu thiên."
         )
     )
+
+    // ==================== BỘ VÕ HỌC (SET BONUS) ====================
+    val martialSets: List<MartialSetDef> = listOf(
+        MartialSetDef(
+            id = "set_thanh_phong",
+            name = "Bộ Thanh Phong Nhập Môn",
+            martialArtIds = listOf("vk_bat_doan_cam", "cp_duong_sinh_quyet", "vk_thai_to_quyen"),
+            statBonus = StatBlock(strength = 2, vitality = 2, spirit = 2),
+            cultivationSpeedBonusPct = 10.0,
+            maxHpBonusPct = 10.0,
+            effectSummary = "+10% Tốc độ vận công • +10% Sinh lực tối đa • +2 SM, TC, TT"
+        ),
+        MartialSetDef(
+            id = "set_thanh_van",
+            name = "Bộ Thanh Vân Huyền Ngọc",
+            martialArtIds = listOf("cp_huyen_ngoc_cong", "vk_thiet_bo_sam", "vk_thanh_van_kiem"),
+            statBonus = StatBlock(vitality = 5, spirit = 4, comprehension = 4),
+            staminaRegenBonus = 0.10,
+            cultivationSpeedBonusPct = 12.0,
+            maxStaminaBonusPct = 12.0,
+            effectSummary = "+12% Tốc độ vận công • +12% Thể lực tối đa • Hồi TL +0.10/s • +5 TC, +4 TT & NT"
+        ),
+        MartialSetDef(
+            id = "set_bich_hai",
+            name = "Bộ Bích Hải Du Vân",
+            martialArtIds = listOf("cp_bich_hai_trieu_sinh", "vk_du_van_bo"),
+            statBonus = StatBlock(agility = 8, spirit = 8, comprehension = 6),
+            hpRegenBonus = 0.12,
+            cultivationSpeedBonusPct = 15.0,
+            maxHpBonusPct = 15.0,
+            effectSummary = "+15% Tốc độ vận công • +15% Sinh lực tối đa • Hồi HP +0.12/s • +8 TP & TT, +6 NT"
+        ),
+        MartialSetDef(
+            id = "set_thai_cuc",
+            name = "Bộ Thái Cực Phá Không",
+            martialArtIds = listOf("cp_thai_cuc_hoa_kinh", "vk_pha_khong_chuong"),
+            statBonus = StatBlock(strength = 15, vitality = 15, comprehension = 10),
+            hpRegenBonus = 0.25,
+            staminaRegenBonus = 0.25,
+            cultivationSpeedBonusPct = 18.0,
+            maxHpBonusPct = 18.0,
+            effectSummary = "+18% Tốc độ vận công • +18% Sinh lực tối đa • Hồi HP/TL +0.25/s • +15 SM & TC, +10 NT"
+        ),
+        MartialSetDef(
+            id = "set_cuu_tieu",
+            name = "Bộ Cửu Tiêu Thập Tuyệt",
+            martialArtIds = listOf("cp_cuu_tieu_thap_tuyet", "vk_thien_ngoai_phi_tien"),
+            statBonus = StatBlock(strength = 25, vitality = 25, agility = 25, spirit = 25, comprehension = 25),
+            hpRegenBonus = 0.50,
+            staminaRegenBonus = 0.50,
+            cultivationSpeedBonusPct = 25.0,
+            maxHpBonusPct = 25.0,
+            maxStaminaBonusPct = 20.0,
+            effectSummary = "+25% Tốc độ vận công • +25% Sinh lực tối đa • +20% Thể lực • +25 Ngũ Đại Căn Cốt"
+        )
+    )
+
+    fun thamNgoCost(rarity: ItemRarity): Long = when (rarity) {
+        ItemRarity.PHAM -> 400L
+        ItemRarity.LINH -> 1_200L
+        ItemRarity.HUYEN -> 4_000L
+        ItemRarity.DIA -> 12_000L
+        ItemRarity.THIEN -> 35_000L
+    }
 
     // ==================== ĐAN DƯỢC & THUỐC ====================
     val consumables: List<ConsumableDef> = listOf(
@@ -655,6 +720,8 @@ object GameCatalog {
     )
 
     fun martialArtById(id: String): MartialArtDef? = martialArts.find { it.id == id }
+    fun martialSetById(id: String): MartialSetDef? = martialSets.find { it.id == id }
+    fun martialSetForArt(artId: String): MartialSetDef? = martialSets.find { artId in it.martialArtIds }
     fun equipmentById(id: String): EquipmentDef? = equipments.find { it.id == id }
     fun consumableById(id: String): ConsumableDef? = consumables.find { it.id == id }
     fun foodById(id: String): FoodDef? = foods.find { it.id == id }

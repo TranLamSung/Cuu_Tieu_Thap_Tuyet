@@ -130,25 +130,125 @@ object GameFormulas {
 
     /**
      * Mastery stage for an owned Công Pháp / Võ Kỹ (0..1000 XP).
+     * 1000 XP (100%) = Viên Mãn -> permanently unlocks full attributes & contributes to Set Bonus.
      */
+    const val MASTERY_MAX_XP: Double = 1000.0
+
+    fun isMartialMastered(xp: Double): Boolean = xp >= MASTERY_MAX_XP
+
     data class MasteryStage(
         val label: String,
         val levelIndex: Int,
         val progressInTier: Float,
         val multiplier: Double,
-        val percentTotal: Int
+        val percentTotal: Int,
+        val nextStageLabel: String? = null,
+        val nextThresholdXp: Double = MASTERY_MAX_XP,
+        val isMastered: Boolean = false
     )
 
     fun masteryStage(xp: Double): MasteryStage {
-        val clamped = xp.coerceIn(0.0, 1000.0)
-        val pct = (clamped / 10.0).roundToInt()
+        val clamped = xp.coerceIn(0.0, MASTERY_MAX_XP)
+        val isMastered = clamped >= MASTERY_MAX_XP
+        val pct = if (isMastered) 100 else floor(clamped / 10.0).toInt().coerceIn(0, 99)
         return when {
-            clamped < 100.0 -> MasteryStage("Sơ Nhập", 1, (clamped / 100.0).toFloat(), 1.0, pct)
-            clamped < 300.0 -> MasteryStage("Tiểu Thành", 2, ((clamped - 100.0) / 200.0).toFloat(), 1.25, pct)
-            clamped < 600.0 -> MasteryStage("Đại Thành", 3, ((clamped - 300.0) / 300.0).toFloat(), 1.6, pct)
-            clamped < 900.0 -> MasteryStage("Viên Mãn", 4, ((clamped - 600.0) / 300.0).toFloat(), 2.0, pct)
-            else -> MasteryStage("Xuất Thần", 5, ((clamped - 900.0) / 100.0).toFloat(), 2.5, pct)
+            clamped < 100.0 -> MasteryStage(
+                label = "Sơ Nhập",
+                levelIndex = 1,
+                progressInTier = (clamped / 100.0).toFloat(),
+                multiplier = 1.0,
+                percentTotal = pct,
+                nextStageLabel = "Tiểu Thành",
+                nextThresholdXp = 100.0
+            )
+            clamped < 300.0 -> MasteryStage(
+                label = "Tiểu Thành",
+                levelIndex = 2,
+                progressInTier = ((clamped - 100.0) / 200.0).toFloat(),
+                multiplier = 1.25,
+                percentTotal = pct,
+                nextStageLabel = "Đại Thành",
+                nextThresholdXp = 300.0
+            )
+            clamped < 600.0 -> MasteryStage(
+                label = "Đại Thành",
+                levelIndex = 3,
+                progressInTier = ((clamped - 300.0) / 300.0).toFloat(),
+                multiplier = 1.6,
+                percentTotal = pct,
+                nextStageLabel = "Xuất Thần",
+                nextThresholdXp = 600.0
+            )
+            clamped < MASTERY_MAX_XP -> MasteryStage(
+                label = "Xuất Thần",
+                levelIndex = 4,
+                progressInTier = ((clamped - 600.0) / 400.0).toFloat(),
+                multiplier = 2.0,
+                percentTotal = pct,
+                nextStageLabel = "Viên Mãn",
+                nextThresholdXp = MASTERY_MAX_XP
+            )
+            else -> MasteryStage(
+                label = "Viên Mãn",
+                levelIndex = 5,
+                progressInTier = 1f,
+                multiplier = 2.5,
+                percentTotal = 100,
+                nextStageLabel = null,
+                nextThresholdXp = MASTERY_MAX_XP,
+                isMastered = true
+            )
         }
+    }
+
+    /**
+     * Aggregates all permanent attribute bonuses from:
+     * 1) Owned martial arts that have reached 100% (Viên Mãn) — active even when unequipped.
+     * 2) Completed Martial Sets (all manuals in the set are Viên Mãn).
+     */
+    fun computePermanentMastery(state: GameState): PermanentMasterySummary {
+        val masteredIds = mutableSetOf<String>()
+        var statSum = StatBlock()
+        var hpRegen = 0.0
+        var stamRegen = 0.0
+
+        state.ownedMartialArts.forEach { (artId, owned) ->
+            if (isMartialMastered(owned.masteryXp)) {
+                val def = GameCatalog.martialArtById(artId) ?: return@forEach
+                masteredIds += artId
+                statSum += def.statBonus
+                hpRegen += def.hpRegenBonus
+                stamRegen += def.staminaRegenBonus
+            }
+        }
+
+        val completedSets = mutableSetOf<String>()
+        var speedPct = 0.0
+        var maxHpPct = 0.0
+        var maxStamPct = 0.0
+
+        GameCatalog.martialSets.forEach { set ->
+            if (set.martialArtIds.isNotEmpty() && set.martialArtIds.all { it in masteredIds }) {
+                completedSets += set.id
+                statSum += set.statBonus
+                hpRegen += set.hpRegenBonus
+                stamRegen += set.staminaRegenBonus
+                speedPct += set.cultivationSpeedBonusPct
+                maxHpPct += set.maxHpBonusPct
+                maxStamPct += set.maxStaminaBonusPct
+            }
+        }
+
+        return PermanentMasterySummary(
+            masteredArtIds = masteredIds,
+            completedSetIds = completedSets,
+            statBonus = statSum,
+            hpRegenBonus = hpRegen,
+            staminaRegenBonus = stamRegen,
+            cultivationSpeedBonusPct = speedPct,
+            maxHpBonusPct = maxHpPct,
+            maxStaminaBonusPct = maxStamPct
+        )
     }
 
     fun computeStats(state: GameState): ComputedStats {
@@ -178,9 +278,17 @@ object GameFormulas {
             }
         }
 
-        // Equipped Công Pháp & Võ Kỹ
-        val equippedMartialIds = state.equippedCongPhapIds + state.equippedVoKyIds
+        // 1. Permanent bonuses from all Viên Mãn manuals & completed Martial Sets (even when unequipped)
+        val permMastery = computePermanentMastery(state)
+        flatBonus += permMastery.statBonus
+        hpRegenBonus += permMastery.hpRegenBonus
+        stamRegenBonus += permMastery.staminaRegenBonus
+
+        // 2. Active equipped Công Pháp (1 slot) & Võ Kỹ (1 slot) — skip if already Viên Mãn to avoid double-counting
+        val equippedMartialIds = state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
+            state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS)
         equippedMartialIds.forEach { artId ->
+            if (artId in permMastery.masteredArtIds) return@forEach
             val def = GameCatalog.martialArtById(artId) ?: return@forEach
             val owned = state.ownedMartialArts[artId] ?: return@forEach
             val stageMult = masteryStage(owned.masteryXp).multiplier
@@ -213,10 +321,12 @@ object GameFormulas {
             1.0 + state.subRealm.order * 0.14
         } else 1.0
 
-        val maxHp = (state.majorRealm.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.vitality - 5).coerceAtLeast(0) * 6.0
-        val maxStamina = (state.majorRealm.baseMaxStamina * subRealmBonusScale) + eqStamBonus + (total.agility - 5).coerceAtLeast(0) * 3.0
+        val baseMaxHp = (state.majorRealm.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.vitality - 5).coerceAtLeast(0) * 6.0
+        val baseMaxStam = (state.majorRealm.baseMaxStamina * subRealmBonusScale) + eqStamBonus + (total.agility - 5).coerceAtLeast(0) * 3.0
+        val maxHp = baseMaxHp * (1.0 + permMastery.maxHpBonusPct / 100.0)
+        val maxStamina = baseMaxStam * (1.0 + permMastery.maxStaminaBonusPct / 100.0)
 
-        // Exact baseline 0.09/s as specified by user prompt, plus martial/equipment bonus
+        // Exact baseline 0.09/s as specified by user prompt, plus martial/equipment/set bonus
         val hpRegen = GameCatalog.BASE_HP_REGEN_PER_SEC + hpRegenBonus
         val staminaRegen = GameCatalog.BASE_STAMINA_REGEN_PER_SEC + stamRegenBonus
 
@@ -251,7 +361,11 @@ object GameFormulas {
             cycleYieldEstimate = cycleYield,
             cycleStaminaCost = cycleStamCost,
             passiveIncomePerMinCopper = passiveIncome,
-            passiveIncomePerSecCopper = passiveIncomePerSec
+            passiveIncomePerSecCopper = passiveIncomePerSec,
+            cultivationSpeedBonusPct = permMastery.cultivationSpeedBonusPct,
+            maxHpPercentBonus = permMastery.maxHpBonusPct,
+            maxStaminaPercentBonus = permMastery.maxStaminaBonusPct,
+            permanentMasterySummary = permMastery
         )
     }
 
@@ -262,20 +376,19 @@ object GameFormulas {
         if (!state.isQiBloodUnlocked) return 0.0
 
         var congPhapPower = 0.0
-        state.equippedCongPhapIds.forEachIndexed { idx, id ->
-            val def = GameCatalog.martialArtById(id) ?: return@forEachIndexed
-            val owned = state.ownedMartialArts[id] ?: return@forEachIndexed
-            val slotWeight = if (idx == 0) 1.0 else 0.55 // Chính công 100%, Phụ công 55%
-            val masteryMult = masteryStage(owned.masteryXp).multiplier
-            congPhapPower += def.baseCycleYield * def.rarity.multiplier * masteryMult * slotWeight
-        }
-
-        var voKyPower = 0.0
-        state.equippedVoKyIds.forEach { id ->
+        state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS).forEach { id ->
             val def = GameCatalog.martialArtById(id) ?: return@forEach
             val owned = state.ownedMartialArts[id] ?: return@forEach
             val masteryMult = masteryStage(owned.masteryXp).multiplier
-            voKyPower += def.baseCycleYield * (0.45 + 0.15 * def.rarity.multiplier) * masteryMult * 0.45
+            congPhapPower += def.baseCycleYield * def.rarity.multiplier * masteryMult
+        }
+
+        var voKyPower = 0.0
+        state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS).forEach { id ->
+            val def = GameCatalog.martialArtById(id) ?: return@forEach
+            val owned = state.ownedMartialArts[id] ?: return@forEach
+            val masteryMult = masteryStage(owned.masteryXp).multiplier
+            voKyPower += def.baseCycleYield * (0.45 + 0.15 * def.rarity.multiplier) * masteryMult * 0.6
         }
 
         // Minimum baseline so even a fresh disciple with starter võ kỹ can cultivate smoothly

@@ -180,7 +180,10 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                         when (tab) {
                             BottomTab.MARTIAL -> MartialArtsScreen(
                                 state = state,
-                                onToggleEquip = viewModel::toggleEquipMartialArt,
+                                stats = stats,
+                                onEquipSlot = viewModel::equipMartialSlot,
+                                onUnequipSlot = viewModel::unequipMartialSlot,
+                                onThamNgo = viewModel::thamNgoMartialArt,
                                 onGoToManualShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
                                     viewModel.openTownBuilding(TownBuilding.MANUAL_SHOP)

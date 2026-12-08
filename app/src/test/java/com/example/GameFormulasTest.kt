@@ -131,4 +131,43 @@ class GameFormulasTest {
         assertEquals(3, preview.conditions.size)
         assertTrue(preview.conditions.none { it.met })
     }
+
+    @Test
+    fun vienManPermanentStatsAndSetBonus_applyEvenWhenUnequippedAndNoDoubleCount() {
+        // Bát Đoạn Cẩm mastered (1000 XP) while UNEQUIPPED -> +1 SM, +2 TC, +0.02/s HP regen permanently
+        val unequippedMastered = GameState(
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 1000.0)),
+            equippedCongPhapIds = emptyList(),
+            equippedVoKyIds = emptyList()
+        )
+        val statsUnequipped = GameFormulas.computeStats(unequippedMastered)
+        assertEquals(1, statsUnequipped.totalBonus.strength)
+        assertEquals(2, statsUnequipped.totalBonus.vitality)
+        assertEquals(0.09 + 0.02, statsUnequipped.hpRegenPerSec, 0.0001)
+        assertTrue("vk_bat_doan_cam" in statsUnequipped.permanentMasterySummary.masteredArtIds)
+
+        // Same mastered manual still equipped -> must NOT double-count stats
+        val stillEquippedMastered = unequippedMastered.copy(equippedVoKyIds = listOf("vk_bat_doan_cam"))
+        val statsEquipped = GameFormulas.computeStats(stillEquippedMastered)
+        assertEquals(statsUnequipped.totalBonus, statsEquipped.totalBonus)
+        assertEquals(statsUnequipped.hpRegenPerSec, statsEquipped.hpRegenPerSec, 0.0001)
+
+        // Complete entire Bộ Thanh Phong Nhập Môn (3 manuals all at 1000 XP) -> activates Set Bonus
+        val fullSetState = GameState(
+            ownedMartialArts = mapOf(
+                "vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 1000.0),
+                "cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet", 1000.0),
+                "vk_thai_to_quyen" to OwnedMartialArt("vk_thai_to_quyen", 1000.0)
+            )
+        )
+        val setStats = GameFormulas.computeStats(fullSetState)
+        assertTrue("set_thanh_phong" in setStats.permanentMasterySummary.completedSetIds)
+        assertEquals(10.0, setStats.cultivationSpeedBonusPct, 0.0001)
+        assertEquals(10.0, setStats.maxHpPercentBonus, 0.0001)
+        // Individual Viên Mãn (SM: 1+0+3=4, TC: 2+2+0=4, TP: 2, TT: 2) + Set Bonus (SM:+2, TC:+2, TT:+2)
+        assertEquals(6, setStats.totalBonus.strength)
+        assertEquals(6, setStats.totalBonus.vitality)
+        assertEquals(2, setStats.totalBonus.agility)
+        assertEquals(4, setStats.totalBonus.spirit)
+    }
 }

@@ -191,6 +191,30 @@ data class OwnedMartialArt(
     val masteryXp: Double = 0.0
 )
 
+data class MartialSetDef(
+    val id: String,
+    val name: String,
+    val martialArtIds: List<String>,
+    val statBonus: StatBlock = StatBlock(),
+    val hpRegenBonus: Double = 0.0,
+    val staminaRegenBonus: Double = 0.0,
+    val cultivationSpeedBonusPct: Double = 0.0,
+    val maxHpBonusPct: Double = 0.0,
+    val maxStaminaBonusPct: Double = 0.0,
+    val effectSummary: String
+)
+
+data class PermanentMasterySummary(
+    val masteredArtIds: Set<String> = emptySet(),
+    val completedSetIds: Set<String> = emptySet(),
+    val statBonus: StatBlock = StatBlock(),
+    val hpRegenBonus: Double = 0.0,
+    val staminaRegenBonus: Double = 0.0,
+    val cultivationSpeedBonusPct: Double = 0.0,
+    val maxHpBonusPct: Double = 0.0,
+    val maxStaminaBonusPct: Double = 0.0
+)
+
 enum class EquipmentSlot(val displayName: String) {
     WEAPON("Vũ Khí"),
     ARMOR("Y Phục"),
@@ -341,7 +365,11 @@ data class ComputedStats(
     val cycleYieldEstimate: Double,
     val cycleStaminaCost: Double,
     val passiveIncomePerMinCopper: Long,
-    val passiveIncomePerSecCopper: Long
+    val passiveIncomePerSecCopper: Long,
+    val cultivationSpeedBonusPct: Double = 0.0,
+    val maxHpPercentBonus: Double = 0.0,
+    val maxStaminaPercentBonus: Double = 0.0,
+    val permanentMasterySummary: PermanentMasterySummary = PermanentMasterySummary()
 )
 
 data class GameSnapshotInfo(
