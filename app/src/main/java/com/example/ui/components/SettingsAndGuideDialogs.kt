@@ -4,57 +4,49 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.GameRepository
-import com.example.model.GameSnapshotInfo
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.model.MajorRealm
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
@@ -63,28 +55,189 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Settings Popup opened by tapping the Bagua Seal button on the top-right of the Header Banner.
- * Sharp 0dp square classical design:
- * 1. Theme toggle: Sáng (Thủy Mặc) / Tối (Dạ Ngọc)
- * 2. Button to open [Võ Đạo Chí]
- * 3. Minimalist square icon-only data actions: Lưu Game, Tải Game, Chơi Lại (JSON backup removed)
+ * Compact Classical Settings Popup opened from the top-right Bagua Seal:
+ * - Inline title: `[BaguaSealIcon] Cài Đặt Hệ Thống`
+ * - Compact 2-item body:
+ *   1. Theme Light / Dark switch (`Sáng Thủy Mặc` / `Tối Dạ Ngọc`)
+ *   2. Minimalist `Võ Đạo Chí` action (`[BookIcon] Võ Đạo Chí`)
+ * - Tap outside dark overlay to dismiss (no Close button, no manual Save/Load/Reset UI).
  */
 @Composable
 fun SettingsDialog(
     isDarkMode: Boolean,
-    saveSnapshots: List<GameSnapshotInfo>,
     onSetDarkMode: (Boolean) -> Unit,
     onOpenChronicle: () -> Unit,
-    onSaveGame: () -> Unit,
-    onLoadGame: () -> Unit,
-    onResetGame: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
-    val manualSnap = saveSnapshots.find { it.slotKey == GameRepository.SLOT_MANUAL }
-    val autoSnap = saveSnapshots.find { it.slotKey == GameRepository.SLOT_AUTOSAVE }
-    var showResetConfirm by remember { mutableStateOf(false) }
 
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 360.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .ancientDoubleFrame(
+                        outerColor = jade.borderBright.copy(alpha = 0.78f),
+                        innerColor = jade.borderSubtle,
+                        cornerAccentColor = jade.accentText,
+                        outerWidth = 1.15.dp,
+                        inset = 3.5.dp,
+                        cornerLength = 8.dp
+                    )
+                    .testTag("settings_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Inline Title Row: [BaguaSealIcon] Cài Đặt Hệ Thống
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        BaguaSealIcon(
+                            tint = jade.accentText,
+                            size = 24.dp
+                        )
+                        Text(
+                            text = "Cài Đặt Hệ Thống",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    HorizontalDivider(color = jade.borderSubtle)
+
+                    // 1. Single compact Switch row for Light / Dark theme
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RectangleShape)
+                            .background(jade.softSky.copy(alpha = 0.75f))
+                            .border(0.8.dp, jade.borderSubtle, RectangleShape)
+                            .clickable { onSetDarkMode(!isDarkMode) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isDarkMode) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                                contentDescription = null,
+                                tint = jade.accentText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Sắc Thái Giao Diện",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (isDarkMode) "Tối Dạ Ngọc" else "Sáng Thủy Mặc",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = jade.accentText
+                                )
+                            }
+                        }
+
+                        Switch(
+                            checked = isDarkMode,
+                            onCheckedChange = onSetDarkMode,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = jade.onGlowText,
+                                checkedTrackColor = jade.glowStart,
+                                checkedBorderColor = jade.borderBright,
+                                uncheckedThumbColor = jade.accentText,
+                                uncheckedTrackColor = jade.progressTrack,
+                                uncheckedBorderColor = jade.borderBright.copy(alpha = 0.6f)
+                            ),
+                            modifier = Modifier.testTag("theme_mode_switch")
+                        )
+                    }
+
+                    // 2. Minimalist Võ Đạo Chí button ([BookIcon] Võ Đạo Chí)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RectangleShape)
+                            .background(jade.cardElevated)
+                            .border(1.dp, jade.borderBright.copy(alpha = 0.75f), RectangleShape)
+                            .clickable {
+                                onDismiss()
+                                onOpenChronicle()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .testTag("open_martial_chronicle_button"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MenuBook,
+                            contentDescription = null,
+                            tint = jade.accentText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Võ Đạo Chí",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            ),
+                            color = jade.accentText
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * [Võ Đạo Chí] — Comprehensive classical guide covering Realms, Base Stat Caps,
+ * Cultivation Mechanics, 10-tier Võ Quán, Martial Grade Caps, Farm, Estates & Equipment.
+ */
+@Composable
+fun MartialChronicleDialog(
+    currentRealm: MajorRealm,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
@@ -98,379 +251,67 @@ fun SettingsDialog(
             cornerLength = 8.dp
         ),
         icon = {
-            BaguaSealIcon(
-                tint = jade.accentText,
-                size = 28.dp
-            )
-        },
-        title = {
-            Text(
-                text = "Cài Đặt Hệ Thống",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // 1. Theme switcher
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Sắc Thái Giao Diện",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RectangleShape)
-                            .background(jade.progressTrack)
-                            .border(0.8.dp, jade.borderSubtle, RectangleShape)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        ThemeTogglePill(
-                            label = "Sáng (Thủy Mặc)",
-                            icon = Icons.Filled.LightMode,
-                            selected = !isDarkMode,
-                            onClick = { onSetDarkMode(false) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("theme_light_button")
-                        )
-                        ThemeTogglePill(
-                            label = "Tối (Dạ Ngọc)",
-                            icon = Icons.Filled.DarkMode,
-                            selected = isDarkMode,
-                            onClick = { onSetDarkMode(true) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("theme_dark_button")
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = jade.borderSubtle)
-
-                // 2. Võ Đạo Chí button
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onOpenChronicle()
-                    },
-                    border = BorderStroke(1.dp, jade.borderBright),
-                    shape = RectangleShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("open_martial_chronicle_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.MenuBook,
-                        contentDescription = null,
-                        tint = jade.accentText,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Mở Võ Đạo Chí (Hướng Dẫn & 7 Cảnh Giới)",
-                        color = jade.accentText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
-                    )
-                }
-
-                HorizontalDivider(color = jade.borderSubtle)
-
-                // 3. Minimalist square icon-only Save / Load / Reset buttons (no JSON)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Lưu / Tải Dữ Liệu (Tự lưu mỗi 15s)",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (manualSnap != null) {
-                            "Bản lưu thủ công: ${manualSnap.characterName} • ${manualSnap.realmLabel} (${formatSaveTime(manualSnap.savedAtMillis)})"
-                        } else {
-                            "Chưa có bản lưu thủ công."
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (autoSnap != null) {
-                        Text(
-                            text = "Tự động lưu: ${formatSaveTime(autoSnap.savedAtMillis)}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                            color = jade.inkMuted
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SquareIconActionButton(
-                            icon = Icons.Filled.Save,
-                            contentDescription = "Lưu Game",
-                            tint = jade.onGlowText,
-                            containerColor = jade.glowStart,
-                            borderColor = jade.borderBright,
-                            cornerAccent = jade.onGlowText.copy(alpha = 0.65f),
-                            enabled = true,
-                            onClick = onSaveGame,
-                            modifier = Modifier.testTag("settings_save_button")
-                        )
-                        SquareIconActionButton(
-                            icon = Icons.Filled.Download,
-                            contentDescription = "Tải Game",
-                            tint = if (manualSnap != null) jade.accentText else jade.inkMuted,
-                            containerColor = jade.cardElevated,
-                            borderColor = if (manualSnap != null) jade.borderBright else jade.inkMuted.copy(alpha = 0.35f),
-                            cornerAccent = if (manualSnap != null) jade.accentText else jade.inkMuted.copy(alpha = 0.4f),
-                            enabled = manualSnap != null,
-                            onClick = onLoadGame,
-                            modifier = Modifier.testTag("settings_load_button")
-                        )
-                        SquareIconActionButton(
-                            icon = Icons.Filled.RestartAlt,
-                            contentDescription = "Chơi Lại",
-                            tint = jade.statusDanger,
-                            containerColor = jade.statusDanger.copy(alpha = 0.10f),
-                            borderColor = jade.statusDanger.copy(alpha = 0.72f),
-                            cornerAccent = jade.statusDanger,
-                            enabled = true,
-                            onClick = { showResetConfirm = true },
-                            modifier = Modifier.testTag("settings_reset_button")
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                shape = RectangleShape
-            ) {
-                Text("Đóng", color = jade.accentText, fontWeight = FontWeight.Bold)
-            }
-        }
-    )
-
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RectangleShape,
-            title = { Text("Khởi Tạo Hành Trình Mới?", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Text(
-                    text = "Tiến độ hiện tại sẽ đặt lại về Phàm Nhân với 100 Đồng (bản lưu thủ công vẫn giữ nguyên nếu đã Lưu Game).",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetConfirm = false
-                        onResetGame()
-                    },
-                    shape = RectangleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = jade.statusDanger, contentColor = Color.White)
-                ) {
-                    Text("Chơi Lại", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showResetConfirm = false },
-                    shape = RectangleShape
-                ) {
-                    Text("Hủy", color = jade.accentText)
-                }
-            }
-        )
-    }
-}
-
-/**
- * Crisp 0dp angular square icon-only action button (>= 48dp touch target).
- */
-@Composable
-private fun SquareIconActionButton(
-    icon: ImageVector,
-    contentDescription: String,
-    tint: Color,
-    containerColor: Color,
-    borderColor: Color,
-    cornerAccent: Color,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .size(56.dp)
-            .clip(RectangleShape)
-            .alpha(if (enabled) 1f else 0.45f)
-            .background(containerColor)
-            .ancientDoubleFrame(
-                outerColor = borderColor,
-                innerColor = borderColor.copy(alpha = 0.28f),
-                cornerAccentColor = cornerAccent,
-                outerWidth = 1.1.dp,
-                inset = 3.dp,
-                cornerLength = 6.dp
-            )
-            .semantics { this.contentDescription = contentDescription }
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClickLabel = contentDescription,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(24.dp)
-        )
-    }
-}
-
-@Composable
-private fun ThemeTogglePill(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val jade = JadeTheme.colors
-    Box(
-        modifier = modifier
-            .clip(RectangleShape)
-            .background(if (selected) jade.glowStart else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) jade.onGlowText else jade.inkMuted,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 10.sp
-                ),
-                color = if (selected) jade.onGlowText else jade.inkMuted,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-/**
- * [Võ Đạo Chí] — Classical guide displaying the 7 Major Realms roadmap and core cultivation rules.
- */
-@Composable
-fun MartialChronicleDialog(
-    currentRealm: MajorRealm,
-    onDismiss: () -> Unit
-) {
-    val jade = JadeTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RectangleShape,
-        icon = {
             Icon(
                 imageVector = Icons.Filled.MenuBook,
                 contentDescription = null,
                 tint = jade.accentText,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(26.dp)
             )
         },
         title = {
             Text(
                 text = "Võ Đạo Chí",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = jade.accentText
             )
         },
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 440.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "I. Quy Tắc Tu Luyện",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Surface(
-                    color = jade.softSky,
-                    shape = RectangleShape,
-                    border = BorderStroke(0.8.dp, jade.borderSubtle)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        ChronicleRuleLine("Tiền tệ hệ 1.000: 1.000 Đồng = 1 Bạc • 1.000 Bạc = 1 Vàng.")
-                        ChronicleRuleLine("Nhập môn: Đến Địa Đồ → Võ Quán nộp 10 Bạc nhận Bát Đoạn Cẩm và khai mở Khí Huyết ở mức 100.")
-                        ChronicleRuleLine("Nén Khí Huyết (101–999): Mỗi điểm cộng +0.1% vĩnh viễn vào 5 chỉ số căn cốt (tối đa +89.9% ở 999).")
-                        ChronicleRuleLine("Quy đổi đột phá: Phàm Nhân → Minh Kình tính theo tỷ lệ 999 Khí Huyết = 1.000 Nội Kình nền tảng.")
-                        ChronicleRuleLine("Chu Thiên 9 giây: Bấm Vận Công tốn Thể Lực để tích lũy tài nguyên và tăng độ thuần thục bí tịch.")
-                        ChronicleRuleLine("Tự Động treo máy: Dùng Vàng mua thời gian tự vận công (1 Vàng = 60 giây), có thể tạm dừng bảo lưu.")
-                        ChronicleRuleLine("Bộ Trang Bị (6 ô): Mặc đủ 2 / 4 / 6 món cùng Bộ (Thanh Phong, Hàn Thiết, Lưu Vân Cửu Tiêu) để kích hoạt cộng hưởng.")
-                    }
+                ChronicleSectionTitle("I. Tu Luyện & Bế Quan")
+                ChronicleCard {
+                    ChronicleRuleLine("Tiền tệ hệ 1.000: 1.000 Đồng = 1 Bạc • 1.000 Bạc = 1 Vàng.")
+                    ChronicleRuleLine("Rèn Luyện (Phàm Nhân): Chưa có nội lực nên mỗi chu kỳ 9 giây tiêu hao 99 Sinh Lực để rèn +1 Khí Huyết và tăng độ thuần thục bí tịch.")
+                    ChronicleRuleLine("Vận Kình (Minh Kình → Đại Tông Sư): Tiêu hao Thể Lực mỗi 9 giây để ngưng tụ Nội Kình / Hóa Kình.")
+                    ChronicleRuleLine("Chu Thiên (Hậu Thiên & Tiên Thiên): Dẫn thiên địa linh khí hành đại chu thiên mỗi 9 giây để tích lũy Chân Khí.")
+                    ChronicleRuleLine("Nén Khí Huyết (101–999): Mỗi điểm vượt ngưỡng 100 cộng +0.1% vĩnh viễn vào Ngũ Đại Căn Cốt (tối đa +89.9% ở 999); khi lên Minh Kình quy đổi 999 Khí Huyết = 1.000 Nội Kình.")
+                    ChronicleRuleLine("Bế Quan: Tiêu hao Sinh Lực rèn trực tiếp hoặc dùng Vàng mở khóa thời gian Tự Động treo máy (1 Vàng = 60 giây).")
                 }
 
-                Text(
-                    text = "II. Ý Nghĩa Ngũ Đại Căn Cốt",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Surface(
-                    color = jade.softSky,
-                    shape = RectangleShape,
-                    border = BorderStroke(0.8.dp, jade.borderSubtle)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        ChronicleRuleLine("Sức Mạnh: Tăng uy lực ngoại công & quyền cước thực chiến.")
-                        ChronicleRuleLine("Thể Chất: Tăng Sinh Lực tối đa (+6 HP/điểm) & sức bền gân cốt.")
-                        ChronicleRuleLine("Thân Pháp: Tăng Thể Lực tối đa (+3 TL/điểm) & độ linh hoạt né tránh.")
-                        ChronicleRuleLine("Tinh Thần: Tăng hiệu suất vận công chu thiên (+1.5%/điểm).")
-                        ChronicleRuleLine("Ngộ Tính: Tăng tốc lĩnh ngộ bí tịch & hiệu suất chu thiên (+2.5%/điểm).")
-                    }
+                ChronicleSectionTitle("II. Cơ Chế 10 Cấp Bậc Võ Quán")
+                ChronicleCard {
+                    ChronicleRuleLine("Nhập Môn: Đến Địa Đồ → Võ Quán nộp 10 Bạc nhận Bát Đoạn Cẩm và khai mở Khí Huyết ở mức 100.")
+                    ChronicleRuleLine("Học Phí Hàng Tháng: Tự động khấu trừ 3 Bạc/tháng và cấp +3 Khí Huyết Đan. Nợ quá 3 tháng sẽ bị trục xuất khỏi Võ Quán.")
+                    ChronicleRuleLine("Thập Cấp Võ Quán: Từ Ngoại Môn Tập Võ (Cấp 1) đến Trấn Sơn Hộ Pháp (Cấp 10), thăng bậc theo cảnh giới và kỳ học phí để mở khóa đặc quyền võ học cao cấp.")
                 }
 
-                Text(
-                    text = "III. Cơ Chế Khóa Trần Căn Cốt",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                ChronicleSectionTitle("III. Phẩm Cấp Công Pháp & Võ Kỹ")
+                ChronicleCard {
+                    ChronicleRuleLine("Thất Phẩm Bí Tịch: Phàm Hạ → Phàm Trung → Hoàng Phẩm → Linh Phẩm → Huyền Phẩm → Địa Phẩm → Thiên Phẩm.")
+                    ChronicleRuleLine("Giới Hạn Cảnh Giới: Bí tịch đang gắn quyết định cảnh giới đột phá tối đa (ví dụ Phàm Hạ chỉ hỗ trợ tới Phàm Nhân; phải thỉnh Phàm Trung mới lên Minh Kình).")
+                    ChronicleRuleLine("Tham Ngộ & Viên Mãn: Lĩnh ngộ bí tịch tới 100% (Viên Mãn) sẽ khắc cốt vĩnh viễn toàn bộ thuộc tính, và đủ Bộ Bí Tịch sẽ kích hoạt Cộng Hưởng Bộ.")
+                }
+
+                ChronicleSectionTitle("IV. Linh Điền, Sản Nghiệp & Trang Bị")
+                ChronicleCard {
+                    ChronicleRuleLine("Linh Điền (9 ô, Đất 10 cấp): Khai hoang ruộng và nâng cấp linh thổ giúp tăng tốc độ sinh trưởng lẫn sản lượng linh thảo thu hoạch.")
+                    ChronicleRuleLine("Sản Nghiệp: Đầu tư trà quán, dược đường, chú kiếm lò, tiêu cục, khoáng mạch... để nhận đồng bạc thụ động mỗi giây.")
+                    ChronicleRuleLine("Trang Bị 6 Ô: Vũ Khí, Hộ Giáp, Mão Khôi, Hộ Thối, Hài Lý, Ngọc Bội — mặc đủ 2 / 4 / 6 món cùng Bộ để kích hoạt hiệu ứng cộng hưởng.")
+                }
+
+                ChronicleSectionTitle("V. Ngũ Đại Căn Cốt & Khóa Trần")
+                ChronicleCard {
+                    ChronicleRuleLine("Sức Mạnh: Tăng uy lực ngoại công & quyền cước thực chiến.")
+                    ChronicleRuleLine("Thể Chất: Tăng Sinh Lực tối đa (+6/điểm) & độ bền gân cốt.")
+                    ChronicleRuleLine("Thân Pháp: Tăng Thể Lực tối đa (+3/điểm) & độ linh hoạt né tránh.")
+                    ChronicleRuleLine("Tinh Thần: Tăng hiệu suất vận kình chu thiên (+1.5%/điểm).")
+                    ChronicleRuleLine("Ngộ Tính: Tăng tốc lĩnh ngộ bí tịch & hiệu suất chu thiên (+2.5%/điểm).")
+                }
+
                 Surface(
                     color = jade.progressTrack,
                     shape = RectangleShape,
@@ -481,9 +322,9 @@ fun MartialChronicleDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Mỗi Đại Cảnh Giới giới hạn mức trần tối đa của 5 chỉ số gốc (khởi đầu Trần 10 tại Phàm Nhân, hiển thị dạng Gốc (+Cộng Thêm)). Đột phá lên Đại Cảnh Giới mới sẽ tự động mở khóa trần cao hơn. Phần cộng thêm từ Võ Học, Bí Tịch Viên Mãn, Trang Bị, Bộ Trang Bị và Nén Khí Huyết không bị khóa trần.",
+                            text = "Mỗi Đại Cảnh Giới giới hạn mức trần của 5 chỉ số gốc (khởi đầu Trần 10 tại Phàm Nhân). Đột phá lên Đại Cảnh Giới mới sẽ mở trần cao hơn; phần cộng thêm từ Bí Tịch, Trang Bị và Khí Huyết không bị khóa trần.",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 11.2.sp,
+                                fontSize = 11.sp,
                                 lineHeight = 15.5.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -522,12 +363,7 @@ fun MartialChronicleDialog(
                     }
                 }
 
-                Text(
-                    text = "IV. Lộ Trình Thất Đại Cảnh Giới",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
+                ChronicleSectionTitle("VI. Thất Đại Cảnh Giới")
                 MajorRealm.entries.forEach { realm ->
                     val isCurrent = realm == currentRealm
                     Surface(
@@ -592,6 +428,32 @@ fun MartialChronicleDialog(
             }
         }
     )
+}
+
+@Composable
+private fun ChronicleSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onSurface
+    )
+}
+
+@Composable
+private fun ChronicleCard(content: @Composable () -> Unit) {
+    val jade = JadeTheme.colors
+    Surface(
+        color = jade.softSky,
+        shape = RectangleShape,
+        border = BorderStroke(0.8.dp, jade.borderSubtle)
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            content()
+        }
+    }
 }
 
 @Composable

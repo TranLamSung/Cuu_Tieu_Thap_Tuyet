@@ -25,6 +25,9 @@ object GameStateSerializer {
         root.put("majorRealm", state.majorRealm.name)
         root.put("subRealm", state.subRealm.name)
         root.put("hasJoinedSect", state.hasJoinedSect)
+        root.put("sectRank", state.sectRank)
+        root.put("sectContribution", state.sectContribution)
+        root.put("sectGraduatedToEstate", state.sectGraduatedToEstate)
         root.put("tuitionMonthsPaid", state.tuitionMonthsPaid)
         root.put("tuitionCooldownSec", state.tuitionCooldownSec)
         root.put("tuitionDebtMonths", state.tuitionDebtMonths)
@@ -179,6 +182,9 @@ object GameStateSerializer {
             majorRealm = major,
             subRealm = sub,
             hasJoinedSect = root.optBoolean("hasJoinedSect", false),
+            sectRank = root.optInt("sectRank", 1).coerceIn(1, 10),
+            sectContribution = root.optDouble("sectContribution", 0.0).coerceAtLeast(0.0),
+            sectGraduatedToEstate = root.optBoolean("sectGraduatedToEstate", false),
             tuitionMonthsPaid = root.optInt("tuitionMonthsPaid", 0),
             tuitionCooldownSec = root.optDouble("tuitionCooldownSec", 0.0).coerceAtLeast(0.0),
             tuitionDebtMonths = root.optInt("tuitionDebtMonths", 0).coerceAtLeast(0),

@@ -89,42 +89,42 @@ object GameFormulas {
      * Resource requirement to advance from the given (majorRealm, subRealm) to the next stage.
      */
     fun breakthroughRequirement(major: MajorRealm, sub: SubRealm): Double = when (major) {
-        MajorRealm.PHAM_NHAN -> GameCatalog.PHAM_NHAN_BREAKTHROUGH_MIN // 100 (optional compress to 999)
+        MajorRealm.PHAM_NHAN -> GameCatalog.PHAM_NHAN_BREAKTHROUGH_MIN // 100 (có thể nén tối đa 999)
         MajorRealm.MINH_KINH -> when (sub) {
-            SubRealm.SO_KY -> 25.0
-            SubRealm.TRUNG_KY -> 60.0
-            SubRealm.HAU_KY -> 120.0
-            SubRealm.VIEN_MAN -> 220.0
+            SubRealm.SO_KY -> 36.0
+            SubRealm.TRUNG_KY -> 88.0
+            SubRealm.HAU_KY -> 175.0
+            SubRealm.VIEN_MAN -> 320.0
         }
         MajorRealm.AM_KINH -> when (sub) {
-            SubRealm.SO_KY -> 360.0
-            SubRealm.TRUNG_KY -> 560.0
-            SubRealm.HAU_KY -> 820.0
-            SubRealm.VIEN_MAN -> 1_200.0
+            SubRealm.SO_KY -> 520.0
+            SubRealm.TRUNG_KY -> 820.0
+            SubRealm.HAU_KY -> 1_220.0
+            SubRealm.VIEN_MAN -> 1_780.0
         }
         MajorRealm.TONG_SU -> when (sub) {
-            SubRealm.SO_KY -> 150.0
-            SubRealm.TRUNG_KY -> 320.0
-            SubRealm.HAU_KY -> 560.0
-            SubRealm.VIEN_MAN -> 900.0
+            SubRealm.SO_KY -> 240.0
+            SubRealm.TRUNG_KY -> 510.0
+            SubRealm.HAU_KY -> 880.0
+            SubRealm.VIEN_MAN -> 1_420.0
         }
         MajorRealm.DAI_TONG_SU -> when (sub) {
-            SubRealm.SO_KY -> 1_350.0
-            SubRealm.TRUNG_KY -> 1_950.0
-            SubRealm.HAU_KY -> 2_700.0
-            SubRealm.VIEN_MAN -> 3_600.0
+            SubRealm.SO_KY -> 2_100.0
+            SubRealm.TRUNG_KY -> 3_050.0
+            SubRealm.HAU_KY -> 4_250.0
+            SubRealm.VIEN_MAN -> 5_650.0
         }
         MajorRealm.HAU_THIEN -> when (sub) {
-            SubRealm.SO_KY -> 300.0
-            SubRealm.TRUNG_KY -> 680.0
-            SubRealm.HAU_KY -> 1_200.0
-            SubRealm.VIEN_MAN -> 1_950.0
+            SubRealm.SO_KY -> 480.0
+            SubRealm.TRUNG_KY -> 1_050.0
+            SubRealm.HAU_KY -> 1_880.0
+            SubRealm.VIEN_MAN -> 3_050.0
         }
         MajorRealm.TIEN_THIEN -> when (sub) {
-            SubRealm.SO_KY -> 2_900.0
-            SubRealm.TRUNG_KY -> 4_200.0
-            SubRealm.HAU_KY -> 6_000.0
-            SubRealm.VIEN_MAN -> 9_999.0
+            SubRealm.SO_KY -> 4_500.0
+            SubRealm.TRUNG_KY -> 6_600.0
+            SubRealm.HAU_KY -> 9_400.0
+            SubRealm.VIEN_MAN -> 15_000.0
         }
     }
 
@@ -370,13 +370,13 @@ object GameFormulas {
 
         val cycleYield = calculateCycleYield(state, total)
         val cycleStamCost = when (state.majorRealm) {
-            MajorRealm.PHAM_NHAN -> 3.0
-            MajorRealm.MINH_KINH -> 4.0
-            MajorRealm.AM_KINH -> 5.0
-            MajorRealm.TONG_SU -> 6.5
-            MajorRealm.DAI_TONG_SU -> 8.0
-            MajorRealm.HAU_THIEN -> 10.0
-            MajorRealm.TIEN_THIEN -> 12.0
+            MajorRealm.PHAM_NHAN -> 0.0 // Phàm Nhân Rèn Luyện tiêu hao 99 Sinh Lực -> +1 Khí Huyết
+            MajorRealm.MINH_KINH -> 5.0
+            MajorRealm.AM_KINH -> 7.0
+            MajorRealm.TONG_SU -> 9.0
+            MajorRealm.DAI_TONG_SU -> 12.0
+            MajorRealm.HAU_THIEN -> 15.0
+            MajorRealm.TIEN_THIEN -> 18.0
         }
 
         val passiveIncome = state.businessLevels.entries.sumOf { (bizId, level) ->
@@ -415,6 +415,8 @@ object GameFormulas {
      */
     fun calculateCycleYield(state: GameState, totalStats: StatBlock): Double {
         if (!state.isQiBloodUnlocked) return 0.0
+        // Phàm Nhân Rèn Luyện 9s chuyển hóa cố định 99 Sinh Lực -> +1 Khí Huyết
+        if (state.majorRealm == MajorRealm.PHAM_NHAN) return 1.0
 
         var congPhapPower = 0.0
         state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS).forEach { id ->
@@ -432,21 +434,17 @@ object GameFormulas {
             voKyPower += def.baseCycleYield * (0.45 + 0.15 * def.rarity.multiplier) * masteryMult * 0.6
         }
 
-        // Minimum baseline so even a fresh disciple with starter võ kỹ can cultivate smoothly
-        val rawBase = max(
-            if (state.majorRealm == MajorRealm.PHAM_NHAN) 6.0 else 2.2,
-            congPhapPower + voKyPower
-        )
+        val rawBase = max(2.0, congPhapPower + voKyPower)
 
-        val mindMultiplier = 1.0 + (totalStats.spirit * 0.015) + (totalStats.comprehension * 0.025)
+        val mindMultiplier = 1.0 + (totalStats.spirit * 0.013) + (totalStats.comprehension * 0.022)
         val realmScaling = when (state.majorRealm) {
-            MajorRealm.PHAM_NHAN -> 1.35 // Khí Huyết nén lên 999 nhanh mượt
-            MajorRealm.MINH_KINH -> 0.90
-            MajorRealm.AM_KINH -> 1.25
-            MajorRealm.TONG_SU -> 0.85
-            MajorRealm.DAI_TONG_SU -> 1.15
-            MajorRealm.HAU_THIEN -> 0.90
-            MajorRealm.TIEN_THIEN -> 1.20
+            MajorRealm.PHAM_NHAN -> 1.0
+            MajorRealm.MINH_KINH -> 0.80
+            MajorRealm.AM_KINH -> 1.12
+            MajorRealm.TONG_SU -> 0.76
+            MajorRealm.DAI_TONG_SU -> 1.02
+            MajorRealm.HAU_THIEN -> 0.80
+            MajorRealm.TIEN_THIEN -> 1.06
         }
 
         return (rawBase * mindMultiplier * realmScaling).coerceAtLeast(1.0)
@@ -469,11 +467,11 @@ object GameFormulas {
                 canBreakthrough = false,
                 isPeakRealm = true,
                 currentTitle = state.fullRealmTitle,
-                nextTitle = "Đỉnh Cao Phần 1",
+                nextTitle = "Cực Cảnh Tiên Thiên",
                 requiredAmount = breakthroughRequirement(state.majorRealm, state.subRealm),
                 currentAmount = state.trueQi,
                 resourceName = RealmResourceType.TRUE_QI.displayName,
-                conversionNote = "Bạn đã đạt Tiên Thiên Viên Mãn — đỉnh cao võ học Phần 1 Cửu Tiêu Thập Tuyệt.",
+                conversionNote = "Bạn đã đạt Tiên Thiên Viên Mãn — đỉnh cao tuyệt đối của Cửu Tiêu Võ Đạo.",
                 bonusStatNote = "Tiếp tục tu luyện Chân Khí và hoàn thiện toàn bộ bí tịch Thiên Phẩm."
             )
         }
@@ -613,5 +611,20 @@ object GameFormulas {
         val m = total / 60
         val s = total % 60
         return if (m > 0) "${m}p ${s}s" else "${s}s"
+    }
+
+    fun calculateSectRankForContribution(contribution: Double): Int {
+        return GameCatalog.sectRanks
+            .lastOrNull { contribution >= it.requiredContribution }
+            ?.rank
+            ?: 1
+    }
+
+    fun sectRankProgressFraction(rank: Int, contribution: Double): Float {
+        if (rank >= GameCatalog.MAX_SECT_RANK) return 1f
+        val cur = GameCatalog.sectRankDef(rank)
+        val next = GameCatalog.nextSectRankDef(rank) ?: return 1f
+        val span = (next.requiredContribution - cur.requiredContribution).coerceAtLeast(1.0)
+        return ((contribution - cur.requiredContribution) / span).toFloat().coerceIn(0f, 1f)
     }
 }

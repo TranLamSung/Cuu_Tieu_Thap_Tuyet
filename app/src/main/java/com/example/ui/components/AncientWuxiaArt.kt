@@ -42,15 +42,13 @@ fun formatClassicalRealmTitle(majorRealm: MajorRealm, subRealm: SubRealm): Strin
 
 /**
  * Dynamic primary cultivation button label mapped to major realm:
- * - Phàm Nhân -> Rèn Thể
- * - Minh Kình, Ám Kình -> Vận Công
- * - Tông Sư, Đại Tông Sư -> Vận Kình
+ * - Phàm Nhân -> Rèn Luyện
+ * - Minh Kình, Ám Kình, Tông Sư, Đại Tông Sư -> Vận Kình
  * - Hậu Thiên, Tiên Thiên -> Chu Thiên
  */
 fun primaryCultivationActionLabel(majorRealm: MajorRealm): String = when (majorRealm) {
-    MajorRealm.PHAM_NHAN -> "Rèn Thể"
-    MajorRealm.MINH_KINH, MajorRealm.AM_KINH -> "Vận Công"
-    MajorRealm.TONG_SU, MajorRealm.DAI_TONG_SU -> "Vận Kình"
+    MajorRealm.PHAM_NHAN -> "Rèn Luyện"
+    MajorRealm.MINH_KINH, MajorRealm.AM_KINH, MajorRealm.TONG_SU, MajorRealm.DAI_TONG_SU -> "Vận Kình"
     MajorRealm.HAU_THIEN, MajorRealm.TIEN_THIEN -> "Chu Thiên"
 }
 

@@ -122,7 +122,7 @@ enum class MajorRealm(
         baseMaxHp = 5000.0,
         baseMaxStamina = 1100.0,
         hasSubRealms = true,
-        shortLore = "Phản phác quy chân — Đỉnh cao Phần 1 Cửu Tiêu."
+        shortLore = "Phản phác quy chân — Đỉnh cao Cửu Tiêu Võ Đạo."
     );
 
     fun next(): MajorRealm? = entries.getOrNull(order + 1)
@@ -241,7 +241,7 @@ enum class EquipmentSlot(val displayName: String, val classicalName: String) {
     HELMET("Mũ", "Quan Mão"),
     ARMOR("Áo", "Y Phục"),
     PANTS("Quần", "Hạ Y"),
-    BOOTS("Hài", "Giày"),
+    BOOTS("Hài", "Tý Lý"),
     ACCESSORY("Ngọc Bội", "Phối Sức")
 }
 
@@ -307,7 +307,18 @@ data class ConsumableDef(
     val statTemperAll: Int = 0,
     val masteryXpBoost: Double = 0.0,
     val description: String,
-    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN
+    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
+    val isPreciousMeat: Boolean = false
+)
+
+data class SectRankDef(
+    val rank: Int,
+    val title: String,
+    val requiredContribution: Double,
+    val monthlyTuitionCopper: Long,
+    val monthlyStipendCopper: Long = 0L,
+    val rewardConsumableIds: List<Pair<String, Int>> = emptyList(),
+    val summaryNote: String = ""
 )
 
 data class FoodDef(
@@ -377,7 +388,8 @@ data class BusinessDef(
     val incomePerMinuteCopper: Long,
     val maxLevel: Int = 10,
     val description: String,
-    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN
+    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
+    val isSectEstate: Boolean = false
 ) {
     val incomePerSecCopper: Long
         get() = incomePerMinuteCopper / 60L
@@ -398,14 +410,14 @@ enum class TownBuilding(
     val badge: String,
     val testTag: String
 ) {
-    MARTIAL_HALL("Võ Quán", "Nhập môn 10 bạc & tuế phí tháng", "Cốt lõi", "town_martial_hall"),
+    MARTIAL_HALL("Võ Quán", "Bái sư nhập môn & tuế phí hàng tháng", "Cốt lõi", "town_martial_hall"),
     MANUAL_SHOP("Tàng Thư Các", "Thỉnh Công Pháp & Võ Kỹ ngũ phẩm", "Bí tịch", "town_manual_shop"),
     ALCHEMY_SHOP("Đan Dược Đường", "Đan nén Khí Huyết & linh dược", "Linh đan", "town_alchemy_shop"),
     EQUIPMENT_SHOP("Thần Binh Phố", "Binh khí, đạo bào, ngọc bội, hài", "Trang bị", "town_equipment_shop"),
-    INN("Tửu Quán", "Thưởng trà dùng bữa hồi HP & Thể lực", "Hồi phục", "town_inn"),
-    ESTATE("Sản Nghiệp", "Mua thương phố sinh lời mỗi giây", "Thu nhập", "town_estate"),
-    MARKET("Thương Thị", "Bán nông sản & mua linh chủng", "Giao dịch", "town_market"),
-    VILLAGE_JOBS("Làm Thuê Thôn", "Nhận việc quanh làng kiếm tiền & rèn cốt", "Việc làm", "town_village_jobs")
+    INN("Tửu Quán", "Thưởng trà dùng tiệc hồi Sinh Lực & Thể Lực", "Hồi phục", "town_inn"),
+    ESTATE("Sản Nghiệp", "Chiêu thương lập phố sinh tài mỗi khắc", "Thu nhập", "town_estate"),
+    MARKET("Thương Thị", "Giao dịch linh thảo & thu mua linh chủng", "Giao dịch", "town_market"),
+    VILLAGE_JOBS("Làm Thuê Thôn", "Nhận sai dịch quanh thôn tích bạc & tôi cốt", "Việc làm", "town_village_jobs")
 }
 
 data class CurrencyBreakdown(
@@ -487,6 +499,9 @@ data class GameState(
     val majorRealm: MajorRealm = MajorRealm.PHAM_NHAN,
     val subRealm: SubRealm = SubRealm.SO_KY,
     val hasJoinedSect: Boolean = false,
+    val sectRank: Int = 1,
+    val sectContribution: Double = 0.0,
+    val sectGraduatedToEstate: Boolean = false,
     val tuitionMonthsPaid: Int = 0,
     val tuitionCooldownSec: Double = 0.0,
     val tuitionDebtMonths: Int = 0,

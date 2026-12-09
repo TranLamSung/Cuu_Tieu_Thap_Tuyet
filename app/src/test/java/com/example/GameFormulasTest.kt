@@ -324,5 +324,56 @@ class GameFormulasTest {
             job.rewardConsumableId?.let { assertTrue(GameCatalog.consumableById(it) != null) }
             job.rewardSeedId?.let { assertTrue(GameCatalog.seedById(it) != null) }
         }
+
+        // Dynamic primary cultivation action labels & Phàm Nhân Rèn Luyện costs
+        assertEquals("Rèn Luyện", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.PHAM_NHAN))
+        assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.MINH_KINH))
+        assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.AM_KINH))
+        assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.TONG_SU))
+        assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.DAI_TONG_SU))
+        assertEquals("Chu Thiên", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.HAU_THIEN))
+        assertEquals("Chu Thiên", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.TIEN_THIEN))
+
+        val phamStats = GameFormulas.computeStats(phamHaState)
+        assertEquals(0.0, phamStats.cycleStaminaCost, 0.0001)
+        assertEquals(1.0, phamStats.cycleYieldEstimate, 0.0001)
+    }
+
+    @Test
+    fun voQuanTenRanksAndManualSpecialization_areAccurate() {
+        assertEquals(10, GameCatalog.sectRanks.size)
+        assertEquals("Ký Danh Đệ Tử", GameCatalog.sectRankDef(1).title)
+        assertEquals("Quán Chủ", GameCatalog.sectRankDef(10).title)
+
+        // Ranks 1..6 pay strictly escalating monthly tuition
+        for (rank in 1..5) {
+            val cur = GameCatalog.sectRankDef(rank).monthlyTuitionCopper
+            val next = GameCatalog.sectRankDef(rank + 1).monthlyTuitionCopper
+            assertTrue(cur > 0L)
+            assertTrue(next > cur)
+        }
+        assertTrue(GameCatalog.sectRankDef(6).monthlyTuitionCopper > 0L)
+
+        // Ranks 7..9 pay 0 tuition and grant silver stipend + elixirs & precious beast meat
+        for (rank in 7..9) {
+            val tier = GameCatalog.sectRankDef(rank)
+            assertEquals(0L, tier.monthlyTuitionCopper)
+            assertTrue(tier.monthlyStipendCopper > 0L)
+            assertTrue(tier.rewardConsumableIds.any { (id, _) -> GameCatalog.consumableById(id)?.isPreciousMeat == true })
+            assertTrue(tier.rewardConsumableIds.all { (id, _) -> GameCatalog.consumableById(id) != null })
+        }
+
+        // Rank calculation and Võ Quán estate linkage
+        assertEquals(1, GameFormulas.calculateSectRankForContribution(0.0))
+        assertEquals(2, GameFormulas.calculateSectRankForContribution(60.0))
+        assertEquals(10, GameFormulas.calculateSectRankForContribution(2_600.0))
+        assertTrue(GameCatalog.businessById("biz_vo_quan")?.isSectEstate == true)
+
+        // All martial arts boost 1-2 specialized stats (max 2 non-zero stats per manual)
+        GameCatalog.martialArts.forEach { art ->
+            val sb = art.statBonus
+            val nonZeroStats = listOf(sb.strength, sb.vitality, sb.agility, sb.spirit, sb.comprehension).count { it > 0 }
+            assertTrue("Manual ${art.id} has $nonZeroStats stats", nonZeroStats in 1..2)
+        }
     }
 }

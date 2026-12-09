@@ -108,7 +108,6 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     val stats by viewModel.computedStats.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val activeBuilding by viewModel.activeTownBuilding.collectAsStateWithLifecycle()
-    val saveSnapshots by viewModel.saveSnapshots.collectAsStateWithLifecycle()
     val showBreakthrough by viewModel.showBreakthroughDialog.collectAsStateWithLifecycle()
     val showRename by viewModel.showRenameDialog.collectAsStateWithLifecycle()
     val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
@@ -162,6 +161,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                 FixedGameHeader(
                     state = state,
                     stats = stats,
+                    selectedTab = selectedTab,
+                    activeBuilding = activeBuilding,
                     onEditNameClick = { viewModel.openRenameDialog(true) },
                     onSettingsClick = { viewModel.openSettingsDialog(true) }
                 )
@@ -230,6 +231,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onOpenBuilding = viewModel::openTownBuilding,
                                 onGoToHome = { viewModel.selectTab(BottomTab.HOME) },
                                 onJoinMartialHall = viewModel::joinMartialHall,
+                                onPracticeMartialHall = viewModel::practiceMartialHall,
                                 onPayMonthlyTuition = viewModel::payMonthlyTuition,
                                 onBuyMartialArt = viewModel::buyMartialArt,
                                 onBuyConsumable = viewModel::buyConsumable,
@@ -303,12 +305,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     if (showSettings) {
         SettingsDialog(
             isDarkMode = state.isDarkMode,
-            saveSnapshots = saveSnapshots,
             onSetDarkMode = viewModel::setDarkMode,
             onOpenChronicle = { viewModel.openChronicleDialog(true) },
-            onSaveGame = viewModel::saveManualGame,
-            onLoadGame = viewModel::loadManualGame,
-            onResetGame = viewModel::resetNewGame,
             onDismiss = { viewModel.openSettingsDialog(false) }
         )
     }

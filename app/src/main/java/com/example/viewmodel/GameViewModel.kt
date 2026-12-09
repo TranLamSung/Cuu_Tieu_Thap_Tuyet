@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -159,38 +160,96 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             var cycleElapsed = current.cycleElapsedSec
             var totalCycles = current.totalCyclesCompleted
             var hasJoinedSect = current.hasJoinedSect
+            var sectRank = current.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK)
+            var sectContribution = current.sectContribution
+            var sectGraduatedToEstate = current.sectGraduatedToEstate
+            var businessLevels = current.businessLevels
             var tuitionMonthsPaid = current.tuitionMonthsPaid
-            var tuitionCd = if (hasJoinedSect) (current.tuitionCooldownSec - dt) else 0.0
+            var tuitionCd = if (hasJoinedSect && sectRank < GameCatalog.MAX_SECT_RANK) (current.tuitionCooldownSec - dt) else 0.0
             var tuitionDebtMonths = current.tuitionDebtMonths
             var consumables = current.consumables
             var seeds = current.seeds
             val nextGameDays = current.inGameElapsedDays + (dt / GameCatalog.REAL_SECONDS_PER_GAME_DAY)
 
-            // 0b. Monthly Võ Quán auto tuition (3 Bạc / tháng) & debt expulsion check
-            if (hasJoinedSect && tuitionCd <= 0.0) {
+            // 0b. Monthly Võ Quán cycle: Ranks 1..6 escalating tuition, Ranks 7..9 Bổng Lộc, Rank 10 -> Sản Nghiệp
+            if (hasJoinedSect && sectRank < GameCatalog.MAX_SECT_RANK && tuitionCd <= 0.0) {
                 tuitionCd = GameCatalog.SECT_MONTH_COOLDOWN_SEC
-                val monthlyFee = GameCatalog.SECT_MONTHLY_TUITION_BASE
-                if (totalCopper >= monthlyFee) {
-                    totalCopper -= monthlyFee
+                val rankDef = GameCatalog.sectRankDef(sectRank)
+                if (sectRank in 7..9) {
                     tuitionMonthsPaid += 1
                     tuitionDebtMonths = 0
+                    totalCopper += rankDef.monthlyStipendCopper
                     val nextMap = consumables.toMutableMap()
-                    nextMap["pill_khi_huyet_so"] = (nextMap["pill_khi_huyet_so"] ?: 0) + 3
+                    rankDef.rewardConsumableIds.forEach { (id, qty) ->
+                        nextMap[id] = (nextMap[id] ?: 0) + qty
+                    }
                     consumables = nextMap
-                    tuitionToast = "Tự động đóng học phí 3 Bạc • Nhận +3 Khí Huyết Đan!" to true
-                } else {
-                    tuitionDebtMonths += 1
-                    if (tuitionDebtMonths > GameCatalog.MAX_TUITION_DEBT_MONTHS) {
-                        hasJoinedSect = false
-                        tuitionDebtMonths = 0
-                        tuitionCd = 0.0
-                        isCultivating = false
-                        autoCultivate = false
-                        tuitionToast = "Nợ học phí quá 3 tháng! Bạn đã bị trục xuất khỏi Võ Quán." to false
+                    sectContribution += GameCatalog.SECT_CAREER_CONTRIB_PER_MONTH
+                    val newRank = GameFormulas.calculateSectRankForContribution(sectContribution)
+                    if (newRank > sectRank) {
+                        sectRank = newRank
+                        if (sectRank >= GameCatalog.MAX_SECT_RANK) {
+                            sectGraduatedToEstate = true
+                            val nextBiz = businessLevels.toMutableMap()
+                            nextBiz["biz_vo_quan"] = max(1, nextBiz["biz_vo_quan"] ?: 0)
+                            businessLevels = nextBiz
+                            tuitionCd = 0.0
+                            tuitionToast = "Tấn thăng Quán Chủ! Thanh Vân Võ Quán đã sáp nhập thành Sản Nghiệp Cấp 1!" to true
+                        } else {
+                            tuitionToast = "Nhận bổng lộc & tấn thăng ${GameCatalog.sectRankDef(sectRank).title}!" to true
+                        }
                     } else {
-                        tuitionToast = "Thiếu tiền học phí (nợ $tuitionDebtMonths/${GameCatalog.MAX_TUITION_DEBT_MONTHS} tháng)" to false
+                        tuitionToast = "Bổng lộc ${rankDef.title}: +${GameFormulas.formatCurrencyCompact(rankDef.monthlyStipendCopper)} & đan dược, thịt quý!" to true
+                    }
+                } else {
+                    val monthlyFee = rankDef.monthlyTuitionCopper
+                    if (totalCopper >= monthlyFee) {
+                        totalCopper -= monthlyFee
+                        tuitionMonthsPaid += 1
+                        tuitionDebtMonths = 0
+                        val nextMap = consumables.toMutableMap()
+                        rankDef.rewardConsumableIds.forEach { (id, qty) ->
+                            nextMap[id] = (nextMap[id] ?: 0) + qty
+                        }
+                        consumables = nextMap
+                        sectContribution += GameCatalog.SECT_CAREER_CONTRIB_PER_MONTH
+                        val newRank = GameFormulas.calculateSectRankForContribution(sectContribution)
+                        if (newRank > sectRank) {
+                            sectRank = newRank
+                            if (sectRank >= GameCatalog.MAX_SECT_RANK) {
+                                sectGraduatedToEstate = true
+                                val nextBiz = businessLevels.toMutableMap()
+                                nextBiz["biz_vo_quan"] = max(1, nextBiz["biz_vo_quan"] ?: 0)
+                                businessLevels = nextBiz
+                                tuitionCd = 0.0
+                                tuitionToast = "Tấn thăng Quán Chủ! Thanh Vân Võ Quán đã sáp nhập thành Sản Nghiệp Cấp 1!" to true
+                            } else {
+                                tuitionToast = "Đóng học phí & tấn thăng ${GameCatalog.sectRankDef(sectRank).title}!" to true
+                            }
+                        } else {
+                            tuitionToast = "Đóng học phí ${GameFormulas.formatCurrencyCompact(monthlyFee)} (${rankDef.title}) • Nhận phúc lợi!" to true
+                        }
+                    } else {
+                        tuitionDebtMonths += 1
+                        if (tuitionDebtMonths > GameCatalog.MAX_TUITION_DEBT_MONTHS) {
+                            hasJoinedSect = false
+                            sectRank = 1
+                            sectContribution = 0.0
+                            tuitionDebtMonths = 0
+                            tuitionCd = 0.0
+                            isCultivating = false
+                            autoCultivate = false
+                            tuitionToast = "Nợ học phí quá 3 tháng! Bạn đã bị trục xuất khỏi Võ Quán." to false
+                        } else {
+                            tuitionToast = "Thiếu học phí (${GameFormulas.formatCurrencyCompact(monthlyFee)}) • Nợ $tuitionDebtMonths/${GameCatalog.MAX_TUITION_DEBT_MONTHS} tháng" to false
+                        }
                     }
                 }
+            } else if (hasJoinedSect && sectRank >= GameCatalog.MAX_SECT_RANK && !sectGraduatedToEstate) {
+                sectGraduatedToEstate = true
+                val nextBiz = businessLevels.toMutableMap()
+                nextBiz["biz_vo_quan"] = max(1, nextBiz["biz_vo_quan"] ?: 0)
+                businessLevels = nextBiz
             }
 
             // 0. Count down paid Auto-Cultivation duration when active
@@ -209,28 +268,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 if (cycleElapsed >= GameCatalog.CHU_THIEN_DURATION_SEC) {
                     cycleElapsed = 0.0
                     totalCycles += 1
-                    val gain = stats.cycleYieldEstimate
-                    val staminaCostStr = GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)
-                    when (current.activeResourceType) {
-                        RealmResourceType.QI_BLOOD -> {
+                    if (current.majorRealm == MajorRealm.PHAM_NHAN) {
+                        if (hp >= 99.0) {
+                            hp = (hp - 99.0).coerceAtLeast(0.0)
                             val before = qiBlood
-                            qiBlood = min(GameCatalog.PHAM_NHAN_MAX_QI_BLOOD, qiBlood + gain)
+                            qiBlood = min(GameCatalog.PHAM_NHAN_MAX_QI_BLOOD, qiBlood + 1.0)
                             val delta = qiBlood - before
-                            cycleCompletedGain = "+${GameFormulas.formatDecimal(delta, 1)} Khí Huyết  -$staminaCostStr Thể Lực" to RealmResourceType.QI_BLOOD
+                            cycleCompletedGain = "+${GameFormulas.formatDecimal(delta, 0)} Khí Huyết  -99 Sinh Lực" to RealmResourceType.QI_BLOOD
+                        } else {
+                            stopAutoReason = "Sinh Lực không đủ 99 để hoàn tất Rèn Luyện."
                         }
-                        RealmResourceType.INTERNAL_FORCE -> {
-                            internalForce += gain
-                            cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 2)} Nội Kình  -$staminaCostStr Thể Lực" to RealmResourceType.INTERNAL_FORCE
+                    } else {
+                        val gain = stats.cycleYieldEstimate
+                        val staminaCostStr = GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)
+                        when (current.activeResourceType) {
+                            RealmResourceType.INTERNAL_FORCE -> {
+                                internalForce += gain
+                                cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 2)} Nội Kình  -$staminaCostStr Thể Lực" to RealmResourceType.INTERNAL_FORCE
+                            }
+                            RealmResourceType.TRANSFORM_FORCE -> {
+                                transformForce += gain
+                                cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Hóa Kình  -$staminaCostStr Thể Lực" to RealmResourceType.TRANSFORM_FORCE
+                            }
+                            RealmResourceType.TRUE_QI -> {
+                                trueQi += gain
+                                cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Chân Khí  -$staminaCostStr Thể Lực" to RealmResourceType.TRUE_QI
+                            }
+                            else -> Unit
                         }
-                        RealmResourceType.TRANSFORM_FORCE -> {
-                            transformForce += gain
-                            cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Hóa Kình  -$staminaCostStr Thể Lực" to RealmResourceType.TRANSFORM_FORCE
-                        }
-                        RealmResourceType.TRUE_QI -> {
-                            trueQi += gain
-                            cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Chân Khí  -$staminaCostStr Thể Lực" to RealmResourceType.TRUE_QI
-                        }
-                        RealmResourceType.LOCKED -> Unit
                     }
 
                     // Mastery XP gain for equipped Tâm Pháp & Võ Kỹ
@@ -251,6 +316,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                         ownedMartial = updatedMap
+                    }
+
+                    if (hasJoinedSect && sectRank < GameCatalog.MAX_SECT_RANK) {
+                        sectContribution += GameCatalog.SECT_CAREER_CONTRIB_PER_CYCLE
+                        val newRank = GameFormulas.calculateSectRankForContribution(sectContribution)
+                        if (newRank > sectRank) {
+                            sectRank = newRank
+                            if (sectRank >= GameCatalog.MAX_SECT_RANK) {
+                                sectGraduatedToEstate = true
+                                val nextBiz = businessLevels.toMutableMap()
+                                nextBiz["biz_vo_quan"] = max(1, nextBiz["biz_vo_quan"] ?: 0)
+                                businessLevels = nextBiz
+                                tuitionCd = 0.0
+                                tuitionDebtMonths = 0
+                                tuitionToast = "Tấn thăng Quán Chủ! Thanh Vân Võ Quán đã sáp nhập thành Sản Nghiệp Cấp 1!" to true
+                            } else {
+                                tuitionToast = "Đệ tử tấn thăng ${GameCatalog.sectRankDef(sectRank).title} (Cấp $sectRank/10)!" to true
+                            }
+                        }
                     }
 
                     isCultivating = false
@@ -374,6 +458,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 cycleElapsedSec = cycleElapsed,
                 totalCyclesCompleted = totalCycles,
                 hasJoinedSect = hasJoinedSect,
+                sectRank = sectRank,
+                sectContribution = sectContribution,
+                sectGraduatedToEstate = sectGraduatedToEstate,
                 tuitionMonthsPaid = tuitionMonthsPaid,
                 tuitionCooldownSec = tuitionCd.coerceAtLeast(0.0),
                 tuitionDebtMonths = tuitionDebtMonths,
@@ -381,6 +468,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 seeds = seeds,
                 plots = updatedPlots,
                 activeJob = activeJob,
+                businessLevels = businessLevels,
                 pendingBusinessCopper = pendingBiz,
                 totalPlaySeconds = current.totalPlaySeconds + dt,
                 lastUpdatedEpochMs = System.currentTimeMillis()
@@ -483,6 +571,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Khí Huyết đạt cực hạn 999! Hãy bấm Đột Phá lên Minh Kình.", isPositive = true)
             return
         }
+        if (current.majorRealm == MajorRealm.PHAM_NHAN) {
+            if (current.hp < 99.0) {
+                emitToast(
+                    "Cần tối thiểu 99 Sinh Lực để Rèn Luyện! Hãy nghỉ ngơi hoặc dùng đan dược.",
+                    isPositive = false
+                )
+                return
+            }
+            _state.update {
+                it.copy(
+                    isCultivating = true,
+                    cycleElapsedSec = 0.0
+                )
+            }
+            return
+        }
         val stats = GameFormulas.computeStats(current)
         if (current.stamina < stats.cycleStaminaCost) {
             emitToast(
@@ -526,7 +630,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun performSeclusionTraining() {
         val current = _state.value
         if (!current.isQiBloodUnlocked) {
-            emitToast("Chưa nhập môn! Đến Phường Thị → Võ Quán nộp 10 Bạc để khai mở Khí Huyết.", isPositive = false)
+            emitToast("Chưa nhập môn! Đến Địa Đồ → Võ Quán nộp 10 Bạc để khai mở Khí Huyết.", isPositive = false)
             return
         }
         val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
@@ -811,7 +915,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val count = current.consumables[consumableId] ?: 0
         if (count <= 0) return
 
-        if (def.targetResource != null) {
+        if (def.isPreciousMeat) {
+            if (!current.isQiBloodUnlocked && current.hp >= GameFormulas.computeStats(current).maxHp - 0.1 &&
+                current.stamina >= GameFormulas.computeStats(current).maxStamina - 0.1
+            ) {
+                emitToast("Sinh Lực và Thể Lực đã đầy!", isPositive = false)
+                return
+            }
+        } else if (def.targetResource != null) {
             if (!current.isQiBloodUnlocked && def.targetResource == RealmResourceType.QI_BLOOD) {
                 emitToast("Chưa mở khóa Khí Huyết! Hãy nhập môn Võ Quán trước.", isPositive = false)
                 return
@@ -859,12 +970,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             var internal = s.internalForce
             var transform = s.transformForce
             var tq = s.trueQi
-            when (def.targetResource) {
-                RealmResourceType.QI_BLOOD -> qi = min(GameCatalog.PHAM_NHAN_MAX_QI_BLOOD, qi + def.resourceGain)
-                RealmResourceType.INTERNAL_FORCE -> internal += def.resourceGain
-                RealmResourceType.TRANSFORM_FORCE -> transform += def.resourceGain
-                RealmResourceType.TRUE_QI -> tq += def.resourceGain
-                else -> Unit
+            if (def.isPreciousMeat && s.isQiBloodUnlocked && def.resourceGain > 0.0) {
+                when (s.activeResourceType) {
+                    RealmResourceType.QI_BLOOD -> qi = min(GameCatalog.PHAM_NHAN_MAX_QI_BLOOD, qi + def.resourceGain)
+                    RealmResourceType.INTERNAL_FORCE -> internal += def.resourceGain * 0.30
+                    RealmResourceType.TRANSFORM_FORCE -> transform += def.resourceGain * 0.25
+                    RealmResourceType.TRUE_QI -> tq += def.resourceGain * 0.20
+                    RealmResourceType.LOCKED -> Unit
+                }
+            } else {
+                when (def.targetResource) {
+                    RealmResourceType.QI_BLOOD -> qi = min(GameCatalog.PHAM_NHAN_MAX_QI_BLOOD, qi + def.resourceGain)
+                    RealmResourceType.INTERNAL_FORCE -> internal += def.resourceGain
+                    RealmResourceType.TRANSFORM_FORCE -> transform += def.resourceGain
+                    RealmResourceType.TRUE_QI -> tq += def.resourceGain
+                    else -> Unit
+                }
             }
             val nextBase = if (def.statTemperAll > 0) {
                 addAllStatsCapped(s.baseStats, def.statTemperAll, s.majorRealm.baseStatCap)
@@ -1108,8 +1229,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (seed.restoreFullVitals) {
             effects += "hồi đầy Sinh/Thể Lực"
         } else {
-            if (seed.hpRestore > 0.0) effects += "+${seed.hpRestore.toInt()} HP"
-            if (seed.staminaRestore > 0.0) effects += "+${seed.staminaRestore.toInt()} TL"
+            if (seed.hpRestore > 0.0) effects += "+${seed.hpRestore.toInt()} Sinh Lực"
+            if (seed.staminaRestore > 0.0) effects += "+${seed.staminaRestore.toInt()} Thể Lực"
         }
         if (seed.qiBloodEatGain > 0.0 && qiUnlocked) {
             effects += when (current.activeResourceType) {
@@ -1172,6 +1293,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             s.copy(
                 totalCopper = s.totalCopper - fee,
                 hasJoinedSect = true,
+                sectRank = 1,
+                sectContribution = 0.0,
+                sectGraduatedToEstate = false,
                 tuitionMonthsPaid = s.tuitionMonthsPaid + 1,
                 tuitionCooldownSec = GameCatalog.SECT_MONTH_COOLDOWN_SEC,
                 tuitionDebtMonths = 0,
@@ -1180,7 +1304,56 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 equippedVoKyIds = eqVoKy
             )
         }
-        emitToast("Đã Nhập Môn (thu học phí tháng đầu)! Nhận +3 Khí Huyết Đan!", isPositive = true)
+        emitToast("Đã Nhập Môn Ký Danh Đệ Tử! Truyền thụ Bát Đoạn Cẩm & +3 Khí Huyết Đan!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun practiceMartialHall() {
+        val current = _state.value
+        if (!current.hasJoinedSect) {
+            emitToast("Cần nhập môn Võ Quán trước.", isPositive = false)
+            return
+        }
+        if (current.sectRank >= GameCatalog.MAX_SECT_RANK) {
+            emitToast("Bạn đã đạt Quán Chủ! Thanh Vân Võ Quán đang sinh lời tại Sản Nghiệp.", isPositive = true)
+            return
+        }
+        val cost = GameCatalog.SECT_PRACTICE_STAMINA_COST
+        if (current.stamina < cost) {
+            emitToast("Cần ${cost.toInt()} Thể Lực để khảo hạch Võ Quán.", isPositive = false)
+            return
+        }
+        var promotedRank: Int? = null
+        _state.update { s ->
+            val nextContrib = s.sectContribution + GameCatalog.SECT_PRACTICE_CONTRIB_GAIN
+            val nextRank = GameFormulas.calculateSectRankForContribution(nextContrib).coerceAtLeast(s.sectRank)
+            if (nextRank > s.sectRank) promotedRank = nextRank
+            val reachedTen = nextRank >= GameCatalog.MAX_SECT_RANK
+            val nextBiz = if (reachedTen) {
+                s.businessLevels.toMutableMap().apply {
+                    this["biz_vo_quan"] = max(1, this["biz_vo_quan"] ?: 0)
+                }
+            } else s.businessLevels
+            s.copy(
+                stamina = (s.stamina - cost).coerceAtLeast(0.0),
+                sectContribution = nextContrib,
+                sectRank = nextRank,
+                sectGraduatedToEstate = s.sectGraduatedToEstate || reachedTen,
+                tuitionCooldownSec = if (reachedTen) 0.0 else s.tuitionCooldownSec,
+                tuitionDebtMonths = if (reachedTen) 0 else s.tuitionDebtMonths,
+                businessLevels = nextBiz
+            )
+        }
+        val p = promotedRank
+        if (p != null) {
+            if (p >= GameCatalog.MAX_SECT_RANK) {
+                emitToast("Tấn thăng Quán Chủ! Thanh Vân Võ Quán đã sáp nhập thành Sản Nghiệp Cấp 1!", isPositive = true)
+            } else {
+                emitToast("Khảo hạch xuất sắc! Tấn thăng ${GameCatalog.sectRankDef(p).title} (Cấp $p/10)!", isPositive = true)
+            }
+        } else {
+            emitToast("Khảo hạch Võ Quán: +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến.", isPositive = true)
+        }
         triggerAutoSave()
     }
 
@@ -1190,27 +1363,46 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Cần nhập môn Võ Quán trước.", isPositive = false)
             return
         }
-        if (current.tuitionDebtMonths <= 0) {
-            emitToast("Học phí 3 Bạc/tháng sẽ tự động khấu trừ khi hết kỳ.", isPositive = true)
+        val rankDef = GameCatalog.sectRankDef(current.sectRank)
+        if (current.sectRank >= 7 || rankDef.monthlyTuitionCopper <= 0L) {
+            emitToast("${rankDef.title} được miễn học phí và nhận bổng lộc mỗi tháng!", isPositive = true)
             return
         }
-        val fee = GameCatalog.SECT_MONTHLY_TUITION_BASE
+        if (current.tuitionDebtMonths <= 0) {
+            emitToast("Học phí ${GameFormulas.formatCurrencyCompact(rankDef.monthlyTuitionCopper)}/tháng sẽ tự động khấu trừ khi hết kỳ.", isPositive = true)
+            return
+        }
+        val fee = rankDef.monthlyTuitionCopper
         if (current.totalCopper < fee) {
-            emitToast("Thiếu tiền học phí (cần 3 Bạc).", isPositive = false)
+            emitToast("Thiếu tiền học phí (cần ${GameFormulas.formatCurrencyCompact(fee)}).", isPositive = false)
             return
         }
         _state.update { s ->
             val nextConsumables = s.consumables.toMutableMap().apply {
-                this["pill_khi_huyet_so"] = (this["pill_khi_huyet_so"] ?: 0) + 3
+                rankDef.rewardConsumableIds.forEach { (id, qty) ->
+                    this[id] = (this[id] ?: 0) + qty
+                }
             }
+            val nextContrib = s.sectContribution + GameCatalog.SECT_CAREER_CONTRIB_PER_MONTH
+            val nextRank = GameFormulas.calculateSectRankForContribution(nextContrib).coerceAtLeast(s.sectRank)
+            val reachedTen = nextRank >= GameCatalog.MAX_SECT_RANK
+            val nextBiz = if (reachedTen) {
+                s.businessLevels.toMutableMap().apply {
+                    this["biz_vo_quan"] = max(1, this["biz_vo_quan"] ?: 0)
+                }
+            } else s.businessLevels
             s.copy(
                 totalCopper = s.totalCopper - fee,
                 tuitionMonthsPaid = s.tuitionMonthsPaid + 1,
                 tuitionDebtMonths = (s.tuitionDebtMonths - 1).coerceAtLeast(0),
-                consumables = nextConsumables
+                consumables = nextConsumables,
+                sectContribution = nextContrib,
+                sectRank = nextRank,
+                sectGraduatedToEstate = s.sectGraduatedToEstate || reachedTen,
+                businessLevels = nextBiz
             )
         }
-        emitToast("Đã đóng 3 Bạc tiền học phí • Nhận +3 Khí Huyết Đan!", isPositive = true)
+        emitToast("Đã đóng ${GameFormulas.formatCurrencyCompact(fee)} học phí • Nhận phúc lợi ${rankDef.title}!", isPositive = true)
         triggerAutoSave()
     }
 
@@ -1339,13 +1531,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 RealmResourceType.LOCKED -> ""
             }
         } else ""
-        emitToast("Thưởng thức ${def.name}: +${def.hpRestore.toInt()} HP, +${def.staminaRestore.toInt()} Thể Lực$extraNote.")
+        emitToast("Thưởng thức ${def.name}: +${def.hpRestore.toInt()} Sinh Lực, +${def.staminaRestore.toInt()} Thể Lực$extraNote.")
     }
 
     fun buyOrUpgradeBusiness(businessId: String) {
         val def = GameCatalog.businessById(businessId) ?: return
         val current = _state.value
         val curLvl = current.businessLevels[businessId] ?: 0
+        if (def.isSectEstate && curLvl == 0) {
+            emitToast("Đạt Quán Chủ (Cấp 10 Võ Quán) để tự động sáp nhập ${def.name}.", isPositive = false)
+            return
+        }
         if (curLvl == 0 && current.majorRealm.order < def.minRealm.order) {
             emitToast("Cần cảnh giới ${def.minRealm.displayName} để mở ${def.name}.", isPositive = false)
             return

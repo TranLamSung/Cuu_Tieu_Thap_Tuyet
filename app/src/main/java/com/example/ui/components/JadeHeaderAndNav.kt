@@ -52,6 +52,7 @@ import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.RealmResourceType
+import com.example.model.TownBuilding
 import com.example.ui.theme.HpSoftDarkEnd
 import com.example.ui.theme.HpSoftDarkStart
 import com.example.ui.theme.HpSoftLightEnd
@@ -93,6 +94,8 @@ import com.example.ui.theme.WuxiaMonoFamily
 fun FixedGameHeader(
     state: GameState,
     stats: ComputedStats,
+    selectedTab: BottomTab,
+    activeBuilding: TownBuilding?,
     onEditNameClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -103,6 +106,9 @@ fun FixedGameHeader(
     }
     val realmTitle = remember(state.majorRealm, state.subRealm) {
         formatClassicalRealmTitle(state.majorRealm, state.subRealm)
+    }
+    val (regionTitle, bannerDrawableRes) = remember(selectedTab, activeBuilding) {
+        resolveHeaderLocation(selectedTab, activeBuilding)
     }
 
     Column(
@@ -130,6 +136,7 @@ fun FixedGameHeader(
         ) {
             InkArchitectureBannerBackdrop(
                 isDark = jade.isDark,
+                bannerDrawableRes = bannerDrawableRes,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -155,7 +162,7 @@ fun FixedGameHeader(
                             size = 7.dp
                         )
                         Text(
-                            text = stringResource(R.string.header_region_name),
+                            text = regionTitle,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.5.sp,
@@ -497,12 +504,34 @@ private fun resolveEnergyBarPalette(
     )
 }
 
+private fun resolveHeaderLocation(
+    selectedTab: BottomTab,
+    activeBuilding: TownBuilding?
+): Pair<String, Int> = when (selectedTab) {
+    BottomTab.HOME -> "TIỂU VIỆN THANH KHÊ" to R.drawable.img_banner_courtyard_1796799721159
+    BottomTab.MARTIAL -> "TÀNG KINH LÂU" to R.drawable.img_banner_pavilion_1796799723879
+    BottomTab.STATS -> "TỊNH THẤT CĂN CỐT" to R.drawable.img_banner_courtyard_1796799721159
+    BottomTab.FARM -> "LINH ĐIỀN THANH KHÊ" to R.drawable.img_farm_banner_1796657520492
+    BottomTab.TOWN -> when (activeBuilding) {
+        null -> "THANH KHÊ ĐỊA ĐỒ" to R.drawable.img_town_banner_1796657521665
+        TownBuilding.MARTIAL_HALL -> "VÕ QUÁN THANH KHÊ" to R.drawable.img_banner_pavilion_1796799723879
+        TownBuilding.MANUAL_SHOP -> "TÀNG THƯ CÁC" to R.drawable.img_banner_pavilion_1796799723879
+        TownBuilding.ALCHEMY_SHOP -> "ĐAN DƯỢC ĐƯỜNG" to R.drawable.img_banner_pavilion_1796799723879
+        TownBuilding.EQUIPMENT_SHOP -> "THẦN BINH PHỔ" to R.drawable.img_banner_pavilion_1796799723879
+        TownBuilding.INN -> "THANH KHÊ TỬU QUÁN" to R.drawable.img_town_banner_1796657521665
+        TownBuilding.ESTATE -> "KHU SẢN NGHIỆP" to R.drawable.img_town_banner_1796657521665
+        TownBuilding.MARKET -> "THƯƠNG THỊ THANH KHÊ" to R.drawable.img_town_banner_1796657521665
+        TownBuilding.VILLAGE_JOBS -> "THÔN XÃ ỦY THÁC" to R.drawable.img_town_banner_1796657521665
+    }
+}
+
 /**
  * Classical ancient ink-wash architecture backdrop for the grand sticky Header Banner.
  */
 @Composable
 private fun InkArchitectureBannerBackdrop(
     isDark: Boolean,
+    bannerDrawableRes: Int,
     modifier: Modifier = Modifier
 ) {
     val grayscaleFilter = remember {
@@ -512,7 +541,7 @@ private fun InkArchitectureBannerBackdrop(
     Box(modifier = modifier) {
         if (isDark) {
             Image(
-                painter = painterResource(id = R.drawable.img_town_banner_1796657521665),
+                painter = painterResource(id = bannerDrawableRes),
                 contentDescription = stringResource(R.string.cd_header_banner),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -552,13 +581,13 @@ private fun InkArchitectureBannerBackdrop(
                     )
             )
             Image(
-                painter = painterResource(id = R.drawable.img_town_banner_1796657521665),
+                painter = painterResource(id = bannerDrawableRes),
                 contentDescription = stringResource(R.string.cd_header_banner),
                 contentScale = ContentScale.Crop,
                 colorFilter = grayscaleFilter,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(0.24f)
+                    .alpha(0.28f)
             )
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
