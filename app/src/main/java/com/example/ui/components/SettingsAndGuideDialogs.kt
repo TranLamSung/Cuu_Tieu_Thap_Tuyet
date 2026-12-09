@@ -21,12 +21,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -50,6 +54,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.model.MajorRealm
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
+import com.example.update.AppUpdateStatus
+import com.example.update.AppUpdateUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -65,8 +71,10 @@ import java.util.Locale
 @Composable
 fun SettingsDialog(
     isDarkMode: Boolean,
+    updateState: AppUpdateUiState,
     onSetDarkMode: (Boolean) -> Unit,
     onOpenChronicle: () -> Unit,
+    onCheckUpdateClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
@@ -221,6 +229,140 @@ fun SettingsDialog(
                             ),
                             color = jade.accentText
                         )
+                    }
+
+                    // 3. Cập Nhật Phiên Bản (GitHub Releases latest check & APK install)
+                    val updateStatus = updateState.status
+                    val updateSubtitle = when (updateStatus) {
+                        AppUpdateStatus.Idle ->
+                            "v${updateState.installedVersionName} • ${updateState.installedStampDisplay}"
+                        AppUpdateStatus.Checking ->
+                            "Đang kiểm tra kết nối GitHub..."
+                        is AppUpdateStatus.UpToDate ->
+                            "Đang ở phiên bản mới nhất"
+                        is AppUpdateStatus.UpdateAvailable ->
+                            "Có bản cập nhật mới • Chạm để tải"
+                        is AppUpdateStatus.Downloading ->
+                            "Đang tải bản cập nhật... ${(updateStatus.progress * 100f).toInt()}%"
+                        is AppUpdateStatus.ReadyToInstall ->
+                            "Đã tải xong • Chạm để cài đặt"
+                        is AppUpdateStatus.Error ->
+                            updateStatus.message
+                    }
+                    val updateSubtitleColor = when (updateStatus) {
+                        is AppUpdateStatus.UpToDate,
+                        is AppUpdateStatus.ReadyToInstall -> jade.statusSuccess
+                        is AppUpdateStatus.UpdateAvailable -> jade.coinGold
+                        is AppUpdateStatus.Error -> jade.statusDanger
+                        else -> jade.accentText
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RectangleShape)
+                            .background(jade.softSky.copy(alpha = 0.75f))
+                            .border(
+                                width = if (updateStatus is AppUpdateStatus.UpdateAvailable) 1.dp else 0.8.dp,
+                                color = if (updateStatus is AppUpdateStatus.UpdateAvailable) {
+                                    jade.coinGold.copy(alpha = 0.75f)
+                                } else {
+                                    jade.borderSubtle
+                                },
+                                shape = RectangleShape
+                            )
+                            .clickable(onClick = onCheckUpdateClick)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("check_update_button"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.SystemUpdate,
+                                contentDescription = "Cập nhật phiên bản",
+                                tint = if (updateStatus is AppUpdateStatus.UpdateAvailable) jade.coinGold else jade.accentText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Cập Nhật Phiên Bản",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = updateSubtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = updateSubtitleColor,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(8.dp))
+
+                        when (updateStatus) {
+                            AppUpdateStatus.Checking,
+                            is AppUpdateStatus.Downloading -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = jade.accentText
+                                )
+                            }
+
+                            is AppUpdateStatus.UpToDate -> {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Đã là bản mới nhất",
+                                    tint = jade.statusSuccess,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            is AppUpdateStatus.UpdateAvailable -> {
+                                Surface(
+                                    color = jade.coinGold.copy(alpha = if (jade.isDark) 0.22f else 0.14f),
+                                    shape = RectangleShape,
+                                    border = BorderStroke(0.8.dp, jade.coinGold)
+                                ) {
+                                    Text(
+                                        text = "MỚI",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = WuxiaMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 9.5.sp
+                                        ),
+                                        color = jade.coinGold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            else -> {
+                                Surface(
+                                    color = jade.cardElevated,
+                                    shape = RectangleShape,
+                                    border = BorderStroke(0.7.dp, jade.borderSubtle)
+                                ) {
+                                    Text(
+                                        text = "v${updateState.installedVersionName}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = WuxiaMonoFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = jade.accentText,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

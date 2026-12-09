@@ -23,6 +23,10 @@ import com.example.model.StatBlock
 import com.example.model.SubRealm
 import com.example.model.ToastEvent
 import com.example.model.TownBuilding
+import com.example.update.AppUpdateManager
+import com.example.update.AppUpdateStatus
+import com.example.update.AppUpdateUiState
+import com.example.update.UpdateCheckResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -88,6 +92,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _showAutoCultivateDialog = MutableStateFlow(false)
     val showAutoCultivateDialog: StateFlow<Boolean> = _showAutoCultivateDialog.asStateFlow()
+
+    private val appUpdateManager = AppUpdateManager(application.applicationContext)
+
+    private val _updateUiState = MutableStateFlow(
+        AppUpdateUiState(
+            installedStampDisplay = appUpdateManager.getInstalledStampDisplay()
+        )
+    )
+    val updateUiState: StateFlow<AppUpdateUiState> = _updateUiState.asStateFlow()
 
     private val _toast = MutableStateFlow<ToastEvent?>(null)
     val toast: StateFlow<ToastEvent?> = _toast.asStateFlow()
@@ -530,6 +543,179 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(isDarkMode = dark) }
         triggerAutoSave()
         emitToast(if (dark) "Đã chuyển sang giao diện Tối (Dạ Ngọc)." else "Đã chuyển sang giao diện Sáng (Thủy Mặc).")
+    }
+
+    // ==================== GITHUB RELEASE AUTO-UPDATE ====================
+    fun checkForAppUpdate() {
+        val currentStatus = _updateUiState.value.status
+        when (currentStatus) {
+            is AppUpdateStatus.Checking -> return
+            is AppUpdateStatus.Downloading,
+            is AppUpdateStatus.ReadyToInstall -> {
+                _updateUiState.update { it.copy(showUpdateDialog = true) }
+                return
+            }
+            else -> Unit
+        }
+
+        _updateUiState.update {
+            it.copy(
+                status = AppUpdateStatus.Checking,
+                installedStampDisplay = appUpdateManager.getInstalledStampDisplay()
+            )
+        }
+
+        viewModelScope.launch {
+            when (val result = appUpdateManager.checkLatestRelease()) {
+                is UpdateCheckResult.UpToDate -> {
+                    _updateUiState.update {
+                        it.copy(
+                            status = AppUpdateStatus.UpToDate(
+                                checkedAtMillis = System.currentTimeMillis(),
+                                releaseInfo = result.releaseInfo
+                            ),
+                            installedStampDisplay = appUpdateManager.getInstalledStampDisplay()
+                        )
+                    }
+                    emitToast("Đang ở phiên bản mới nhất", isPositive = true)
+                }
+
+                is UpdateCheckResult.UpdateAvailable -> {
+                    _updateUiState.update {
+                        it.copy(
+                            status = AppUpdateStatus.UpdateAvailable(result.releaseInfo),
+                            showUpdateDialog = true,
+                            installedStampDisplay = appUpdateManager.getInstalledStampDisplay()
+                        )
+                    }
+                }
+
+                is UpdateCheckResult.Error -> {
+                    _updateUiState.update {
+                        it.copy(status = AppUpdateStatus.Error(result.message))
+                    }
+                    emitToast(result.message, isPositive = false)
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val releaseInfo = when (val st = _updateUiState.value.status) {
+            is AppUpdateStatus.UpdateAvailable -> st.releaseInfo
+            is AppUpdateStatus.ReadyToInstall -> st.releaseInfo
+            is AppUpdateStatus.Error -> st.releaseInfo ?: return
+            is AppUpdateStatus.Downloading -> return
+            else -> return
+        }
+
+        _updateUiState.update {
+            it.copy(
+                status = AppUpdateStatus.Downloading(
+                    releaseInfo = releaseInfo,
+                    downloadedBytes = 0L,
+                    totalBytes = releaseInfo.apkSizeBytes,
+                    progress = 0f
+                ),
+                showUpdateDialog = true
+            )
+        }
+
+        viewModelScope.launch {
+            val downloadResult = appUpdateManager.downloadApk(releaseInfo) { downloaded, total, progress ->
+                _updateUiState.update {
+                    it.copy(
+                        status = AppUpdateStatus.Downloading(
+                            releaseInfo = releaseInfo,
+                            downloadedBytes = downloaded,
+                            totalBytes = total,
+                            progress = progress
+                        )
+                    )
+                }
+            }
+
+            downloadResult.fold(
+                onSuccess = { apkFile ->
+                    if (appUpdateManager.canRequestPackageInstalls()) {
+                        val launchRes = appUpdateManager.launchApkInstaller(apkFile, releaseInfo)
+                        launchRes.fold(
+                            onSuccess = {
+                                _updateUiState.update {
+                                    it.copy(
+                                        status = AppUpdateStatus.ReadyToInstall(
+                                            releaseInfo = releaseInfo,
+                                            apkFile = apkFile,
+                                            needsUnknownSourcePermission = false
+                                        )
+                                    )
+                                }
+                            },
+                            onFailure = { err ->
+                                val msg = err.localizedMessage ?: "Không thể mở trình cài đặt APK."
+                                _updateUiState.update {
+                                    it.copy(status = AppUpdateStatus.Error(msg, releaseInfo))
+                                }
+                                emitToast(msg, isPositive = false)
+                            }
+                        )
+                    } else {
+                        _updateUiState.update {
+                            it.copy(
+                                status = AppUpdateStatus.ReadyToInstall(
+                                    releaseInfo = releaseInfo,
+                                    apkFile = apkFile,
+                                    needsUnknownSourcePermission = true
+                                )
+                            )
+                        }
+                    }
+                },
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Tải xuống bản cập nhật thất bại."
+                    _updateUiState.update {
+                        it.copy(status = AppUpdateStatus.Error(msg, releaseInfo))
+                    }
+                    emitToast(msg, isPositive = false)
+                }
+            )
+        }
+    }
+
+    fun buildManageUnknownSourcesIntent() = appUpdateManager.buildManageUnknownAppSourcesIntent()
+
+    fun retryInstallDownloadedApk() {
+        val ready = _updateUiState.value.status as? AppUpdateStatus.ReadyToInstall ?: return
+        if (!appUpdateManager.canRequestPackageInstalls()) {
+            _updateUiState.update {
+                it.copy(status = ready.copy(needsUnknownSourcePermission = true))
+            }
+            emitToast("Vui lòng cho phép cài đặt ứng dụng không xác định để tiếp tục.", isPositive = false)
+            return
+        }
+        val res = appUpdateManager.launchApkInstaller(ready.apkFile, ready.releaseInfo)
+        res.fold(
+            onSuccess = {
+                _updateUiState.update {
+                    it.copy(status = ready.copy(needsUnknownSourcePermission = false))
+                }
+            },
+            onFailure = { err ->
+                val msg = err.localizedMessage ?: "Không thể mở trình cài đặt APK."
+                _updateUiState.update {
+                    it.copy(status = AppUpdateStatus.Error(msg, ready.releaseInfo))
+                }
+                emitToast(msg, isPositive = false)
+            }
+        )
+    }
+
+    fun openUpdateDialog() {
+        _updateUiState.update { it.copy(showUpdateDialog = true) }
+    }
+
+    fun dismissUpdateDialog() {
+        _updateUiState.update { it.copy(showUpdateDialog = false) }
     }
 
     // ==================== CHARACTER NAME ====================

@@ -51,6 +51,7 @@ import com.example.model.BottomTab
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.TownBuilding
+import com.example.ui.components.AppUpdateDialog
 import com.example.ui.components.AutoCultivateDialog
 import com.example.ui.components.BreakthroughDialog
 import com.example.ui.components.FixedGameHeader
@@ -113,6 +114,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
     val showChronicle by viewModel.showChronicleDialog.collectAsStateWithLifecycle()
     val showAutoDialog by viewModel.showAutoCultivateDialog.collectAsStateWithLifecycle()
+    val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
     val floatingGains by viewModel.floatingGains.collectAsStateWithLifecycle()
 
@@ -305,9 +307,21 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     if (showSettings) {
         SettingsDialog(
             isDarkMode = state.isDarkMode,
+            updateState = updateUiState,
             onSetDarkMode = viewModel::setDarkMode,
             onOpenChronicle = { viewModel.openChronicleDialog(true) },
+            onCheckUpdateClick = viewModel::checkForAppUpdate,
             onDismiss = { viewModel.openSettingsDialog(false) }
+        )
+    }
+
+    if (updateUiState.showUpdateDialog) {
+        AppUpdateDialog(
+            updateState = updateUiState,
+            onDownloadAndInstall = viewModel::downloadAndInstallUpdate,
+            onBuildManageUnknownSourcesIntent = viewModel::buildManageUnknownSourcesIntent,
+            onRetryInstall = viewModel::retryInstallDownloadedApk,
+            onDismiss = viewModel::dismissUpdateDialog
         )
     }
 
