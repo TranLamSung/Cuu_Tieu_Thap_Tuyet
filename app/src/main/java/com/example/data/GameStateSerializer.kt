@@ -27,6 +27,7 @@ object GameStateSerializer {
         root.put("hasJoinedSect", state.hasJoinedSect)
         root.put("tuitionMonthsPaid", state.tuitionMonthsPaid)
         root.put("tuitionCooldownSec", state.tuitionCooldownSec)
+        root.put("tuitionDebtMonths", state.tuitionDebtMonths)
         root.put("totalCopper", state.totalCopper)
         root.put("hp", state.hp)
         root.put("stamina", state.stamina)
@@ -180,6 +181,7 @@ object GameStateSerializer {
             hasJoinedSect = root.optBoolean("hasJoinedSect", false),
             tuitionMonthsPaid = root.optInt("tuitionMonthsPaid", 0),
             tuitionCooldownSec = root.optDouble("tuitionCooldownSec", 0.0).coerceAtLeast(0.0),
+            tuitionDebtMonths = root.optInt("tuitionDebtMonths", 0).coerceAtLeast(0),
             totalCopper = root.optLong("totalCopper", 100L).coerceAtLeast(0L),
             hp = root.optDouble("hp", 100.0).coerceAtLeast(0.0),
             stamina = root.optDouble("stamina", 100.0).coerceAtLeast(0.0),

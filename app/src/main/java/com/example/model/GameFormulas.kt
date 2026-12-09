@@ -452,6 +452,17 @@ object GameFormulas {
         return (rawBase * mindMultiplier * realmScaling).coerceAtLeast(1.0)
     }
 
+    /**
+     * Highest MajorRealm supported by currently equipped Công Pháp / Võ Kỹ.
+     * Falls back to PHAM_NHAN if nothing is equipped.
+     */
+    fun maxSupportedRealmForEquippedMartial(state: GameState): MajorRealm {
+        val equipped = (state.equippedCongPhapIds + state.equippedVoKyIds).distinct()
+        return equipped.mapNotNull { GameCatalog.martialArtById(it)?.grade?.maxRealm }
+            .maxByOrNull { it.order }
+            ?: MajorRealm.PHAM_NHAN
+    }
+
     fun breakthroughPreview(state: GameState): BreakthroughPreview {
         if (state.isPeakPartOne) {
             return BreakthroughPreview(
@@ -467,29 +478,36 @@ object GameFormulas {
             )
         }
 
+        val maxSupportedRealm = maxSupportedRealmForEquippedMartial(state)
+
         if (state.majorRealm == MajorRealm.PHAM_NHAN) {
             val req = GameCatalog.PHAM_NHAN_BREAKTHROUGH_MIN
             val unlocked = state.isQiBloodUnlocked
+            val gradeOk = maxSupportedRealm.order >= MajorRealm.MINH_KINH.order
             val converted = convertQiBloodToInternalForce(state.qiBlood)
             val bonusPct = activeQiBloodBonusPercent(state)
             val missingQi = max(0.0, req - if (unlocked) state.qiBlood else 0.0)
             val conditions = listOf(
                 BreakthroughCondition(
                     label = "Nhập môn Võ Quán (10 Bạc)",
-                    detail = if (state.hasJoinedSect) "Đã bái sư nhập môn" else "Đến Phường Thị → Võ Quán nộp 10 Bạc",
+                    detail = if (state.hasJoinedSect) "Đã nhập môn" else "Đến Địa Đồ → Võ Quán nộp 10 bạc nhập môn",
                     met = state.hasJoinedSect
                 ),
                 BreakthroughCondition(
-                    label = "Lĩnh ngộ ít nhất 1 Võ Kỹ",
-                    detail = if (state.hasLearnedVoKy) "Đã học võ kỹ nhập môn" else "Tặng kèm Bát Đoạn Cẩm khi nhập môn",
-                    met = state.hasLearnedVoKy
+                    label = "Bí tịch đạt Phàm Phẩm Trung trở lên",
+                    detail = when {
+                        !state.hasLearnedVoKy -> "Chưa lĩnh ngộ võ học"
+                        gradeOk -> "Đang gắn bí tịch hỗ trợ tới ${maxSupportedRealm.displayName}"
+                        else -> "Bí tịch đang gắn tối đa ${maxSupportedRealm.displayName} — cần đổi bí tịch Phàm Phẩm Trung+"
+                    },
+                    met = state.hasLearnedVoKy && gradeOk
                 ),
                 BreakthroughCondition(
                     label = "Khí Huyết đạt tối thiểu 100",
                     detail = if (unlocked && state.qiBlood >= req) {
                         "Hiện có ${formatDecimal(state.qiBlood, 0)} / 999"
                     } else if (!unlocked) {
-                        "Đang khóa — cần hoàn tất 2 mục trên"
+                        "Đang khóa — cần hoàn tất nhập môn"
                     } else {
                         "Còn thiếu ${formatDecimal(missingQi, 0)} Khí Huyết"
                     },
@@ -497,7 +515,7 @@ object GameFormulas {
                 )
             )
             return BreakthroughPreview(
-                canBreakthrough = unlocked && state.qiBlood >= req,
+                canBreakthrough = unlocked && gradeOk && state.qiBlood >= req,
                 isPeakRealm = false,
                 currentTitle = "Phàm Nhân",
                 nextTitle = "Minh Kình Sơ kỳ",
@@ -505,7 +523,7 @@ object GameFormulas {
                 currentAmount = if (unlocked) state.qiBlood else 0.0,
                 resourceName = if (unlocked) "Khí Huyết" else "Đang Khóa",
                 conversionNote = if (!unlocked) {
-                    "Hãy đến Phường Thị → Võ Quán nộp 10 Bạc nhập môn để khai mở Khí Huyết."
+                    "Hãy đến Địa Đồ → Võ Quán nộp 10 bạc nhập môn để khai mở Khí Huyết."
                 } else {
                     "Quy đổi: ${formatDecimal(state.qiBlood, 0)} Khí Huyết → ${formatDecimal(converted, 3)} Nội Kình khởi đầu (tỷ lệ 999 = 1 Nội Kình)."
                 },
@@ -522,6 +540,8 @@ object GameFormulas {
         val cur = state.currentResourceAmount
         val nextSub = state.subRealm.next()
         val nextMajor = state.majorRealm.next()
+        val targetMajorRealm = if (nextSub != null) state.majorRealm else (nextMajor ?: state.majorRealm)
+        val gradeSufficient = maxSupportedRealm.order >= targetMajorRealm.order
 
         val (nextTitle, conversionNote, statNote) = if (nextSub != null) {
             Triple(
@@ -562,18 +582,18 @@ object GameFormulas {
                 met = cur >= req
             ),
             BreakthroughCondition(
-                label = "Đã gắn bí tịch tu luyện",
-                detail = if (state.equippedCongPhapIds.isNotEmpty() || state.equippedVoKyIds.isNotEmpty()) {
-                    "Đã trang bị ${state.equippedCongPhapIds.size} Công Pháp, ${state.equippedVoKyIds.size} Võ Kỹ"
+                label = "Phẩm cấp bí tịch hỗ trợ ${targetMajorRealm.displayName}",
+                detail = if (gradeSufficient) {
+                    "Bí tịch đang gắn hỗ trợ tối đa cảnh giới ${maxSupportedRealm.displayName}"
                 } else {
-                    "Khuyến nghị gắn Công Pháp tại Tàng Kinh để tụ khí nhanh hơn"
+                    "Bí tịch đang gắn tối đa ${maxSupportedRealm.displayName} — hãy thỉnh & trang bị Công Pháp / Võ Kỹ phẩm cấp cao hơn"
                 },
-                met = true
+                met = gradeSufficient
             )
         )
 
         return BreakthroughPreview(
-            canBreakthrough = cur >= req,
+            canBreakthrough = cur >= req && gradeSufficient,
             isPeakRealm = false,
             currentTitle = state.fullRealmTitle,
             nextTitle = nextTitle,

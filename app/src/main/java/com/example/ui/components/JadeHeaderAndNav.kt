@@ -206,11 +206,12 @@ fun FixedGameHeader(
                     }
                 }
 
-                // Bottom group: Large Classical Serif Character Name + Brush Pen + Sharp Square Realm Seal
+                // Bottom group: Large Classical Serif Character Name + Brush Pen (with clearance for bottom-right realm seal)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 132.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -239,81 +240,66 @@ fun FixedGameHeader(
                             size = 14.dp
                         )
                     }
-
-                    // Sharp Square Ancient Realm Stamp Seal
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (jade.isDark) {
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            jade.glowStart.copy(alpha = 0.28f),
-                                            jade.glowEnd.copy(alpha = 0.14f)
-                                        )
-                                    )
-                                } else {
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF0369A1), Color(0xFF0284C7))
-                                    )
-                                }
-                            )
-                            .ancientDoubleFrame(
-                                outerColor = if (jade.isDark) jade.borderBright.copy(alpha = 0.85f) else Color(0xFF0C4A6E),
-                                innerColor = Color.White.copy(alpha = if (jade.isDark) 0.25f else 0.40f),
-                                cornerAccentColor = if (jade.isDark) jade.glowEnd else Color(0xFFE0F2FE),
-                                outerWidth = 0.85.dp,
-                                inset = 2.dp,
-                                cornerLength = 4.dp
-                            )
-                            .padding(horizontal = 10.dp, vertical = 3.5.dp)
-                            .testTag("header_realm_badge")
-                    ) {
-                        Text(
-                            text = realmTitle,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.4.sp
-                            ),
-                            color = if (jade.isDark) jade.glowEnd else Color.White,
-                            maxLines = 1
-                        )
-                    }
                 }
             }
 
-            // Single Ancient Bagua Seal Settings button in top-right corner (48dp touch target)
+            // Sharp Square Ancient Realm Stamp Seal anchored flush to bottom-right corner of Banner
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 5.dp, bottom = 5.dp)
+                    .background(
+                        if (jade.isDark) {
+                            Brush.horizontalGradient(
+                                listOf(
+                                    jade.glowStart.copy(alpha = 0.28f),
+                                    jade.glowEnd.copy(alpha = 0.14f)
+                                )
+                            )
+                        } else {
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0369A1), Color(0xFF0284C7))
+                            )
+                        }
+                    )
+                    .ancientDoubleFrame(
+                        outerColor = if (jade.isDark) jade.borderBright.copy(alpha = 0.85f) else Color(0xFF0C4A6E),
+                        innerColor = Color.White.copy(alpha = if (jade.isDark) 0.25f else 0.40f),
+                        cornerAccentColor = if (jade.isDark) jade.glowEnd else Color(0xFFE0F2FE),
+                        outerWidth = 0.85.dp,
+                        inset = 2.dp,
+                        cornerLength = 4.dp
+                    )
+                    .padding(horizontal = 10.dp, vertical = 3.5.dp)
+                    .testTag("header_realm_badge")
+            ) {
+                Text(
+                    text = realmTitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.4.sp
+                    ),
+                    color = if (jade.isDark) jade.glowEnd else Color.White,
+                    maxLines = 1
+                )
+            }
+
+            // Single Ancient Bagua Seal Settings icon flush to top-right corner (no background/border, 48dp touch target)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .size(48.dp)
                     .clickable(onClick = onSettingsClick)
+                    .padding(top = 8.dp, end = 8.dp)
                     .testTag("header_settings_button"),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopEnd
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .background(
-                            if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.78f)
-                            else Color.White.copy(alpha = 0.86f)
-                        )
-                        .ancientDoubleFrame(
-                            outerColor = if (jade.isDark) jade.borderBright.copy(alpha = 0.70f) else Color(0xFF0284C7).copy(alpha = 0.65f),
-                            innerColor = if (jade.isDark) jade.glowEnd.copy(alpha = 0.25f) else Color(0xFF7DD3FC).copy(alpha = 0.6f),
-                            cornerAccentColor = jade.accentText,
-                            outerWidth = 0.9.dp,
-                            inset = 2.2.dp,
-                            cornerLength = 4.5.dp
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BaguaSealIcon(
-                        tint = jade.accentText,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        size = 20.dp
-                    )
-                }
+                BaguaSealIcon(
+                    tint = jade.accentText,
+                    contentDescription = stringResource(R.string.cd_settings),
+                    size = 21.dp
+                )
             }
         }
 

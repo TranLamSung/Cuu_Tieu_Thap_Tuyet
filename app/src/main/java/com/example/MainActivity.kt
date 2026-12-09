@@ -324,6 +324,11 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
         AutoCultivateDialog(
             totalCopper = state.totalCopper,
             remainingSec = state.autoCultivateRemainingSec,
+            hp = state.hp,
+            isQiBloodUnlocked = state.isQiBloodUnlocked,
+            hitQiCap = state.majorRealm == com.example.model.MajorRealm.PHAM_NHAN &&
+                state.qiBlood >= com.example.model.GameCatalog.PHAM_NHAN_MAX_QI_BLOOD,
+            onSeclusionTrain = viewModel::performSeclusionTraining,
             onBuyPack = viewModel::buyAutoCultivatePack,
             onDismiss = { viewModel.openAutoCultivateDialog(false) }
         )

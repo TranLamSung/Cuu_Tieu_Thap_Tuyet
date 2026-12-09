@@ -195,10 +195,10 @@ fun AncientWorldMapView(
     val palette = rememberMapPalette(isDark = jade.isDark)
     val pendingCopper = floor(state.pendingBusinessCopper).toLong()
     val totalCrops = state.crops.values.sum()
-    val martialNeedsAction = !state.hasJoinedSect || state.tuitionCooldownSec <= 0.0
+    val martialNeedsAction = !state.hasJoinedSect || state.tuitionDebtMonths > 0
     val martialTag = when {
         !state.hasJoinedSect -> "Nhập môn"
-        state.tuitionCooldownSec <= 0.0 -> "Lĩnh tháng!"
+        state.tuitionDebtMonths > 0 -> "Nợ học phí!"
         else -> null
     }
 

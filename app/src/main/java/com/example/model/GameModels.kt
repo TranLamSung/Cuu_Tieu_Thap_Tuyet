@@ -155,6 +155,20 @@ enum class MartialType(val displayName: String) {
     VO_KY("Võ Kỹ")
 }
 
+enum class MartialGrade(
+    val displayName: String,
+    val color: Color,
+    val maxRealm: MajorRealm
+) {
+    PHAM_HA("Phàm Phẩm Hạ", RarityPham, MajorRealm.PHAM_NHAN),
+    PHAM_TRUNG("Phàm Phẩm Trung", RarityPham, MajorRealm.MINH_KINH),
+    PHAM_THUONG("Phàm Phẩm Thượng", RarityPham, MajorRealm.MINH_KINH),
+    HOANG("Hoàng Phẩm", Color(0xFFB45309), MajorRealm.AM_KINH),
+    HUYEN("Huyền Phẩm", RarityHuyen, MajorRealm.TONG_SU),
+    DIA("Địa Phẩm", RarityDia, MajorRealm.HAU_THIEN),
+    THIEN("Thiên Phẩm", RarityThien, MajorRealm.TIEN_THIEN)
+}
+
 data class StatBlock(
     val strength: Int = 0,     // Sức Mạnh
     val vitality: Int = 0,     // Thể Chất
@@ -183,7 +197,14 @@ data class MartialArtDef(
     val hpRegenBonus: Double = 0.0,
     val staminaRegenBonus: Double = 0.0,
     val description: String,
-    val isSectStarter: Boolean = false
+    val isSectStarter: Boolean = false,
+    val grade: MartialGrade = when (rarity) {
+        ItemRarity.PHAM -> MartialGrade.PHAM_TRUNG
+        ItemRarity.LINH -> MartialGrade.HOANG
+        ItemRarity.HUYEN -> MartialGrade.HUYEN
+        ItemRarity.DIA -> MartialGrade.DIA
+        ItemRarity.THIEN -> MartialGrade.THIEN
+    }
 )
 
 data class OwnedMartialArt(
@@ -294,7 +315,9 @@ data class FoodDef(
     val priceCopper: Long,
     val hpRestore: Double,
     val staminaRestore: Double,
-    val description: String
+    val description: String,
+    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
+    val qiBloodGain: Double = 0.0
 )
 
 data class SeedDef(
@@ -348,7 +371,8 @@ data class BusinessDef(
     val priceCopper: Long,
     val incomePerMinuteCopper: Long,
     val maxLevel: Int = 10,
-    val description: String
+    val description: String,
+    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN
 ) {
     val incomePerSecCopper: Long
         get() = incomePerMinuteCopper / 60L
@@ -460,6 +484,7 @@ data class GameState(
     val hasJoinedSect: Boolean = false,
     val tuitionMonthsPaid: Int = 0,
     val tuitionCooldownSec: Double = 0.0,
+    val tuitionDebtMonths: Int = 0,
     val totalCopper: Long = 100L, // Khởi đầu 100 đồng
     val hp: Double = 100.0,
     val stamina: Double = 100.0,

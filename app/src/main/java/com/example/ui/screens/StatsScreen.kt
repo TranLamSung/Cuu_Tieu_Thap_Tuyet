@@ -163,17 +163,9 @@ fun StatsScreen(
         val isTight = availH < 520.dp
         val isTall = availH >= 565.dp
 
-        val outerVertPad = when {
-            isUltraTight -> 2.dp
-            isTight -> 4.dp
-            else -> 7.dp
-        }
-        val sectionGap = when {
-            isUltraTight -> 3.dp
-            isTight -> 5.dp
-            else -> 8.dp
-        }
-        val headerGap = if (isUltraTight) 1.dp else 2.dp
+        val outerVertPad = 2.dp
+        val sectionGap = 2.dp
+        val headerGap = 0.dp
         val statRowHeight = when {
             isUltraTight -> 19.dp
             isTight -> 21.dp
@@ -197,11 +189,7 @@ fun StatsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = outerVertPad),
-            verticalArrangement = if (isTall) {
-                Arrangement.SpaceBetween
-            } else {
-                Arrangement.spacedBy(sectionGap)
-            }
+            verticalArrangement = Arrangement.spacedBy(sectionGap)
         ) {
             // ==================== 1. NGŨ ĐẠI CĂN CỐT ====================
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -481,9 +469,7 @@ private fun CompactStatsSectionHeader(
 ) {
     val jade = JadeTheme.colors
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = if (compact) 0.5.dp else 1.5.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

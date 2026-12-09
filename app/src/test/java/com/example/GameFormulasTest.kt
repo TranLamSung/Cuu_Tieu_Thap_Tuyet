@@ -261,4 +261,47 @@ class GameFormulasTest {
         assertFalse(defaults[8].unlocked)
         assertEquals(1, defaults[0].soilLevel)
     }
+
+    @Test
+    fun martialGradeCapAndExpandedTownCatalog_workCorrectly() {
+        // Phàm Phẩm Hạ (Bát Đoạn Cẩm) supports up to Phàm Nhân -> blocks breaking through to Minh Kình
+        val phamHaState = GameState(
+            hasJoinedSect = true,
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
+            equippedVoKyIds = listOf("vk_bat_doan_cam"),
+            qiBlood = 150.0
+        )
+        assertEquals(MajorRealm.PHAM_NHAN, GameFormulas.maxSupportedRealmForEquippedMartial(phamHaState))
+        assertFalse(GameFormulas.breakthroughPreview(phamHaState).canBreakthrough)
+
+        // Switching/adding Phàm Phẩm Trung (Thanh Phong Thổ Nạp Quyết) unlocks Minh Kình breakthrough
+        val phamTrungState = phamHaState.copy(
+            ownedMartialArts = phamHaState.ownedMartialArts + ("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet")),
+            equippedCongPhapIds = listOf("cp_duong_sinh_quyet")
+        )
+        assertEquals(MajorRealm.MINH_KINH, GameFormulas.maxSupportedRealmForEquippedMartial(phamTrungState))
+        assertTrue(GameFormulas.breakthroughPreview(phamTrungState).canBreakthrough)
+
+        // Minh Kình Viên mãn requires Hoàng Phẩm+ to break into Ám Kình
+        val minhKinhBlocked = phamTrungState.copy(
+            majorRealm = MajorRealm.MINH_KINH,
+            subRealm = com.example.model.SubRealm.VIEN_MAN,
+            internalForce = 500.0
+        )
+        assertFalse(GameFormulas.breakthroughPreview(minhKinhBlocked).canBreakthrough)
+
+        val amKinhReady = minhKinhBlocked.copy(
+            ownedMartialArts = minhKinhBlocked.ownedMartialArts + ("cp_hoang_sa_am_kinh" to OwnedMartialArt("cp_hoang_sa_am_kinh")),
+            equippedCongPhapIds = listOf("cp_hoang_sa_am_kinh")
+        )
+        assertEquals(MajorRealm.AM_KINH, GameFormulas.maxSupportedRealmForEquippedMartial(amKinhReady))
+        assertTrue(GameFormulas.breakthroughPreview(amKinhReady).canBreakthrough)
+
+        // Monthly tuition & expanded catalogs sanity check
+        assertEquals(3_000L, GameCatalog.SECT_MONTHLY_TUITION_BASE)
+        assertEquals(3, GameCatalog.MAX_TUITION_DEBT_MONTHS)
+        assertTrue(GameCatalog.businesses.size >= 10)
+        assertTrue(GameCatalog.foods.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
+        assertTrue(GameCatalog.equipments.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
+    }
 }

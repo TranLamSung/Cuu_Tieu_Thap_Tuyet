@@ -341,46 +341,35 @@ internal fun PlotDetailDialog(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Header (tối giản — KHÔNG nút X)
+                    // Header 2 đầu: Trái = "Mẫu Đất X", Phải = "Cấp Y" (hoặc "Đang Khóa")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (plot.unlocked) {
-                                "Mẫu Đất ${plot.index + 1} • Cấp ${plot.soilLevel}/${GameCatalog.MAX_SOIL_LEVEL}"
-                            } else {
-                                "Mẫu Đất ${plot.index + 1} (Đang Khóa)"
-                            },
+                            text = "Mẫu Đất ${plot.index + 1}",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = WuxiaDisplayFamily,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            overflow = TextOverflow.Ellipsis
                         )
-                        if (plot.unlocked) {
-                            Surface(
-                                color = tierVisual.outerColor.copy(alpha = 0.16f),
-                                shape = RectangleShape,
-                                border = BorderStroke(0.9.dp, tierVisual.outerColor)
-                            ) {
-                                Text(
-                                    text = if (plot.soilLevel >= GameCatalog.MAX_SOIL_LEVEL) "TỬ KIM" else tierVisual.tierName.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = WuxiaMonoFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp,
-                                        lineHeight = 13.sp
-                                    ),
-                                    color = if (tierVisual.isPurpleGold) Color(0xFFC084FC) else tierVisual.outerColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = if (plot.unlocked) "Cấp ${plot.soilLevel}" else "Đang Khóa",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (plot.unlocked) {
+                                if (tierVisual.isPurpleGold) Color(0xFFC084FC) else tierVisual.outerColor
+                            } else {
+                                jade.inkMuted
+                            },
+                            maxLines = 1
+                        )
                     }
 
                     if (!plot.unlocked) {
@@ -451,22 +440,6 @@ internal fun PlotDetailDialog(
                                 modifier = Modifier.padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Tốc độ mọc: +$speedPct%  •  Sản lượng: +$yieldBonus",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = WuxiaMonoFamily,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 11.sp,
-                                            lineHeight = 15.sp
-                                        ),
-                                        color = jade.statusSuccess
-                                    )
-                                }
 
                                 if (plot.soilLevel < GameCatalog.MAX_SOIL_LEVEL) {
                                     Row(
@@ -556,13 +529,10 @@ internal fun PlotDetailDialog(
                                         }
                                     }
 
-                                    // Tooltip xem trước quyền lợi cấp tiếp theo
+                                    // Tooltip xem trước quyền lợi cấp tiếp theo (tối giản 2 dòng)
                                     AnimatedVisibility(visible = showUpgradePreview) {
                                         val nextSpeed = GameCatalog.soilSpeedBonusPercent(nextLevel)
                                         val nextYield = GameCatalog.soilYieldBonus(nextLevel)
-                                        val unlockedSeed = GameCatalog.seedUnlockedAtSoilLevel(nextLevel)
-                                        val nextTier = soilTierVisual(nextLevel, unlocked = true)
-                                        val tierChanged = nextTier.tierName != tierVisual.tierName
 
                                         Surface(
                                             color = jade.cardElevated,
@@ -574,57 +544,32 @@ internal fun PlotDetailDialog(
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(9.dp),
-                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Text(
-                                                    text = "Quyền lợi khi lên Đất Cấp $nextLevel:",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 11.sp
+                                                    text = if (nextYield > yieldBonus) {
+                                                        "Thưởng sản lượng: +$yieldBonus → +$nextYield"
+                                                    } else {
+                                                        "Thưởng sản lượng: +$nextYield"
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = WuxiaMonoFamily,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 11.sp,
+                                                        lineHeight = 15.sp
                                                     ),
-                                                    color = jade.coinGold
+                                                    color = jade.statusSuccess
                                                 )
                                                 Text(
-                                                    text = "• Tốc độ sinh trưởng: +$speedPct% ➔ +$nextSpeed% (+15%)",
+                                                    text = "Tốc độ sinh trưởng: +$speedPct% → $nextSpeed%",
                                                     style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontSize = 10.5.sp,
-                                                        lineHeight = 14.5.sp
+                                                        fontFamily = WuxiaMonoFamily,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 11.sp,
+                                                        lineHeight = 15.sp
                                                     ),
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
-                                                Text(
-                                                    text = if (nextYield > yieldBonus) {
-                                                        "• Thưởng sản lượng: +$yieldBonus ➔ +$nextYield linh dược/ô"
-                                                    } else {
-                                                        "• Thưởng sản lượng: giữ +$yieldBonus (tăng tiếp ở mốc C4 / C7 / C10)"
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontSize = 10.5.sp,
-                                                        lineHeight = 14.5.sp
-                                                    ),
-                                                    color = if (nextYield > yieldBonus) jade.statusSuccess else jade.inkMuted
-                                                )
-                                                if (unlockedSeed != null) {
-                                                    Text(
-                                                        text = "• Mở khóa hạt giống: ${unlockedSeed.name} (${unlockedSeed.rarity.displayName}) — ${buildSeedEffectSummary(unlockedSeed)}",
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontSize = 10.5.sp,
-                                                            lineHeight = 14.5.sp
-                                                        ),
-                                                        color = unlockedSeed.rarity.color
-                                                    )
-                                                }
-                                                if (tierChanged) {
-                                                    Text(
-                                                        text = "• Đột phá sắc đất: chuyển viền ${nextTier.tierName}!",
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontWeight = FontWeight.Bold,
-                                                            fontSize = 10.5.sp,
-                                                            lineHeight = 14.5.sp
-                                                        ),
-                                                        color = jade.coinGold
-                                                    )
-                                                }
                                             }
                                         }
                                     }

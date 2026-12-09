@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -75,6 +77,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.model.AutoCultivatePack
 import com.example.model.BreakthroughPreview
@@ -900,7 +904,7 @@ fun FloatingQiAuraCanvas(
                 useCenter = false,
                 topLeft = Offset(cx - baseRadius * 1.07f, haloY - baseRadius * 1.07f),
                 size = Size(baseRadius * 2.14f, baseRadius * 2.14f),
-                style = Stroke(width = 5f, cap = StrokeCap.Round)
+                style = Stroke(width = 5f, cap = StrokeCap.Butt)
             )
 
             // Orbiting qi orbs
@@ -1122,134 +1126,198 @@ fun BreakthroughDialog(
 fun AutoCultivateDialog(
     totalCopper: Long,
     remainingSec: Double,
+    hp: Double,
+    isQiBloodUnlocked: Boolean,
+    hitQiCap: Boolean,
+    onSeclusionTrain: () -> Unit,
     onBuyPack: (AutoCultivatePack) -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
-    val goldBalance = GameFormulas.splitCurrency(totalCopper).gold
+    val canTrainNow = isQiBloodUnlocked && !hitQiCap && hp >= 99.0
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RectangleShape,
-        title = {
-            Text(
-                text = "Bế Quan Tu Luyện",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Tiêu tốn Vàng để kích hoạt Tụ Linh Trận, tự động hành chu thiên 9 giây liên tục khi đủ Thể Lực (1 Vàng = 60 giây).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
                 )
-                Surface(
-                    color = jade.softSky,
-                    shape = RectangleShape,
-                    border = BorderStroke(0.8.dp, jade.borderSubtle)
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .ancientDoubleFrame(
+                        outerColor = jade.borderBright,
+                        innerColor = jade.borderBright.copy(alpha = 0.28f),
+                        cornerAccentColor = jade.accentText,
+                        outerWidth = 1.3.dp,
+                        inset = 3.5.dp,
+                        cornerLength = 9.dp
+                    )
+                    .testTag("auto_cultivate_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Hiện có:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            GoldIngotIcon(size = 15.dp)
+                        Text(
+                            text = "Bế Quan Tu Luyện",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (remainingSec > 0.0) {
                             Text(
-                                text = "$goldBalance",
-                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
-                                color = jade.coinGold
+                                text = GameFormulas.formatDuration(remainingSec),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = jade.accentText
                             )
-                            if (remainingSec > 0.0) {
+                        }
+                    }
+
+                    // Cơ chế Bế Quan rèn luyện: -99 Sinh Lực -> +1 Khí Huyết
+                    Surface(
+                        color = if (canTrainNow) jade.softSky else jade.progressTrack.copy(alpha = 0.65f),
+                        shape = RectangleShape,
+                        border = BorderStroke(
+                            1.dp,
+                            if (canTrainNow) jade.borderBright else jade.borderSubtle
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onSeclusionTrain)
+                            .testTag("seclusion_train_button")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "• Còn ${GameFormulas.formatDuration(remainingSec)}",
+                                    text = "Bế Quan Rèn Luyện",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (canTrainNow) jade.accentText else jade.inkMuted
+                                )
+                                Text(
+                                    text = when {
+                                        hitQiCap -> "Khí Huyết đã đạt cực hạn 999"
+                                        else -> "-99 Sinh Lực  →  +1 Khí Huyết"
+                                    },
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                    color = jade.accentText
+                                    color = if (canTrainNow) MaterialTheme.colorScheme.onSurface else jade.inkMuted
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .background(if (canTrainNow) jade.glowStart else jade.inkMuted.copy(alpha = 0.25f))
+                                    .border(
+                                        0.75.dp,
+                                        if (canTrainNow) jade.glowEnd else Color.Transparent,
+                                        RectangleShape
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Rèn Luyện",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (canTrainNow) jade.onGlowText else jade.inkMuted
                                 )
                             }
                         }
                     }
-                }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GameCatalog.autoCultivatePacks.forEach { pack ->
-                        val affordable = totalCopper >= pack.copperCost
-                        Surface(
-                            color = if (affordable) jade.cardElevated else jade.progressTrack.copy(alpha = 0.6f),
-                            shape = RectangleShape,
-                            border = BorderStroke(
-                                0.9.dp,
-                                if (affordable) jade.borderBright.copy(alpha = 0.70f) else jade.borderSubtle
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = affordable) { onBuyPack(pack) }
-                                .testTag("auto_pack_${pack.goldCost}g")
-                        ) {
-                            Row(
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GameCatalog.autoCultivatePacks.forEach { pack ->
+                            val affordable = totalCopper >= pack.copperCost
+                            Surface(
+                                color = if (affordable) jade.cardElevated else jade.progressTrack.copy(alpha = 0.6f),
+                                shape = RectangleShape,
+                                border = BorderStroke(
+                                    0.9.dp,
+                                    if (affordable) jade.borderBright.copy(alpha = 0.70f) else jade.borderSubtle
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clickable(enabled = affordable) { onBuyPack(pack) }
+                                    .testTag("auto_pack_${pack.goldCost}g")
                             ) {
-                                Column {
-                                    Text(
-                                        text = "Bế quan ${pack.label}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (affordable) MaterialTheme.colorScheme.onSurface else jade.inkMuted
-                                    )
-                                    Text(
-                                        text = "Tự động vận chuyển chu thiên liên tục",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = jade.inkMuted
-                                    )
-                                }
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .background(if (affordable) jade.goldBtnStart else jade.inkMuted.copy(alpha = 0.25f))
-                                        .border(0.7.dp, if (affordable) jade.goldBtnEnd else Color.Transparent, RectangleShape)
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    GoldIngotIcon(size = 13.dp)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "${pack.goldCost}",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = WuxiaMonoFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (affordable) jade.goldBtnText else jade.inkMuted
-                                    )
+                                    Column {
+                                        Text(
+                                            text = "Bế quan ${pack.label}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (affordable) MaterialTheme.colorScheme.onSurface else jade.inkMuted
+                                        )
+                                        Text(
+                                            text = "Tự động rèn luyện (-99 Sinh Lực → +1 Khí Huyết)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = jade.inkMuted
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .background(if (affordable) jade.goldBtnStart else jade.inkMuted.copy(alpha = 0.25f))
+                                            .border(0.7.dp, if (affordable) jade.goldBtnEnd else Color.Transparent, RectangleShape)
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        GoldIngotIcon(size = 13.dp)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "${pack.goldCost}",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = if (affordable) jade.goldBtnText else jade.inkMuted
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-
-                if (goldBalance == 0L) {
-                    Text(
-                        text = "Mẹo: 1.000 Bạc = 1 Vàng. Tích lũy qua Sản Nghiệp và Thương Thị tại Phường Thị.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = jade.inkMuted
-                    )
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss, shape = RectangleShape) {
-                Text("Đóng", color = jade.accentText)
             }
         }
-    )
+    }
 }
 
 @Composable

@@ -87,8 +87,6 @@ fun FarmScreen(
     var showWarehouseDialog by remember { mutableStateOf(false) }
     var activePlotIndex by remember { mutableStateOf<Int?>(null) }
 
-    val unlockedCount = remember(state.plots) { state.plots.count { it.unlocked } }
-    val totalPlots = state.plots.size
     val readyCount = remember(state.plots) {
         state.plots.count { plot ->
             val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
@@ -163,16 +161,6 @@ fun FarmScreen(
                         maxLines = 1
                     )
                 }
-                Text(
-                    text = "$unlockedCount/$totalPlots ô đã mở",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontSize = if (isTight) 9.8.sp else 10.5.sp,
-                        lineHeight = 14.sp
-                    ),
-                    color = jade.accentText,
-                    maxLines = 1
-                )
             }
 
             // 2. Lưới 9 Ô Vuông Mẫu Đất (3×3) — sạch mặt ô, viền dày phân 4 tầng màu cấp 1–10

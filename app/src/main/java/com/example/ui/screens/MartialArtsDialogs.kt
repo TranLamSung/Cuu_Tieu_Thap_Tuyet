@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -258,25 +260,38 @@ internal fun MartialSelectionPopup(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
                 .padding(horizontal = 12.dp, vertical = 20.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Fixed scrollable viewport height so the dialog never jumps/expands across manual counts
-            val fixedListHeight = if (maxHeight != Dp.Infinity) {
-                (maxHeight * 0.56f).coerceIn(280.dp, 420.dp)
+            val twoCardListHeight = if (maxHeight != Dp.Infinity) {
+                164.dp.coerceAtMost((maxHeight * 0.50f).coerceAtLeast(140.dp))
             } else {
-                360.dp
+                164.dp
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 460.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
                     .background(MaterialTheme.colorScheme.surface, RectangleShape)
                     .ancientDoubleFrame(
                         outerColor = jade.borderBright,
@@ -290,178 +305,197 @@ internal fun MartialSelectionPopup(
                     .testTag("martial_picker_dialog")
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (targetType == MartialType.CONG_PHAP) {
-                                    "Chọn Tâm Pháp Chủ Tu"
-                                } else {
-                                    "Chọn Võ Kỹ Chủ Tu"
-                                },
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = WuxiaDisplayFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    lineHeight = 26.sp
-                                ),
-                                color = jade.accentText
-                            )
-                            Text(
-                                text = "Hiển thị bí tịch đã sở hữu & chưa đạt Viên Mãn (${candidates.size})",
-                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
-                                color = jade.inkMuted
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        SharpDialogCloseButton(onClick = onDismiss)
+                    // Header (tối giản — không nút X, chạm vùng tối bên ngoài để đóng)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = if (targetType == MartialType.CONG_PHAP) {
+                                "Chọn Tâm Pháp Chủ Tu"
+                            } else {
+                                "Chọn Võ Kỹ Chủ Tu"
+                            },
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 26.sp
+                            ),
+                            color = jade.accentText
+                        )
+                        Text(
+                            text = "Hiển thị bí tịch đã sở hữu & chưa đạt Viên Mãn (${candidates.size})",
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
+                            color = jade.inkMuted
+                        )
                     }
 
                     HorizontalDivider(color = jade.borderBright.copy(alpha = 0.28f), thickness = 0.9.dp)
 
-                    // Fixed-height body container with vertical scroll
-                    if (candidates.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(fixedListHeight)
-                                .background(jade.progressTrack.copy(alpha = 0.50f), RectangleShape)
-                                .border(0.8.dp, jade.borderSubtle, RectangleShape)
-                                .padding(20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    when {
+                        candidates.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight()
+                                    .background(jade.progressTrack.copy(alpha = 0.50f), RectangleShape)
+                                    .border(0.8.dp, jade.borderSubtle, RectangleShape)
+                                    .padding(20.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AutoStories,
-                                    contentDescription = null,
-                                    tint = jade.inkMuted,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Text(
-                                    text = "Chưa có ${targetType.displayName} chưa Viên Mãn",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = WuxiaDisplayFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        lineHeight = 22.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = "Hãy ghé Tàng Thư Các (Thanh Khê Thành) để thỉnh thêm bí tịch mới.",
-                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                                    color = jade.inkMuted,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                JadeGlowButton(
-                                    text = "Đến Tàng Thư Các",
-                                    onClick = onGoToShop,
-                                    minHeight = 46.dp,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoStories,
+                                        contentDescription = null,
+                                        tint = jade.inkMuted,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Text(
+                                        text = "Chưa có ${targetType.displayName} chưa Viên Mãn",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = WuxiaDisplayFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            lineHeight = 22.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Hãy ghé Tàng Thư Các (Thanh Khê Thành) để thỉnh thêm bí tịch mới.",
+                                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                                        color = jade.inkMuted,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    JadeGlowButton(
+                                        text = "Đến Tàng Thư Các",
+                                        onClick = onGoToShop,
+                                        minHeight = 46.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(fixedListHeight)
-                                .sharpVerticalScrollbar(
-                                    listState = listState,
-                                    trackColor = jade.borderSubtle.copy(alpha = 0.45f),
-                                    thumbColor = jade.accentText.copy(alpha = 0.72f)
-                                ),
-                            contentPadding = PaddingValues(end = 6.dp, top = 2.dp, bottom = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(candidates, key = { it.first.id }) { (def, owned) ->
-                                val stage = GameFormulas.masteryStage(owned.masteryXp)
-                                val isEquipped = def.id == currentEquippedId
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(
-                                            if (isEquipped) jade.cardElevated else jade.cardBottom,
-                                            RectangleShape
-                                        )
-                                        .border(
-                                            width = if (isEquipped) 1.25.dp else 0.85.dp,
-                                            color = if (isEquipped) jade.glowEnd else def.rarity.color.copy(alpha = 0.58f),
-                                            shape = RectangleShape
-                                        )
-                                        .clickable { onSelectManual(def.id) }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                                        .testTag("pick_manual_${def.id}")
-                                ) {
-                                    // Clean 2-row card: Row 1 = Name + Rarity Badge (+ Đang tu), Row 2 = Mastery Progress Bar
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = def.name,
-                                                style = MaterialTheme.typography.titleSmall.copy(
-                                                    fontFamily = WuxiaDisplayFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    lineHeight = 19.sp
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .padding(vertical = 1.dp)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                RarityBadge(rarity = def.rarity)
-                                                if (isEquipped) {
-                                                    Text(
-                                                        text = "Đang tu",
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontWeight = FontWeight.Bold,
-                                                            fontSize = 9.5.sp,
-                                                            lineHeight = 14.sp
-                                                        ),
-                                                        color = jade.accentText,
-                                                        modifier = Modifier
-                                                            .border(0.8.dp, jade.accentText, RectangleShape)
-                                                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
 
-                                        MasteryStageProgressBar(
-                                            progress = (owned.masteryXp / GameFormulas.MASTERY_MAX_XP)
-                                                .toFloat()
-                                                .coerceIn(0f, 1f),
-                                            accentColor = def.rarity.color,
-                                            stageLabel = "${stage.label} (${stage.percentTotal}%)",
-                                            valueLabel = "${GameFormulas.formatDecimal(owned.masteryXp, 0)}/1000",
-                                            height = 22.dp
-                                        )
-                                    }
+                        candidates.size == 1 -> {
+                            val (def, owned) = candidates.first()
+                            MartialPickerCandidateCard(
+                                def = def,
+                                owned = owned,
+                                isEquipped = def.id == currentEquippedId,
+                                onClick = { onSelectManual(def.id) }
+                            )
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(twoCardListHeight)
+                                    .sharpVerticalScrollbar(
+                                        listState = listState,
+                                        trackColor = jade.borderSubtle.copy(alpha = 0.45f),
+                                        thumbColor = jade.accentText.copy(alpha = 0.72f)
+                                    ),
+                                contentPadding = PaddingValues(end = 6.dp, top = 2.dp, bottom = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(candidates, key = { it.first.id }) { (def, owned) ->
+                                    MartialPickerCandidateCard(
+                                        def = def,
+                                        owned = owned,
+                                        isEquipped = def.id == currentEquippedId,
+                                        onClick = { onSelectManual(def.id) }
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MartialPickerCandidateCard(
+    def: MartialArtDef,
+    owned: OwnedMartialArt,
+    isEquipped: Boolean,
+    onClick: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val stage = GameFormulas.masteryStage(owned.masteryXp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (isEquipped) jade.cardElevated else jade.cardBottom,
+                RectangleShape
+            )
+            .border(
+                width = if (isEquipped) 1.25.dp else 0.85.dp,
+                color = if (isEquipped) jade.glowEnd else def.rarity.color.copy(alpha = 0.58f),
+                shape = RectangleShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("pick_manual_${def.id}")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = def.name,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 1.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RarityBadge(rarity = def.rarity)
+                    if (isEquipped) {
+                        Text(
+                            text = "Đang tu",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.5.sp,
+                                lineHeight = 14.sp
+                            ),
+                            color = jade.accentText,
+                            modifier = Modifier
+                                .border(0.8.dp, jade.accentText, RectangleShape)
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            MasteryStageProgressBar(
+                progress = (owned.masteryXp / GameFormulas.MASTERY_MAX_XP)
+                    .toFloat()
+                    .coerceIn(0f, 1f),
+                accentColor = def.rarity.color,
+                stageLabel = "${stage.label} (${stage.percentTotal}%)",
+                valueLabel = "${GameFormulas.formatDecimal(owned.masteryXp, 0)}/1000",
+                height = 22.dp
+            )
         }
     }
 }

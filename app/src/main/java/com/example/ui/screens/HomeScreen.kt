@@ -82,7 +82,6 @@ import com.example.ui.components.RegionSealDiamond
 import com.example.ui.components.SeclusionSealIcon
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.formatClassicalRealmTitle
-import com.example.ui.components.primaryCultivationActionLabel
 import com.example.ui.theme.InternalForceStart
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.QiBloodEnd
@@ -154,15 +153,6 @@ fun HomeScreen(
         R.drawable.img_cultivator_ink_light_1796694716548
     }
 
-    val elapsedDisplay = if (state.isCultivating) {
-        GameFormulas.formatDecimal(
-            state.cycleElapsedSec.coerceIn(0.0, GameCatalog.CHU_THIEN_DURATION_SEC),
-            1
-        )
-    } else {
-        "0.0"
-    }
-
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val compactVertical = maxHeight < 340.dp
 
@@ -200,7 +190,6 @@ fun HomeScreen(
             val hasAutoTime = state.autoCultivateRemainingSec > 0.0
             val autoSecondsLeft = ceil(state.autoCultivateRemainingSec).toInt()
             val autoTimeLabel = formatAutoCountdown(autoSecondsLeft)
-            val primaryLabel = primaryCultivationActionLabel(state.majorRealm)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Top Row (2 sharp square buttons side-by-side)
@@ -208,18 +197,10 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    // Left Button: Dynamic label by realm (`Rèn Thể` / `Vận Công` / `Vận Kình` / `Chu Thiên`) + stamina cost
+                    // Left Button: Shows ONLY "Vận Công" (stamina cost shown via floating text upon completion)
                     JadeGlowButton(
-                        text = when {
-                            hitQiCap -> "Cực Hạn"
-                            else -> primaryLabel
-                        },
-                        subtitle = when {
-                            isLocked -> "-${GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)} Thể Lực"
-                            state.isCultivating -> "${elapsedDisplay}s / 9.0s"
-                            hitQiCap -> "Sẵn sàng đột phá"
-                            else -> "-${GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)} Thể Lực"
-                        },
+                        text = "Vận Công",
+                        subtitle = null,
                         iconContent = { tint ->
                             ActionQiIcon(
                                 majorRealm = state.majorRealm,
@@ -690,63 +671,94 @@ private fun ChuThienCircularProgressRing(
             style = Stroke(width = 1.dp.toPx())
         )
 
-        // 4. Recessed circular progress track
-        drawCircle(
-            color = trackColor,
-            radius = ringRadius,
-            center = Offset(cx, cy),
-            style = Stroke(width = ringStroke)
-        )
+        // 4 & 5. 9 distinct separated progress segments (1 segment = 1 second of 9s Chu Thiên)
+        val segmentCount = 9
+        val slotAngle = 360f / segmentCount
+        val gapAngle = 7f
+        val segmentSweep = slotAngle - gapAngle
+        val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
+        val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
+        val progressSegments = (animatedProgress * segmentCount).coerceIn(0f, segmentCount.toFloat())
 
-        // 5. Soft glowing circular progress arc
-        val sweep = (animatedProgress * 360f).coerceIn(0f, 360f)
-        if (!isLocked && isCultivating && sweep > 0.5f) {
-            val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
-            val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
+        for (i in 0 until segmentCount) {
+            val segStartAngle = -90f + (gapAngle / 2f) + (i * slotAngle)
 
-            // Wide translucent glow layer beneath the main stroke
+            // Recessed track segment
             drawArc(
-                color = ringPrimary.copy(alpha = (if (jade.isDark) 0.42f else 0.30f) * glowPulse),
-                startAngle = -90f,
-                sweepAngle = sweep,
+                color = trackColor,
+                startAngle = segStartAngle,
+                sweepAngle = segmentSweep,
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = ringStroke * 2.15f, cap = StrokeCap.Round)
+                style = Stroke(width = ringStroke, cap = StrokeCap.Butt)
             )
-
-            // Crisp luminous primary arc
+            // Subtle inner/outer segment definition edge so 9 segments stand out crisply
             drawArc(
-                brush = Brush.sweepGradient(
-                    0.0f to ringSecondary,
-                    0.5f to ringPrimary,
-                    1.0f to ringSecondary,
-                    center = Offset(cx, cy)
-                ),
-                startAngle = -90f,
-                sweepAngle = sweep,
+                color = hairlineColor.copy(alpha = 0.42f),
+                startAngle = segStartAngle,
+                sweepAngle = segmentSweep,
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = ringStroke, cap = StrokeCap.Round)
+                style = Stroke(width = 0.8.dp.toPx(), cap = StrokeCap.Butt)
             )
 
-            // Glowing leading qi-spark orb orbiting at the arc's head
-            val tipRad = (-90.0 + sweep) * PI / 180.0
+            // Active luminous segment fill
+            if (!isLocked && isCultivating) {
+                val segFill = (progressSegments - i).coerceIn(0f, 1f)
+                if (segFill > 0.005f) {
+                    val fillSweep = segmentSweep * segFill
+
+                    // Translucent ambient glow beneath active segment
+                    drawArc(
+                        color = ringPrimary.copy(alpha = (if (jade.isDark) 0.42f else 0.30f) * glowPulse),
+                        startAngle = segStartAngle,
+                        sweepAngle = fillSweep,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = ringStroke * 2.0f, cap = StrokeCap.Butt)
+                    )
+
+                    // Crisp luminous primary segment
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            0.0f to ringSecondary,
+                            0.5f to ringPrimary,
+                            1.0f to ringSecondary,
+                            center = Offset(cx, cy)
+                        ),
+                        startAngle = segStartAngle,
+                        sweepAngle = fillSweep,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = ringStroke, cap = StrokeCap.Butt)
+                    )
+                }
+            }
+        }
+
+        // Leading qi-spark at active tip while cultivating, or quiet breathing crown dot when idle
+        if (!isLocked && isCultivating && progressSegments > 0.02f) {
+            val activeIdx = (progressSegments.toInt()).coerceIn(0, segmentCount - 1)
+            val activeFrac = (progressSegments - activeIdx).coerceIn(0f, 1f)
+            val tipDeg = -90.0 + (gapAngle / 2.0) + (activeIdx * slotAngle) + (segmentSweep * activeFrac)
+            val tipRad = tipDeg * PI / 180.0
             val tx = cx + (cos(tipRad) * ringRadius).toFloat()
             val ty = cy + (sin(tipRad) * ringRadius).toFloat()
             drawCircle(
                 color = ringPrimary.copy(alpha = 0.38f * glowPulse),
-                radius = ringStroke * 1.45f,
+                radius = ringStroke * 1.4f,
                 center = Offset(tx, ty)
             )
             drawCircle(
                 color = Color.White.copy(alpha = 0.95f),
-                radius = ringStroke * 0.55f,
+                radius = ringStroke * 0.52f,
                 center = Offset(tx, ty)
             )
         } else if (!isLocked) {
-            // Subtle quiet breathing crown dot at 12 o'clock when idle
             drawCircle(
                 color = ringPrimary.copy(alpha = 0.55f * glowPulse),
                 radius = 2.6.dp.toPx(),

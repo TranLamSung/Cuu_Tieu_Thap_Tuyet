@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.Button
@@ -38,6 +37,7 @@ import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
+import com.example.model.MartialGrade
 import com.example.model.MartialType
 import com.example.ui.components.GlowingProgressBar
 import com.example.ui.components.JadeCard
@@ -64,18 +64,21 @@ fun LazyListScope.manualShopItems(
             FilterChip(
                 selected = filterType == null,
                 onClick = { onSelectFilter(null) },
+                shape = RectangleShape,
                 label = { Text("Tất cả") },
                 colors = chipColors
             )
             FilterChip(
                 selected = filterType == MartialType.CONG_PHAP,
                 onClick = { onSelectFilter(MartialType.CONG_PHAP) },
+                shape = RectangleShape,
                 label = { Text("Công Pháp") },
                 colors = chipColors
             )
             FilterChip(
                 selected = filterType == MartialType.VO_KY,
                 onClick = { onSelectFilter(MartialType.VO_KY) },
+                shape = RectangleShape,
                 label = { Text("Võ Kỹ") },
                 colors = chipColors
             )
@@ -93,7 +96,7 @@ fun LazyListScope.manualShopItems(
         val canAfford = state.totalCopper >= def.priceCopper
 
         JadeCard(
-            borderColor = def.rarity.color.copy(alpha = if (owned) 0.7f else 0.4f),
+            borderColor = def.grade.color.copy(alpha = if (owned) 0.7f else 0.4f),
             contentPadding = PaddingValues(13.dp)
         ) {
             Row(
@@ -103,8 +106,8 @@ fun LazyListScope.manualShopItems(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RarityBadge(def.rarity)
-                        Surface(color = jade.cardElevated, shape = RoundedCornerShape(0.dp)) {
+                        MartialGradeBadge(def.grade)
+                        Surface(color = jade.cardElevated, shape = RectangleShape) {
                             Text(
                                 text = def.type.displayName,
                                 style = MaterialTheme.typography.labelSmall,
@@ -127,6 +130,7 @@ fun LazyListScope.manualShopItems(
                     Button(
                         onClick = { onBuyMartialArt(def.id) },
                         enabled = realmOk && canAfford,
+                        shape = RectangleShape,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = jade.glowStart,
@@ -159,12 +163,33 @@ fun LazyListScope.manualShopItems(
                     color = if (canAfford || owned) jade.coinGold else jade.statusDanger
                 )
                 Text(
-                    text = "Yêu cầu: ${def.minRealm.displayName}",
+                    text = "Luyện tới: ${def.grade.maxRealm.displayName} • Mở: ${def.minRealm.displayName}",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (realmOk) jade.inkMuted else jade.statusDanger
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MartialGradeBadge(grade: MartialGrade) {
+    val jade = JadeTheme.colors
+    Surface(
+        color = grade.color.copy(alpha = if (jade.isDark) 0.18f else 0.11f),
+        shape = RectangleShape,
+        border = BorderStroke(0.8.dp, grade.color.copy(alpha = 0.70f))
+    ) {
+        Text(
+            text = grade.displayName,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.3.sp
+            ),
+            color = grade.color,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
     }
 }
 
@@ -217,6 +242,7 @@ fun LazyListScope.alchemyShopItems(
                     if (ownedQty > 0) {
                         OutlinedButton(
                             onClick = { onUseConsumable(pill.id) },
+                            shape = RectangleShape,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             border = BorderStroke(0.9.dp, jade.statusSuccess),
                             modifier = Modifier.testTag("use_pill_${pill.id}")
@@ -227,6 +253,7 @@ fun LazyListScope.alchemyShopItems(
                     OutlinedButton(
                         onClick = { onBuyConsumable(pill.id, 5) },
                         enabled = canBuy5,
+                        shape = RectangleShape,
                         contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
                         border = BorderStroke(0.8.dp, if (canBuy5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f))
                     ) {
@@ -235,6 +262,7 @@ fun LazyListScope.alchemyShopItems(
                     Button(
                         onClick = { onBuyConsumable(pill.id, 1) },
                         enabled = canBuy1,
+                        shape = RectangleShape,
                         contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = jade.glowStart,
@@ -343,7 +371,7 @@ fun LazyListScope.equipmentShopItems(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         RarityBadge(eq.rarity)
-                        Surface(color = jade.cardElevated, shape = RoundedCornerShape(0.dp)) {
+                        Surface(color = jade.cardElevated, shape = RectangleShape) {
                             Text(
                                 text = eq.slot.displayName,
                                 style = MaterialTheme.typography.labelSmall,
@@ -368,6 +396,7 @@ fun LazyListScope.equipmentShopItems(
                     Button(
                         onClick = { onBuyEquipment(eq.id) },
                         enabled = realmOk && canAfford,
+                        shape = RectangleShape,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = jade.glowStart,

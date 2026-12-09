@@ -22,14 +22,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,19 +53,24 @@ import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MartialType
+import com.example.model.RealmResourceType
 import com.example.model.TownBuilding
+import com.example.ui.components.CopperCoinIcon
 import com.example.ui.components.GlowingProgressBar
+import com.example.ui.components.GoldIngotIcon
 import com.example.ui.components.JadeCard
 import com.example.ui.components.JadeGlowButton
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.SectionHeader
+import com.example.ui.components.SilverIngotIcon
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 import kotlin.math.floor
 
 /**
  * Tab 5 [Địa Đồ]:
- * Single-sheet ancient ink-wash world map with [Thanh Khê Thành] (7 buildings)
- * and [Thôn Thanh Khê] (Tiểu Viện & Làm Thuê Thôn), plus sharp square detail views.
+ * Single-sheet ancient ink-wash world map with [Thanh Khê Thành] and [Thôn Thanh Khê],
+ * plus minimalist 100% angular detail views.
  */
 @Composable
 fun TownScreen(
@@ -146,39 +152,52 @@ private fun TownBuildingDetailScreen(
     val jade = JadeTheme.colors
     var martialFilter by remember { mutableStateOf<MartialType?>(null) }
     var eqFilter by remember { mutableStateOf<EquipmentSlot?>(null) }
-    var marketModeSell by remember { mutableStateOf(true) }
+    // Thương Thị defaults to Mua Hạt Giống first
+    var marketModeSell by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Detail Top Bar
+        // Minimalist Top Bar: compact "Quay Lại" at top-left + concise location title only
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(jade.headerSurface)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.testTag("town_detail_back")
+            Surface(
+                color = jade.cardElevated,
+                shape = RectangleShape,
+                border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.65f)),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clickable(onClick = onBack)
+                    .testTag("town_detail_back")
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_back),
-                    tint = jade.accentText
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = jade.accentText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Quay Lại",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = jade.accentText
+                    )
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = building.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = jade.accentText
-                )
-                Text(
-                    text = building.subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = jade.inkMuted
-                )
-            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = building.title,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = jade.accentText,
+                modifier = Modifier.weight(1f)
+            )
         }
         Box(
             modifier = Modifier
@@ -203,30 +222,47 @@ private fun TownBuildingDetailScreen(
                             contentPadding = PaddingValues(15.dp)
                         ) {
                             Text(
-                                text = "Thanh Vân Võ Quán — Lễ Nhập Môn",
-                                style = MaterialTheme.typography.titleMedium,
+                                text = "Thanh Vân Võ Quán",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = jade.coinGold
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Nộp 10 Bạc (10.000 Đồng) bái sư nhập môn, lập tức truyền thụ võ kỹ Bát Đoạn Cẩm (Phàm Phẩm) và khai mở thanh Khí Huyết ở mức 100.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "Truyền thụ Bát Đoạn Cẩm, khai mở Khí Huyết và thu học phí tháng đầu tiên khi nhập môn.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.height(10.dp))
                             if (state.hasJoinedSect) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = jade.statusSuccess, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Đã nhập môn đệ tử chính thức • Khí Huyết đã mở khóa",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = jade.statusSuccess
-                                    )
+                                Surface(
+                                    color = jade.statusSuccess.copy(alpha = if (jade.isDark) 0.16f else 0.10f),
+                                    shape = RectangleShape,
+                                    border = BorderStroke(0.9.dp, jade.statusSuccess.copy(alpha = 0.65f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("martial_hall_joined_badge")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = null,
+                                            tint = jade.statusSuccess,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = "Đã Nhập Môn",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = jade.statusSuccess
+                                        )
+                                    }
                                 }
                             } else {
                                 JadeGlowButton(
-                                    text = "Nộp 10 Bạc Nhập Môn",
+                                    text = "Nộp 10 bạc nhập môn",
                                     subtitle = if (canJoin) "Đủ bạc — Khai mở Khí Huyết" else "Hiện có ${GameFormulas.formatCurrencyCompact(state.totalCopper)}",
                                     enabled = canJoin,
                                     accentStart = jade.coinGold,
@@ -241,53 +277,119 @@ private fun TownBuildingDetailScreen(
                     }
 
                     item {
-                        val tuition = GameCatalog.monthlyTuitionCost(state.majorRealm)
-                        val cdReady = state.tuitionCooldownSec <= 0.0
-                        val canPay = state.hasJoinedSect && cdReady && state.totalCopper >= tuition
-                        JadeCard(contentPadding = PaddingValues(15.dp)) {
+                        val hasDebt = state.tuitionDebtMonths > 0
+                        JadeCard(
+                            highlighted = hasDebt,
+                            borderColor = if (hasDebt) jade.statusDanger.copy(alpha = 0.8f) else jade.borderBright.copy(alpha = 0.4f),
+                            contentPadding = PaddingValues(15.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Học Phí Tháng (Lĩnh Tài Nguyên)",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text = "Học Phí Hàng Tháng",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = jade.accentText
                                 )
                                 Text(
-                                    text = "Đã đóng: ${state.tuitionMonthsPaid} tháng",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                    color = jade.inkMuted
+                                    text = "3 Bạc / tháng",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = WuxiaMonoFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = jade.coinGold
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Mỗi kỳ (60 giây = 1 tháng) nộp học phí để võ sư chỉ điểm: nhận ngay lượng lớn ${if (state.hasJoinedSect) state.activeResourceType.displayName else "Khí Huyết"}, 1 linh đan cùng cảnh giới và +25 thuần thục cho tất cả võ học đang gắn.",
+                                text = "Tự động khấu trừ 3 Bạc khi đến kỳ. Nợ quá ${GameCatalog.MAX_TUITION_DEBT_MONTHS} tháng sẽ bị trục xuất khỏi Võ Quán.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.height(10.dp))
-                            if (!cdReady) {
-                                val prog = (1.0 - state.tuitionCooldownSec / GameCatalog.SECT_MONTH_COOLDOWN_SEC).toFloat().coerceIn(0f, 1f)
+                            Spacer(Modifier.height(8.dp))
+                            Surface(
+                                color = jade.softSky,
+                                shape = RectangleShape,
+                                border = BorderStroke(0.75.dp, jade.borderBright.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Phúc lợi đệ tử hàng tháng",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Nhận +3 Khí Huyết Đan",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = WuxiaMonoFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = jade.statusSuccess
+                                    )
+                                }
+                            }
+
+                            if (state.hasJoinedSect) {
+                                Spacer(Modifier.height(10.dp))
+                                val prog = (1.0 - state.tuitionCooldownSec / GameCatalog.SECT_MONTH_COOLDOWN_SEC)
+                                    .toFloat().coerceIn(0f, 1f)
                                 GlowingProgressBar(
                                     progress = prog,
                                     startColor = jade.glowStart,
                                     endColor = jade.glowEnd,
                                     height = 16.dp,
-                                    labelLeft = "Kỳ học tháng tiếp theo",
+                                    labelLeft = "Kỳ học phí tiếp theo (Đã đóng: ${state.tuitionMonthsPaid})",
                                     labelRight = GameFormulas.formatDuration(state.tuitionCooldownSec)
                                 )
-                                Spacer(Modifier.height(8.dp))
                             }
-                            JadeGlowButton(
-                                text = if (cdReady) "Đóng ${GameFormulas.formatCurrencyCompact(tuition)} Lĩnh Tài Nguyên" else "Chưa tới kỳ mới",
-                                enabled = canPay,
-                                onClick = onPayMonthlyTuition,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pay_tuition_button")
-                            )
+
+                            if (hasDebt) {
+                                Spacer(Modifier.height(10.dp))
+                                Surface(
+                                    color = jade.statusDanger.copy(alpha = if (jade.isDark) 0.16f else 0.10f),
+                                    shape = RectangleShape,
+                                    border = BorderStroke(0.9.dp, jade.statusDanger.copy(alpha = 0.7f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Warning,
+                                            contentDescription = null,
+                                            tint = jade.statusDanger,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Thiếu tiền học phí • Nợ ${state.tuitionDebtMonths}/${GameCatalog.MAX_TUITION_DEBT_MONTHS} tháng",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = jade.statusDanger
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                JadeGlowButton(
+                                    text = "Đóng 3 Bạc Trả Nợ (+3 Khí Huyết Đan)",
+                                    enabled = state.totalCopper >= GameCatalog.SECT_MONTHLY_TUITION_BASE,
+                                    accentStart = jade.coinGold,
+                                    accentEnd = Color(0xFFFDE68A),
+                                    onClick = onPayMonthlyTuition,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pay_tuition_button")
+                                )
+                            }
                         }
                     }
                 }
@@ -319,39 +421,67 @@ private fun TownBuildingDetailScreen(
                 }
 
                 TownBuilding.INN -> {
-                    items(GameCatalog.foods, key = { it.id }) { food ->
-                        val canAfford = state.totalCopper >= food.priceCopper
-                        JadeCard(contentPadding = PaddingValues(13.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(food.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                    Text(food.description, style = MaterialTheme.typography.bodySmall, color = jade.inkMuted)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "+${food.hpRestore.toInt()} Sinh Lực • +${food.staminaRestore.toInt()} Thể Lực • ${GameFormulas.formatCurrencyCompact(food.priceCopper)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                        color = jade.staminaEnd
-                                    )
+                    val grouped = GameCatalog.foods.groupBy { it.minRealm }
+                    grouped.forEach { (realm, dishes) ->
+                        item(key = "inn_hdr_${realm.name}") {
+                            SectionHeader(
+                                title = "Thực Phổ ${realm.displayName}",
+                                trailing = if (state.majorRealm.order >= realm.order) "Đã mở" else "Cần ${realm.displayName}"
+                            )
+                        }
+                        items(dishes, key = { it.id }) { food ->
+                            val realmOk = state.majorRealm.order >= food.minRealm.order
+                            val canAfford = state.totalCopper >= food.priceCopper
+                            val qiNote = if (food.qiBloodGain > 0.0) {
+                                when (state.activeResourceType) {
+                                    RealmResourceType.INTERNAL_FORCE -> " • +${GameFormulas.formatDecimal(food.qiBloodGain * 0.10, 1)} Nội Kình"
+                                    RealmResourceType.TRANSFORM_FORCE -> " • +${GameFormulas.formatDecimal(food.qiBloodGain * 0.06, 1)} Hóa Kình"
+                                    RealmResourceType.TRUE_QI -> " • +${GameFormulas.formatDecimal(food.qiBloodGain * 0.04, 1)} Chân Khí"
+                                    else -> " • +${food.qiBloodGain.toInt()} Khí Huyết"
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                Button(
-                                    onClick = { onBuyFood(food.id) },
-                                    enabled = canAfford,
-                                    shape = RectangleShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = jade.glowStart,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        disabledContainerColor = jade.cardElevated,
-                                        disabledContentColor = jade.inkMuted
-                                    ),
-                                    modifier = Modifier.testTag("eat_${food.id}")
+                            } else ""
+                            JadeCard(contentPadding = PaddingValues(13.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Dùng", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = food.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (realmOk) MaterialTheme.colorScheme.onSurface else jade.inkMuted
+                                        )
+                                        Text(food.description, style = MaterialTheme.typography.bodySmall, color = jade.inkMuted)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = "+${food.hpRestore.toInt()} Sinh Lực • +${food.staminaRestore.toInt()} Thể Lực$qiNote",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                            color = jade.staminaEnd
+                                        )
+                                        Text(
+                                            text = GameFormulas.formatCurrencyCompact(food.priceCopper) +
+                                                if (!realmOk) " • Yêu cầu: ${food.minRealm.displayName}" else "",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                            color = if (!realmOk) jade.statusDanger else jade.coinGold
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onBuyFood(food.id) },
+                                        enabled = realmOk && canAfford,
+                                        shape = RectangleShape,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = jade.glowStart,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            disabledContainerColor = jade.cardElevated,
+                                            disabledContentColor = jade.inkMuted
+                                        ),
+                                        modifier = Modifier.testTag("eat_${food.id}")
+                                    ) {
+                                        Text(if (realmOk) "Dùng" else "Khóa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
@@ -359,24 +489,8 @@ private fun TownBuildingDetailScreen(
                 }
 
                 TownBuilding.ESTATE -> {
-                    // Quick-collect button moved from outside map straight to top of Sản Nghiệp
                     item {
                         val pending = floor(state.pendingBusinessCopper).toLong()
-                        if (pending > 0L) {
-                            JadeGlowButton(
-                                text = "Thu Lợi Nhuận Sản Nghiệp (+${GameFormulas.formatCurrencyCompact(pending)})",
-                                icon = Icons.Filled.Payments,
-                                accentStart = jade.coinGold,
-                                accentEnd = Color(0xFFFDE68A),
-                                onClick = onCollectBusinessIncome,
-                                minHeight = 48.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("town_quick_collect_income")
-                            )
-                            Spacer(Modifier.height(10.dp))
-                        }
-
                         JadeCard(
                             highlighted = pending > 0L,
                             borderColor = jade.coinGold.copy(alpha = 0.7f),
@@ -387,36 +501,50 @@ private fun TownBuildingDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text("Tổng thu nhập thụ động", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "+${GameFormulas.formatCurrencyCompact(stats.passiveIncomePerSecCopper)} / giây",
-                                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = WuxiaMonoFamily),
-                                        color = jade.statusSuccess
+                                        text = "Tổng thu nhập",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    CurrencyRatePerSecDisplay(
+                                        copperPerSec = stats.passiveIncomePerSecCopper,
+                                        textColor = jade.statusSuccess
                                     )
                                 }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("Chờ thu", style = MaterialTheme.typography.labelSmall, color = jade.inkMuted)
-                                    Text(
-                                        text = GameFormulas.formatCurrencyCompact(pending),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
-                                        color = jade.coinGold
-                                    )
-                                }
-                            }
-                            if (pending <= 0L) {
-                                Spacer(Modifier.height(10.dp))
-                                JadeGlowButton(
-                                    text = "Thu Lợi Nhuận Sản Nghiệp",
-                                    icon = Icons.Filled.Payments,
-                                    enabled = false,
-                                    accentStart = jade.coinGold,
-                                    accentEnd = Color(0xFFFDE68A),
-                                    onClick = onCollectBusinessIncome,
+                                Spacer(Modifier.width(10.dp))
+                                Surface(
+                                    color = if (pending > 0L) jade.coinGold.copy(alpha = if (jade.isDark) 0.18f else 0.14f) else jade.cardElevated,
+                                    shape = RectangleShape,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (pending > 0L) jade.coinGold else jade.borderBright.copy(alpha = 0.35f)
+                                    ),
                                     modifier = Modifier
-                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(enabled = pending > 0L) { onCollectBusinessIncome() }
                                         .testTag("collect_estate_income")
-                                )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.End
+                                    ) {
+                                        Text(
+                                            text = if (pending > 0L) "Chờ Thu • Chạm nhận" else "Chờ Thu",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (pending > 0L) jade.coinGold else jade.inkMuted
+                                        )
+                                        Text(
+                                            text = GameFormulas.formatCurrencyCompact(pending),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = if (pending > 0L) jade.coinGold else jade.inkMuted
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -424,8 +552,9 @@ private fun TownBuildingDetailScreen(
                     items(GameCatalog.businesses, key = { it.id }) { biz ->
                         val lvl = state.businessLevels[biz.id] ?: 0
                         val isMax = lvl >= biz.maxLevel
+                        val realmOk = lvl > 0 || state.majorRealm.order >= biz.minRealm.order
                         val cost = GameCatalog.businessUpgradeCost(biz, lvl)
-                        val canAfford = !isMax && state.totalCopper >= cost
+                        val canAfford = realmOk && !isMax && state.totalCopper >= cost
 
                         JadeCard(
                             highlighted = lvl > 0,
@@ -451,11 +580,26 @@ private fun TownBuildingDetailScreen(
                                         color = jade.statusSuccess
                                     )
                                     if (!isMax) {
-                                        Text(
-                                            text = "Giá: ${GameFormulas.formatCurrencyCompact(cost)}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
-                                            color = jade.coinGold
-                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Giá: ${GameFormulas.formatCurrencyCompact(cost)}",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = WuxiaMonoFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = jade.coinGold
+                                            )
+                                            if (biz.minRealm.order > 0) {
+                                                Text(
+                                                    text = "Yêu cầu: ${biz.minRealm.displayName}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (realmOk) jade.inkMuted else jade.statusDanger
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 Spacer(Modifier.width(8.dp))
@@ -475,6 +619,7 @@ private fun TownBuildingDetailScreen(
                                     Text(
                                         text = when {
                                             isMax -> "Tối đa"
+                                            !realmOk -> "Khóa"
                                             lvl == 0 -> "Mua"
                                             else -> "Nâng cấp"
                                         },
@@ -498,7 +643,10 @@ private fun TownBuildingDetailScreen(
                                 .padding(3.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            listOf(true to "Bán Nông Sản (${state.crops.values.sum()})", false to "Mua Hạt Giống").forEach { (isSell, label) ->
+                            listOf(
+                                false to "Mua Hạt Giống",
+                                true to "Bán Nông Sản (${state.crops.values.sum()})"
+                            ).forEach { (isSell, label) ->
                                 val selected = marketModeSell == isSell
                                 Box(
                                     modifier = Modifier
@@ -665,5 +813,41 @@ private fun TownBuildingDetailScreen(
             }
             item { Spacer(Modifier.height(10.dp)) }
         }
+    }
+}
+
+@Composable
+private fun CurrencyRatePerSecDisplay(
+    copperPerSec: Long,
+    textColor: Color
+) {
+    val breakdown = GameFormulas.splitCurrency(copperPerSec)
+    val style = MaterialTheme.typography.titleLarge.copy(
+        fontFamily = WuxiaMonoFamily,
+        fontWeight = FontWeight.Bold
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        if (breakdown.gold > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(text = "${breakdown.gold}", style = style, color = textColor)
+                GoldIngotIcon(size = 14.dp)
+            }
+        }
+        if (breakdown.silver > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(text = "${breakdown.silver}", style = style, color = textColor)
+                SilverIngotIcon(size = 14.dp)
+            }
+        }
+        if (breakdown.copper > 0 || (breakdown.gold == 0L && breakdown.silver == 0L)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(text = "${breakdown.copper}", style = style, color = textColor)
+                CopperCoinIcon(size = 14.dp)
+            }
+        }
+        Text(text = "/s", style = style, color = textColor)
     }
 }
