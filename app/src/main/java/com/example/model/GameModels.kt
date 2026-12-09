@@ -306,7 +306,8 @@ data class ConsumableDef(
     val staminaRestore: Double = 0.0,
     val statTemperAll: Int = 0,
     val masteryXpBoost: Double = 0.0,
-    val description: String
+    val description: String,
+    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN
 )
 
 data class FoodDef(
@@ -357,7 +358,11 @@ data class VillageJobDef(
     val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
     val statFocus: String,
     val temperChance: Double = 0.25,
-    val description: String
+    val description: String,
+    val rewardConsumableId: String? = null,
+    val rewardConsumableQty: Int = 0,
+    val rewardSeedId: String? = null,
+    val rewardSeedQty: Int = 0
 )
 
 data class ActiveJob(

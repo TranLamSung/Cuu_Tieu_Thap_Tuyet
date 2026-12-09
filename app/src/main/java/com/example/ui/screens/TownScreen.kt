@@ -508,9 +508,10 @@ private fun TownBuildingDetailScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(Modifier.height(4.dp))
-                                    CurrencyRatePerSecDisplay(
-                                        copperPerSec = stats.passiveIncomePerSecCopper,
-                                        textColor = jade.statusSuccess
+                                    CurrencyAmountIconDisplay(
+                                        totalCopper = stats.passiveIncomePerSecCopper,
+                                        textColor = jade.statusSuccess,
+                                        showPerSecSuffix = true
                                     )
                                 }
                                 Spacer(Modifier.width(10.dp))
@@ -535,13 +536,11 @@ private fun TownBuildingDetailScreen(
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                             color = if (pending > 0L) jade.coinGold else jade.inkMuted
                                         )
-                                        Text(
-                                            text = GameFormulas.formatCurrencyCompact(pending),
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontFamily = WuxiaMonoFamily,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = if (pending > 0L) jade.coinGold else jade.inkMuted
+                                        Spacer(Modifier.height(3.dp))
+                                        CurrencyAmountIconDisplay(
+                                            totalCopper = pending,
+                                            textColor = if (pending > 0L) jade.coinGold else jade.inkMuted,
+                                            showPerSecSuffix = false
                                         )
                                     }
                                 }
@@ -817,11 +816,12 @@ private fun TownBuildingDetailScreen(
 }
 
 @Composable
-private fun CurrencyRatePerSecDisplay(
-    copperPerSec: Long,
-    textColor: Color
+private fun CurrencyAmountIconDisplay(
+    totalCopper: Long,
+    textColor: Color,
+    showPerSecSuffix: Boolean = false
 ) {
-    val breakdown = GameFormulas.splitCurrency(copperPerSec)
+    val breakdown = GameFormulas.splitCurrency(totalCopper)
     val style = MaterialTheme.typography.titleLarge.copy(
         fontFamily = WuxiaMonoFamily,
         fontWeight = FontWeight.Bold
@@ -848,6 +848,8 @@ private fun CurrencyRatePerSecDisplay(
                 CopperCoinIcon(size = 14.dp)
             }
         }
-        Text(text = "/s", style = style, color = textColor)
+        if (showPerSecSuffix) {
+            Text(text = "/s", style = style, color = textColor)
+        }
     }
 }

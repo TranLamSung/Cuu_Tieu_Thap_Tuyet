@@ -163,6 +163,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             var tuitionCd = if (hasJoinedSect) (current.tuitionCooldownSec - dt) else 0.0
             var tuitionDebtMonths = current.tuitionDebtMonths
             var consumables = current.consumables
+            var seeds = current.seeds
             val nextGameDays = current.inGameElapsedDays + (dt / GameCatalog.REAL_SECONDS_PER_GAME_DAY)
 
             // 0b. Monthly Võ Quán auto tuition (3 Bạc / tháng) & debt expulsion check
@@ -261,9 +262,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 autoSeclusionCooldownSec = (autoSeclusionCooldownSec - dt).coerceAtLeast(0.0)
             }
             if (autoCultivate && autoRemaining > 0.0 && current.isQiBloodUnlocked && autoSeclusionCooldownSec <= 0.0) {
+                val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
                 val hitPhamMax = current.majorRealm == MajorRealm.PHAM_NHAN &&
                     qiBlood >= GameCatalog.PHAM_NHAN_MAX_QI_BLOOD
-                if (hitPhamMax) {
+                if (current.majorRealm.order > maxSupported.order) {
+                    autoCultivate = false
+                    stopAutoReason = "Bí tịch đang gắn tối đa ${maxSupported.displayName}! Hãy đổi Công Pháp / Võ Kỹ phẩm cấp cao hơn."
+                } else if (hitPhamMax) {
                     autoCultivate = false
                     stopAutoReason = "Khí Huyết đạt cực hạn 999! Hãy bấm Đột Phá lên Minh Kình."
                 } else if (hp >= 99.0) {
@@ -310,13 +315,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     val nextElapsed = activeJob.elapsedSeconds + dt
                     if (nextElapsed >= jobDef.durationSeconds) {
                         totalCopper += jobDef.rewardCopper
-                        var bonusNote = ""
+                        val extraLootParts = mutableListOf<String>()
+                        val cId = jobDef.rewardConsumableId
+                        if (cId != null && jobDef.rewardConsumableQty > 0) {
+                            val nextMap = consumables.toMutableMap()
+                            nextMap[cId] = (nextMap[cId] ?: 0) + jobDef.rewardConsumableQty
+                            consumables = nextMap
+                            GameCatalog.consumableById(cId)?.let { cDef ->
+                                extraLootParts += "+${jobDef.rewardConsumableQty} ${cDef.name}"
+                            }
+                        }
+                        val sId = jobDef.rewardSeedId
+                        if (sId != null && jobDef.rewardSeedQty > 0) {
+                            val nextSeedMap = seeds.toMutableMap()
+                            nextSeedMap[sId] = (nextSeedMap[sId] ?: 0) + jobDef.rewardSeedQty
+                            seeds = nextSeedMap
+                            GameCatalog.seedById(sId)?.let { sDef ->
+                                extraLootParts += "+${jobDef.rewardSeedQty} ${sDef.name}"
+                            }
+                        }
+                        var bonusNote = if (extraLootParts.isNotEmpty()) {
+                            " • ${extraLootParts.joinToString(" • ")}"
+                        } else ""
                         if (Random.nextDouble() < jobDef.temperChance) {
                             val cap = current.majorRealm.baseStatCap
                             val tempered = temperStatByLabel(baseStats, jobDef.statFocus, cap)
                             if (tempered != baseStats) {
                                 baseStats = tempered
-                                bonusNote = " • +1 ${jobDef.statFocus}"
+                                bonusNote += " • +1 ${jobDef.statFocus}"
                             }
                         }
                         jobCompletedText = "Hoàn thành ${jobDef.name}: +${GameFormulas.formatCurrencyCompact(jobDef.rewardCopper)}$bonusNote"
@@ -352,6 +378,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 tuitionCooldownSec = tuitionCd.coerceAtLeast(0.0),
                 tuitionDebtMonths = tuitionDebtMonths,
                 consumables = consumables,
+                seeds = seeds,
                 plots = updatedPlots,
                 activeJob = activeJob,
                 pendingBusinessCopper = pendingBiz,
@@ -500,6 +527,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val current = _state.value
         if (!current.isQiBloodUnlocked) {
             emitToast("Chưa nhập môn! Đến Phường Thị → Võ Quán nộp 10 Bạc để khai mở Khí Huyết.", isPositive = false)
+            return
+        }
+        val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
+        if (current.majorRealm.order > maxSupported.order) {
+            emitToast(
+                "Bí tịch đang gắn tối đa cảnh giới ${maxSupported.displayName}! Hãy đổi Công Pháp / Võ Kỹ phẩm cấp cao hơn.",
+                isPositive = false
+            )
             return
         }
         if (current.majorRealm == MajorRealm.PHAM_NHAN &&

@@ -303,5 +303,26 @@ class GameFormulasTest {
         assertTrue(GameCatalog.businesses.size >= 10)
         assertTrue(GameCatalog.foods.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
         assertTrue(GameCatalog.equipments.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
+        assertTrue(GameCatalog.villageJobs.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
+
+        // All 7 MartialGrades and both Công Pháp & Võ Kỹ exist across grades
+        assertEquals(com.example.model.MartialGrade.entries.size, GameCatalog.martialArts.map { it.grade }.toSet().size)
+        GameCatalog.martialSets.forEach { set ->
+            assertTrue(set.martialArtIds.all { GameCatalog.martialArtById(it) != null })
+        }
+
+        // All 7 equipment sets have all 6 equipment slots covered
+        assertEquals(7, GameCatalog.equipmentSets.size)
+        GameCatalog.equipmentSets.forEach { setDef ->
+            val slots = GameCatalog.equipments.filter { it.setId == setDef.id }.map { it.slot }.toSet()
+            assertEquals(com.example.model.EquipmentSlot.entries.size, slots.size)
+        }
+
+        // All 10 soil levels have seeds & all villageJob bonus IDs exist in GameCatalog
+        assertEquals((1..10).toSet(), GameCatalog.seeds.map { it.requiredSoilLevel }.toSet())
+        GameCatalog.villageJobs.forEach { job ->
+            job.rewardConsumableId?.let { assertTrue(GameCatalog.consumableById(it) != null) }
+            job.rewardSeedId?.let { assertTrue(GameCatalog.seedById(it) != null) }
+        }
     }
 }

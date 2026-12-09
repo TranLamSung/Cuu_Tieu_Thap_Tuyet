@@ -227,6 +227,14 @@ fun LazyListScope.alchemyShopItems(
             }
             Spacer(Modifier.height(4.dp))
             Text(pill.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (pill.minRealm.order > 0) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "Phù hợp: ${pill.minRealm.displayName}+",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (state.majorRealm.order >= pill.minRealm.order) jade.inkMuted else jade.coinGold
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -534,18 +542,35 @@ fun LazyListScope.villageJobItems(
                         color = jade.inkMuted
                     )
                     Spacer(Modifier.height(4.dp))
+                    val bonusParts = buildList {
+                        job.rewardConsumableId?.let { id ->
+                            GameCatalog.consumableById(id)?.let { c ->
+                                if (job.rewardConsumableQty > 0) add("+${job.rewardConsumableQty} ${c.name}")
+                            }
+                        }
+                        job.rewardSeedId?.let { id ->
+                            GameCatalog.seedById(id)?.let { s ->
+                                if (job.rewardSeedQty > 0) add("+${job.rewardSeedQty} ${s.name}")
+                            }
+                        }
+                    }
                     Text(
                         text = "Thù lao: ${GameFormulas.formatCurrencyCompact(job.rewardCopper)} • ${job.durationSeconds.toInt()}s • -${job.staminaCost.toInt()} TL • Rèn ${job.statFocus}",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                         color = jade.coinGold
                     )
-                    if (lockedRealm) {
+                    if (bonusParts.isNotEmpty()) {
                         Text(
-                            text = "Yêu cầu: ${job.minRealm.displayName}",
+                            text = "Thưởng vật phẩm: ${bonusParts.joinToString(" • ")}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = jade.statusDanger
+                            color = jade.statusSuccess
                         )
                     }
+                    Text(
+                        text = if (lockedRealm) "Yêu cầu: ${job.minRealm.displayName}" else "Cấp nhiệm vụ: ${job.minRealm.displayName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (lockedRealm) jade.statusDanger else jade.inkMuted
+                    )
                 }
                 Spacer(Modifier.width(8.dp))
                 Button(
