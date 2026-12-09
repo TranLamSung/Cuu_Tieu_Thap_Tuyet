@@ -84,6 +84,7 @@ fun StatsScreen(
     stats: ComputedStats,
     onEquipOrUnequip: (String) -> Unit,
     onUseConsumable: (String) -> Unit,
+    onUseFood: (String) -> Unit,
     onGoToEquipmentShop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -149,7 +150,14 @@ fun StatsScreen(
             if (qty <= 0) null else GameCatalog.consumableById(id)?.let { it to qty }
         }
     }
-    val totalPillCount = remember(ownedPills) { ownedPills.sumOf { it.second } }
+    val ownedFoods = remember(state.foods) {
+        state.foods.entries.mapNotNull { (id, qty) ->
+            if (qty <= 0) null else GameCatalog.foodById(id)?.let { it to qty }
+        }
+    }
+    val totalBagCount = remember(ownedPills, ownedFoods) {
+        ownedPills.sumOf { it.second } + ownedFoods.sumOf { it.second }
+    }
 
     val capLabel = if (state.majorRealm == MajorRealm.PHAM_NHAN) {
         "Khóa trần: ${stats.statCap}"
@@ -331,7 +339,7 @@ fun StatsScreen(
                     title = "Trang Bị Võ Lâm",
                     trailingText = "${state.equippedBySlot.size}/6 ô",
                     compact = isTight,
-                    actionSlot = if (ownedPills.isNotEmpty()) {
+                    actionSlot = if (totalBagCount > 0) {
                         {
                             Surface(
                                 color = jade.cardElevated,
@@ -348,12 +356,12 @@ fun StatsScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Medication,
-                                        contentDescription = "Mở Túi Đan Dược",
+                                        contentDescription = "Mở Hành Trang",
                                         tint = jade.coinGold,
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Text(
-                                        text = "Đan ($totalPillCount)",
+                                        text = "Túi ($totalBagCount)",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = WuxiaMonoFamily,
                                             fontWeight = FontWeight.Bold,
@@ -450,11 +458,13 @@ fun StatsScreen(
         )
     }
 
-    // Popup 5: Túi Đan Dược dùng nhanh
+    // Popup 5: Hành Trang dùng đan dược & thực phẩm đã mua
     if (showConsumablesDialog) {
         ConsumablesBagDialog(
             ownedPills = ownedPills,
+            ownedFoods = ownedFoods,
             onUseConsumable = onUseConsumable,
+            onUseFood = onUseFood,
             onDismiss = { showConsumablesDialog = false }
         )
     }

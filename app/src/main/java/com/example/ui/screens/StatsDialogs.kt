@@ -60,6 +60,7 @@ import com.example.model.ConsumableDef
 import com.example.model.EquipmentDef
 import com.example.model.EquipmentSetDef
 import com.example.model.EquipmentSlot
+import com.example.model.FoodDef
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
@@ -1145,16 +1146,19 @@ internal fun EquipmentPickerDialog(
     }
 }
 
-// ==================== POPUP 5: TÚI ĐAN DƯỢC DÙNG NHANH ====================
+// ==================== POPUP 5: HÀNH TRANG (ĐAN DƯỢC & THỰC PHẨM) ====================
 
 @Composable
 internal fun ConsumablesBagDialog(
     ownedPills: List<Pair<ConsumableDef, Int>>,
+    ownedFoods: List<Pair<FoodDef, Int>>,
     onUseConsumable: (String) -> Unit,
+    onUseFood: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
     val listState = rememberLazyListState()
+    val totalCount = ownedPills.sumOf { it.second } + ownedFoods.sumOf { it.second }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -1194,7 +1198,7 @@ internal fun ConsumablesBagDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Túi Đan Dược (${ownedPills.sumOf { it.second }})",
+                            text = "Hành Trang ($totalCount)",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = WuxiaDisplayFamily,
                                 fontWeight = FontWeight.Bold
@@ -1205,9 +1209,9 @@ internal fun ConsumablesBagDialog(
                     SharpDialogCloseButton(onClick = onDismiss)
                 }
 
-                if (ownedPills.isEmpty()) {
+                if (ownedPills.isEmpty() && ownedFoods.isEmpty()) {
                     Text(
-                        text = "Túi đan dược hiện đang trống.",
+                        text = "Hành trang hiện đang trống.",
                         style = MaterialTheme.typography.bodySmall,
                         color = jade.inkMuted
                     )
@@ -1226,7 +1230,7 @@ internal fun ConsumablesBagDialog(
                         contentPadding = PaddingValues(end = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(ownedPills, key = { it.first.id }) { (pill, qty) ->
+                        items(ownedPills, key = { "pill_${it.first.id}" }) { (pill, qty) ->
                             Surface(
                                 color = jade.progressTrack,
                                 shape = RectangleShape,
@@ -1264,7 +1268,60 @@ internal fun ConsumablesBagDialog(
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = jade.glowStart,
                                             contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier.testTag("bag_use_pill_${pill.id}")
+                                    ) {
+                                        Text("Dùng", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+
+                        items(ownedFoods, key = { "food_${it.first.id}" }) { (food, qty) ->
+                            val statsLine = buildList {
+                                if (food.hpRestore > 0.0) add("+${food.hpRestore.toInt()} Sinh Lực")
+                                if (food.staminaRestore > 0.0) add("+${food.staminaRestore.toInt()} Thể Lực")
+                                if (food.qiBloodGain > 0.0) add("+${food.qiBloodGain.toInt()} Khí Huyết")
+                            }.joinToString(" • ")
+                            Surface(
+                                color = jade.progressTrack,
+                                shape = RectangleShape,
+                                border = BorderStroke(0.8.dp, jade.staminaEnd.copy(alpha = 0.55f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${food.name} (x$qty)",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = jade.staminaEnd,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
+                                        Text(
+                                            text = statsLine,
+                                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
+                                            color = jade.inkMuted,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { onUseFood(food.id) },
+                                        shape = RectangleShape,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = jade.glowStart,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier.testTag("bag_use_food_${food.id}")
                                     ) {
                                         Text("Dùng", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }

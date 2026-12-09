@@ -295,8 +295,7 @@ private fun MartialGradeBadge(grade: MartialGrade) {
 fun LazyListScope.alchemyShopItems(
     state: GameState,
     realmFilter: MajorRealm?,
-    onBuyConsumable: (String, Int) -> Unit,
-    onUseConsumable: (String) -> Unit
+    onBuyConsumable: (String, Int) -> Unit
 ) {
     val list = GameCatalog.consumables.filter { realmFilter == null || it.minRealm == realmFilter }
     items(list, key = { it.id }) { pill ->
@@ -366,17 +365,6 @@ fun LazyListScope.alchemyShopItems(
                     color = jade.coinGold
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (ownedQty > 0) {
-                        OutlinedButton(
-                            onClick = { onUseConsumable(pill.id) },
-                            shape = RectangleShape,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            border = BorderStroke(0.9.dp, jade.statusSuccess),
-                            modifier = Modifier.testTag("use_pill_${pill.id}")
-                        ) {
-                            Text("Dùng", color = jade.statusSuccess, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
                     OutlinedButton(
                         onClick = { onBuyConsumable(pill.id, 5) },
                         enabled = canBuy5,

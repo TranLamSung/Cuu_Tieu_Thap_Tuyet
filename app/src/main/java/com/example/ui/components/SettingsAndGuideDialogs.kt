@@ -417,18 +417,18 @@ fun MartialChronicleDialog(
                 ChronicleSectionTitle("I. Tu Luyện & Bế Quan")
                 ChronicleCard {
                     ChronicleRuleLine("Tiền tệ hệ 1.000: 1.000 Đồng = 1 Bạc • 1.000 Bạc = 1 Vàng.")
-                    ChronicleRuleLine("Rèn Luyện (Phàm Nhân): Chưa có nội lực nên mỗi chu kỳ 9 giây tiêu hao 99 Sinh Lực để rèn +1 Khí Huyết và tăng độ thuần thục bí tịch.")
+                    ChronicleRuleLine("Rèn Luyện (Phàm Nhân): Mỗi chu kỳ 9 giây tiêu hao 99 Sinh Lực để rèn +1 Khí Huyết (cộng thêm buff theo cấp bậc Võ Quán khi đang là đệ tử) và tăng độ thuần thục bí tịch.")
                     ChronicleRuleLine("Vận Kình (Minh Kình → Đại Tông Sư): Tiêu hao Thể Lực mỗi 9 giây để ngưng tụ Nội Kình / Hóa Kình.")
                     ChronicleRuleLine("Chu Thiên (Hậu Thiên & Tiên Thiên): Dẫn thiên địa linh khí hành đại chu thiên mỗi 9 giây để tích lũy Chân Khí.")
-                    ChronicleRuleLine("Nén Khí Huyết (101–999): Mỗi điểm vượt ngưỡng 100 cộng +0.1% vĩnh viễn vào Ngũ Đại Căn Cốt (tối đa +89.9% ở 999); khi lên Minh Kình quy đổi 999 Khí Huyết = 1.000 Nội Kình.")
+                    ChronicleRuleLine("Nén Khí Huyết (101–999): Đạt tối thiểu 100 Khí Huyết có thể đột phá. Mỗi điểm vượt ngưỡng 100 cộng +0.1% vĩnh viễn vào Ngũ Đại Căn Cốt (tối đa +89.9% ở 999); khi lên Minh Kình quy đổi 999 Khí Huyết = 1.000 Nội Kình.")
                     ChronicleRuleLine("Bế Quan: Tiêu hao Sinh Lực rèn trực tiếp hoặc dùng Vàng mở khóa thời gian Tự Động treo máy (1 Vàng = 60 giây).")
                 }
 
                 ChronicleSectionTitle("II. Cơ Chế 10 Cấp Bậc Võ Quán")
                 ChronicleCard {
-                    ChronicleRuleLine("Nhập Môn: Đến Địa Đồ → Võ Quán nộp 10 Bạc nhận Bát Đoạn Cẩm và khai mở Khí Huyết ở mức 100.")
-                    ChronicleRuleLine("Học Phí Hàng Tháng: Tự động khấu trừ 3 Bạc/tháng và cấp +3 Khí Huyết Đan. Nợ quá 3 tháng sẽ bị trục xuất khỏi Võ Quán.")
-                    ChronicleRuleLine("Thập Cấp Võ Quán: Từ Ngoại Môn Tập Võ (Cấp 1) đến Trấn Sơn Hộ Pháp (Cấp 10), thăng bậc theo cảnh giới và kỳ học phí để mở khóa đặc quyền võ học cao cấp.")
+                    ChronicleRuleLine("Nhập Môn: Đến Địa Đồ → Võ Quán nộp 10 Bạc nhận Tâm Pháp Bát Đoạn Cẩm (Phàm Phẩm Hạ) để khai mở tầng Khí Huyết.")
+                    ChronicleRuleLine("Khảo Hạch (9 Bạc/lần): Điểm Cống Hiến thăng cấp từ Cấp 1 đến Cấp 10 chỉ nhận duy nhất qua nút Khảo Hạch. Cấp bậc càng cao, Rèn Luyện càng nhận thêm buff Khí Huyết.")
+                    ChronicleRuleLine("Học Phí & Nợ Học Phí: Mỗi tháng tự động trừ học phí kỳ mới (giữ nguyên nợ cũ nếu có). Nợ tối đa 3/3 tháng; nếu sang tháng mới khi đang nợ 3/3 mà vẫn thiếu bạc sẽ bị trục xuất lập tức.")
                 }
 
                 ChronicleSectionTitle("III. Phẩm Cấp Công Pháp & Võ Kỹ")

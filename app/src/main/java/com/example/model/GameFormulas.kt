@@ -410,13 +410,20 @@ object GameFormulas {
         )
     }
 
+    fun voQuanTrainingBuff(state: GameState): Double =
+        if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_NHAN) {
+            state.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK).toDouble()
+        } else {
+            0.0
+        }
+
     /**
      * Calculates points earned upon completing one 9-second Chu Thiên cycle.
      */
     fun calculateCycleYield(state: GameState, totalStats: StatBlock): Double {
         if (!state.isQiBloodUnlocked) return 0.0
-        // Phàm Nhân Rèn Luyện 9s chuyển hóa cố định 99 Sinh Lực -> +1 Khí Huyết
-        if (state.majorRealm == MajorRealm.PHAM_NHAN) return 1.0
+        // Phàm Nhân Rèn Luyện 9s chuyển hóa 99 Sinh Lực -> +1 Khí Huyết + buff Võ Quán theo cấp bậc
+        if (state.majorRealm == MajorRealm.PHAM_NHAN) return 1.0 + voQuanTrainingBuff(state)
 
         var congPhapPower = 0.0
         state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS).forEach { id ->
@@ -492,13 +499,13 @@ object GameFormulas {
                     met = state.hasJoinedSect
                 ),
                 BreakthroughCondition(
-                    label = "Bí tịch đạt Phàm Phẩm Trung trở lên",
+                    label = "Tâm pháp / bí tịch đạt Phàm Phẩm Trung trở lên",
                     detail = when {
-                        !state.hasLearnedVoKy -> "Chưa lĩnh ngộ võ học"
+                        !state.hasLearnedCongPhap -> "Chưa lĩnh ngộ Tâm Pháp"
                         gradeOk -> "Đang gắn bí tịch hỗ trợ tới ${maxSupportedRealm.displayName}"
                         else -> "Bí tịch đang gắn tối đa ${maxSupportedRealm.displayName} — cần đổi bí tịch Phàm Phẩm Trung+"
                     },
-                    met = state.hasLearnedVoKy && gradeOk
+                    met = state.hasLearnedCongPhap && gradeOk
                 ),
                 BreakthroughCondition(
                     label = "Khí Huyết đạt tối thiểu 100",

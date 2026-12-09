@@ -32,6 +32,7 @@ object GameCatalog {
     const val SECT_CAREER_CONTRIB_PER_MONTH: Double = 45.0
     const val SECT_PRACTICE_CONTRIB_GAIN: Double = 30.0
     const val SECT_PRACTICE_STAMINA_COST: Double = 10.0
+    const val SECT_PRACTICE_COST_COPPER: Long = 9_000L   // 9 Bạc / lần Khảo Hạch
 
     val sectRanks: List<SectRankDef> = listOf(
         SectRankDef(
@@ -172,14 +173,14 @@ object GameCatalog {
         MartialArtDef(
             id = "vk_bat_doan_cam",
             name = "Bát Đoạn Cẩm",
-            type = MartialType.VO_KY,
+            type = MartialType.CONG_PHAP,
             rarity = ItemRarity.PHAM,
             priceCopper = 0L,
             minRealm = MajorRealm.PHAM_NHAN,
             baseCycleYield = 2.0,
             statBonus = StatBlock(strength = 1, vitality = 2),
             hpRegenBonus = 0.02,
-            description = "Võ kỹ nhập môn Thanh Vân Võ Quán, điều hòa gân cốt và mở khóa Khí Huyết.",
+            description = "Tâm pháp nhập môn Thanh Vân Võ Quán (Phàm Phẩm Hạ), điều hòa gân cốt và khai mở tầng Khí Huyết.",
             isSectStarter = true,
             grade = MartialGrade.PHAM_HA
         ),
@@ -2542,6 +2543,7 @@ object GameCatalog {
     fun foodById(id: String): FoodDef? = foods.find { it.id == id }
     fun seedById(id: String): SeedDef? = seeds.find { it.id == id }
     fun seedByCropId(cropId: String): SeedDef? = seeds.find { it.cropId == cropId }
+    fun seedSellPriceCopper(seed: SeedDef): Long = (seed.seedPriceCopper / 2L).coerceAtLeast(1L)
     fun jobById(id: String): VillageJobDef? = villageJobs.find { it.id == id }
     fun businessById(id: String): BusinessDef? = businesses.find { it.id == id }
 

@@ -69,6 +69,7 @@ object GameStateSerializer {
         root.put("equippedBySlot", eqSlotObj)
 
         root.put("consumables", mapIntToJson(state.consumables))
+        root.put("foods", mapIntToJson(state.foods))
         root.put("seeds", mapIntToJson(state.seeds))
         root.put("crops", mapIntToJson(state.crops))
 
@@ -174,6 +175,15 @@ object GameStateSerializer {
             }
         } else null
 
+        val rawEquippedCongPhap = jsonArrayToStringList(root.optJSONArray("equippedCongPhapIds"))
+        val rawEquippedVoKy = jsonArrayToStringList(root.optJSONArray("equippedVoKyIds"))
+        val migratedCongPhap = if ("vk_bat_doan_cam" in rawEquippedVoKy && rawEquippedCongPhap.isEmpty()) {
+            listOf("vk_bat_doan_cam")
+        } else {
+            rawEquippedCongPhap
+        }
+        val migratedVoKy = rawEquippedVoKy.filterNot { it == "vk_bat_doan_cam" }
+
         GameState(
             characterName = root.optString("characterName", "Lâm Thanh Vân").ifBlank { "Lâm Thanh Vân" },
             isDarkMode = root.optBoolean("isDarkMode", false),
@@ -203,11 +213,12 @@ object GameStateSerializer {
             cycleElapsedSec = root.optDouble("cycleElapsedSec", 0.0).coerceAtLeast(0.0),
             totalCyclesCompleted = root.optInt("totalCyclesCompleted", 0),
             ownedMartialArts = ownedMartial,
-            equippedCongPhapIds = jsonArrayToStringList(root.optJSONArray("equippedCongPhapIds")),
-            equippedVoKyIds = jsonArrayToStringList(root.optJSONArray("equippedVoKyIds")),
+            equippedCongPhapIds = migratedCongPhap,
+            equippedVoKyIds = migratedVoKy,
             ownedEquipmentIds = jsonArrayToStringList(root.optJSONArray("ownedEquipmentIds")).toSet(),
             equippedBySlot = eqBySlot,
             consumables = jsonToMapInt(root.optJSONObject("consumables")),
+            foods = jsonToMapInt(root.optJSONObject("foods")),
             seeds = jsonToMapInt(root.optJSONObject("seeds")),
             crops = jsonToMapInt(root.optJSONObject("crops")),
             plots = plots,

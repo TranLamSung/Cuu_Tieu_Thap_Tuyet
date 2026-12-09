@@ -361,7 +361,7 @@ fun FixedGameHeader(
             val isOvercapQi = resType == RealmResourceType.QI_BLOOD &&
                 state.qiBlood > GameCatalog.PHAM_NHAN_BREAKTHROUGH_MIN
             val req = GameFormulas.breakthroughRequirement(state.majorRealm, state.subRealm)
-            val denom = if (state.majorRealm == MajorRealm.PHAM_NHAN && isOvercapQi) {
+            val denom = if (state.majorRealm == MajorRealm.PHAM_NHAN) {
                 GameCatalog.PHAM_NHAN_MAX_QI_BLOOD
             } else {
                 req
@@ -375,9 +375,9 @@ fun FixedGameHeader(
             )
 
             val centerText = when {
-                isLocked -> "0/100"
+                isLocked -> "0/999"
                 state.majorRealm == MajorRealm.PHAM_NHAN ->
-                    "${GameFormulas.formatDecimal(state.qiBlood, 0)}/${if (isOvercapQi) "999" else "100"}"
+                    "${GameFormulas.formatDecimal(state.qiBlood, 0)}/999"
                 state.isPeakPartOne ->
                     GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)
                 else ->

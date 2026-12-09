@@ -71,7 +71,7 @@ class GameFormulasTest {
         val state = GameState(
             hasJoinedSect = true,
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
-            equippedVoKyIds = listOf("vk_bat_doan_cam"),
+            equippedCongPhapIds = listOf("vk_bat_doan_cam"),
             baseStats = StatBlock(15, 14, 13, 12, 11),
             qiBlood = 999.0 // +89.9% -> floor(10 * 0.899) = +8 to all base stats
         )
@@ -147,7 +147,7 @@ class GameFormulasTest {
         assertTrue("vk_bat_doan_cam" in statsUnequipped.permanentMasterySummary.masteredArtIds)
 
         // Same mastered manual still equipped -> must NOT double-count stats
-        val stillEquippedMastered = unequippedMastered.copy(equippedVoKyIds = listOf("vk_bat_doan_cam"))
+        val stillEquippedMastered = unequippedMastered.copy(equippedCongPhapIds = listOf("vk_bat_doan_cam"))
         val statsEquipped = GameFormulas.computeStats(stillEquippedMastered)
         assertEquals(statsUnequipped.totalBonus, statsEquipped.totalBonus)
         assertEquals(statsUnequipped.hpRegenPerSec, statsEquipped.hpRegenPerSec, 0.0001)
@@ -264,13 +264,15 @@ class GameFormulasTest {
 
     @Test
     fun martialGradeCapAndExpandedTownCatalog_workCorrectly() {
-        // Phàm Phẩm Hạ (Bát Đoạn Cẩm) supports up to Phàm Nhân -> blocks breaking through to Minh Kình
+        // Phàm Phẩm Hạ (Bát Đoạn Cẩm - Tâm Pháp) supports up to Phàm Nhân -> blocks breaking through to Minh Kình
         val phamHaState = GameState(
             hasJoinedSect = true,
+            sectRank = 1,
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
-            equippedVoKyIds = listOf("vk_bat_doan_cam"),
+            equippedCongPhapIds = listOf("vk_bat_doan_cam"),
             qiBlood = 150.0
         )
+        assertEquals(com.example.model.MartialType.CONG_PHAP, GameCatalog.martialArtById("vk_bat_doan_cam")?.type)
         assertEquals(MajorRealm.PHAM_NHAN, GameFormulas.maxSupportedRealmForEquippedMartial(phamHaState))
         assertFalse(GameFormulas.breakthroughPreview(phamHaState).canBreakthrough)
 
@@ -299,6 +301,7 @@ class GameFormulasTest {
 
         // Monthly tuition & expanded catalogs sanity check
         assertEquals(3_000L, GameCatalog.SECT_MONTHLY_TUITION_BASE)
+        assertEquals(9_000L, GameCatalog.SECT_PRACTICE_COST_COPPER)
         assertEquals(3, GameCatalog.MAX_TUITION_DEBT_MONTHS)
         assertTrue(GameCatalog.businesses.size >= 10)
         assertTrue(GameCatalog.foods.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
@@ -320,12 +323,16 @@ class GameFormulasTest {
 
         // All 10 soil levels have seeds & all villageJob bonus IDs exist in GameCatalog
         assertEquals((1..10).toSet(), GameCatalog.seeds.map { it.requiredSoilLevel }.toSet())
+        GameCatalog.seeds.forEach { seed ->
+            val sell = GameCatalog.seedSellPriceCopper(seed)
+            assertTrue(sell in 1L until seed.seedPriceCopper)
+        }
         GameCatalog.villageJobs.forEach { job ->
             job.rewardConsumableId?.let { assertTrue(GameCatalog.consumableById(it) != null) }
             job.rewardSeedId?.let { assertTrue(GameCatalog.seedById(it) != null) }
         }
 
-        // Dynamic primary cultivation action labels & Phàm Nhân Rèn Luyện costs
+        // Dynamic primary cultivation action labels & Phàm Nhân Rèn Luyện costs + Võ Quán buff
         assertEquals("Rèn Luyện", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.PHAM_NHAN))
         assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.MINH_KINH))
         assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.AM_KINH))
@@ -336,7 +343,11 @@ class GameFormulasTest {
 
         val phamStats = GameFormulas.computeStats(phamHaState)
         assertEquals(0.0, phamStats.cycleStaminaCost, 0.0001)
-        assertEquals(1.0, phamStats.cycleYieldEstimate, 0.0001)
+        assertEquals(2.0, phamStats.cycleYieldEstimate, 0.0001) // 1.0 base + 1.0 Võ Quán Cấp 1 buff
+        val rank5Stats = GameFormulas.computeStats(phamHaState.copy(sectRank = 5))
+        assertEquals(6.0, rank5Stats.cycleYieldEstimate, 0.0001) // 1.0 base + 5.0 Võ Quán Cấp 5 buff
+        val unjoinedOrExpelledStats = GameFormulas.computeStats(phamHaState.copy(hasJoinedSect = false))
+        assertEquals(1.0, unjoinedOrExpelledStats.cycleYieldEstimate, 0.0001) // 0 buff when unjoined/expelled
     }
 
     @Test

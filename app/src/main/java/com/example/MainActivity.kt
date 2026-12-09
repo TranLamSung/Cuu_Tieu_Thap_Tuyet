@@ -28,9 +28,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
@@ -198,6 +200,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 stats = stats,
                                 onEquipOrUnequip = viewModel::equipOrUnequipItem,
                                 onUseConsumable = viewModel::useConsumable,
+                                onUseFood = viewModel::useFood,
                                 onGoToEquipmentShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
                                     viewModel.openTownBuilding(TownBuilding.EQUIPMENT_SHOP)
@@ -237,57 +240,17 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onPayMonthlyTuition = viewModel::payMonthlyTuition,
                                 onBuyMartialArt = viewModel::buyMartialArt,
                                 onBuyConsumable = viewModel::buyConsumable,
-                                onUseConsumable = viewModel::useConsumable,
                                 onBuyEquipment = viewModel::buyEquipment,
-                                onBuyFood = viewModel::buyAndEatFood,
+                                onBuyFood = viewModel::buyFood,
                                 onBuyOrUpgradeBusiness = viewModel::buyOrUpgradeBusiness,
                                 onCollectBusinessIncome = viewModel::collectBusinessIncome,
                                 onBuySeed = viewModel::buySeed,
+                                onSellSeed = viewModel::sellSeed,
+                                onSellAllSeeds = viewModel::sellAllSeeds,
                                 onSellCrop = viewModel::sellCrop,
                                 onSellAllCrops = viewModel::sellAllCrops,
                                 onStartJob = viewModel::startVillageJob
                             )
-                        }
-                    }
-
-                    // Floating Vietnamese Toast Banner
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = toast != null,
-                        enter = fadeIn() + slideInVertically { -it },
-                        exit = fadeOut() + slideOutVertically { -it },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        toast?.let { evt ->
-                            val accent = if (evt.isPositive) jade.accentText else jade.statusGold
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-                                shape = RectangleShape,
-                                border = BorderStroke(1.dp, accent.copy(alpha = 0.78f)),
-                                shadowElevation = 8.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.dismissToast() }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = if (evt.isPositive) Icons.Filled.CheckCircle else Icons.Filled.Info,
-                                        contentDescription = null,
-                                        tint = accent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = evt.message,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -300,6 +263,49 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                     canBreakthrough = preview.canBreakthrough,
                     hasPendingIncome = hasPendingIncome
                 )
+            }
+
+            // Floating Vietnamese Toast Banner — top overlay above header, never pushes content
+            androidx.compose.animation.AnimatedVisibility(
+                visible = toast != null,
+                enter = fadeIn() + slideInVertically { -it },
+                exit = fadeOut() + slideOutVertically { -it },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .zIndex(20f)
+            ) {
+                toast?.let { evt ->
+                    val accent = if (evt.isPositive) jade.accentText else jade.statusGold
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+                        shape = RectangleShape,
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.85f)),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.dismissToast() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (evt.isPositive) Icons.Filled.CheckCircle else Icons.Filled.Info,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = evt.message,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
             }
         }
     }

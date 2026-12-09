@@ -531,6 +531,7 @@ data class GameState(
     val ownedEquipmentIds: Set<String> = emptySet(),
     val equippedBySlot: Map<EquipmentSlot, String> = emptyMap(),
     val consumables: Map<String, Int> = emptyMap(),
+    val foods: Map<String, Int> = emptyMap(),
     val seeds: Map<String, Int> = mapOf(
         "seed_barley" to 3,
         "seed_blood_grass" to 2
@@ -543,13 +544,13 @@ data class GameState(
     val totalPlaySeconds: Double = 0.0,
     val lastUpdatedEpochMs: Long = System.currentTimeMillis()
 ) {
-    val hasLearnedVoKy: Boolean
+    val hasLearnedCongPhap: Boolean
         get() = ownedMartialArts.keys.any { id ->
-            GameCatalog.martialArtById(id)?.type == MartialType.VO_KY
+            GameCatalog.martialArtById(id)?.type == MartialType.CONG_PHAP
         }
 
     val isQiBloodUnlocked: Boolean
-        get() = majorRealm != MajorRealm.PHAM_NHAN || (hasJoinedSect && hasLearnedVoKy)
+        get() = majorRealm != MajorRealm.PHAM_NHAN || hasLearnedCongPhap
 
     val activeResourceType: RealmResourceType
         get() = if (majorRealm == MajorRealm.PHAM_NHAN && !isQiBloodUnlocked) {
