@@ -57,6 +57,7 @@ import com.example.model.SubRealm
 import com.example.model.TownBuilding
 import com.example.ui.components.AppUpdateDialog
 import com.example.ui.components.BreakthroughDialog
+import com.example.ui.components.DebugTestDialog
 import com.example.ui.components.FixedGameHeader
 import com.example.ui.components.JadeBottomNavBar
 import com.example.ui.components.MartialChronicleDialog
@@ -116,6 +117,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     val showRename by viewModel.showRenameDialog.collectAsStateWithLifecycle()
     val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
     val showChronicle by viewModel.showChronicleDialog.collectAsStateWithLifecycle()
+    val showDebug by viewModel.showDebugDialog.collectAsStateWithLifecycle()
     val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
     val floatingGains by viewModel.floatingGains.collectAsStateWithLifecycle()
@@ -332,7 +334,30 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
             onSetDarkMode = viewModel::setDarkMode,
             onOpenChronicle = { viewModel.openChronicleDialog(true) },
             onCheckUpdateClick = viewModel::checkForAppUpdate,
+            onOpenDebugPanel = { viewModel.openDebugDialog(true) },
             onDismiss = { viewModel.openSettingsDialog(false) }
+        )
+    }
+
+    if (showDebug) {
+        DebugTestDialog(
+            state = state,
+            onAddCurrency = viewModel::debugAddCurrency,
+            onSetCurrencyZero = viewModel::debugSetCurrencyZero,
+            onAddReputation = viewModel::debugAddReputation,
+            onRestoreFullVitals = viewModel::debugRestoreFullVitals,
+            onMakeStarving = viewModel::debugMakeStarving,
+            onAdvanceTime = viewModel::debugAdvanceTime,
+            onSetStage1BaseStatsTen = viewModel::debugSetStage1BaseStatsTen,
+            onMaxBaseStatsToCurrentCap = viewModel::debugMaxBaseStatsToCurrentCap,
+            onUnlockKhaiMach = viewModel::debugUnlockKhaiMach,
+            onSetPhamTranQiBlood = viewModel::debugSetPhamTranQiBlood,
+            onFillCurrentCultivation = viewModel::debugFillCurrentCultivation,
+            onSetRealm = viewModel::debugSetRealm,
+            onGrantAllItemsPlus10 = viewModel::debugGrantAllItemsPlus10,
+            onMasterEquippedMartialArts = viewModel::debugMasterEquippedMartialArts,
+            onResetAllData = viewModel::debugResetAllGameData,
+            onDismiss = { viewModel.openDebugDialog(false) }
         )
     }
 

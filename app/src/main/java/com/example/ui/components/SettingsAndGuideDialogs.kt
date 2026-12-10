@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
@@ -75,6 +76,7 @@ fun SettingsDialog(
     onSetDarkMode: (Boolean) -> Unit,
     onOpenChronicle: () -> Unit,
     onCheckUpdateClick: () -> Unit,
+    onOpenDebugPanel: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
@@ -363,6 +365,39 @@ fun SettingsDialog(
                                 }
                             }
                         }
+                    }
+
+                    // 4. Bảng Điều Khiển Thử Nghiệm (Debug / Test Panel)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RectangleShape)
+                            .background(jade.coinGold.copy(alpha = if (jade.isDark) 0.14f else 0.08f))
+                            .border(1.dp, jade.coinGold.copy(alpha = 0.65f), RectangleShape)
+                            .clickable {
+                                onDismiss()
+                                onOpenDebugPanel()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 11.dp)
+                            .testTag("open_debug_panel_button"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Build,
+                            contentDescription = "Bảng Điều Khiển Thử Nghiệm",
+                            tint = jade.coinGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Bảng Điều Khiển Thử Nghiệm",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            ),
+                            color = jade.coinGold
+                        )
                     }
                 }
             }
