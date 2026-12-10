@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,14 +47,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,9 +80,9 @@ import com.example.ui.theme.WuxiaMonoFamily
 
 /**
  * Tab 2 [Căn Cốt] — Cổ phong vuông vức (0.dp / RectangleShape), vừa khít 100% khung hình chính (không cuộn dọc):
- * - Ngũ Đại Căn Cốt: chỉ giữ thông tin mức trần, chạm từng hàng mở Popup nguồn chỉ số chi tiết.
+ * - Ngũ Đại Căn Cốt: hiển thị rõ khóa trần theo từng Đại Cảnh Giới (Quy luật 9–10: Phàm Trần 10 → Tiên Thiên 70), chạm mở Popup nguồn chỉ số.
  * - Hồi Phục: 2 thẻ 1 dòng (Sinh Lực / Thể Lực), chạm mở Popup nguồn hồi phục.
- * - Trang Bị Võ Lâm: lưới 2×3 (6 ô) + nút nhanh Túi Đan Dược tích hợp gọn trên tiêu đề khi có đan.
+ * - Trang Bị Võ Lâm (7 ô): Mũ, Áo, Quần, Giày, Găng Tay, Vũ Khí, Phụ Kiện bố trí xung quanh hình nhân vật trung tâm, hiện rõ 10 bậc phẩm chất.
  * - Kích Hoạt Bộ Trang Bị: 1 thẻ tổng duy nhất đồng bộ bố cục Truyền Thừa, chạm mở Popup toàn bộ danh sách Bộ.
  */
 @Composable
@@ -182,17 +188,17 @@ fun StatsScreen(
             else -> 22.dp
         }
         val regenCardHeight = when {
-            isUltraTight -> 27.dp
-            isTight -> 30.dp
-            else -> 34.dp
+            isUltraTight -> 26.dp
+            isTight -> 29.dp
+            else -> 32.dp
         }
-        val equipSlotHeight = when {
-            isUltraTight -> 38.dp
-            isTight -> 41.dp
-            isTall -> 49.dp
-            else -> 44.dp
+        val paperDollHeight = when {
+            isUltraTight -> 144.dp
+            isTight -> 164.dp
+            isTall -> 196.dp
+            else -> 176.dp
         }
-        val equipRowGap = if (isUltraTight) 2.5.dp else 3.5.dp
+        val equipSlotGap = if (isUltraTight) 3.dp else 4.dp
 
         Column(
             modifier = Modifier
@@ -378,23 +384,80 @@ fun StatsScreen(
                     } else null
                 )
                 Spacer(Modifier.height(headerGap))
-                Column(verticalArrangement = Arrangement.spacedBy(equipRowGap)) {
-                    EquipmentSlot.entries.chunked(2).forEach { pair ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            pair.forEach { slot ->
-                                EquipmentSlotCard(
-                                    slot = slot,
-                                    equipped = state.equippedBySlot[slot]?.let { GameCatalog.equipmentById(it) },
-                                    ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == slot },
-                                    cardHeight = equipSlotHeight,
-                                    compact = isUltraTight,
-                                    onClick = { pickingSlot = slot },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(paperDollHeight),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    // Cột Trái: Mũ • Áo • Quần
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(equipSlotGap)
+                    ) {
+                        listOf(EquipmentSlot.MU, EquipmentSlot.AO, EquipmentSlot.QUAN).forEach { slot ->
+                            EquipmentSlotCard(
+                                slot = slot,
+                                equipped = state.equippedBySlot[slot]?.let { GameCatalog.equipmentById(it) },
+                                ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == slot },
+                                compact = isUltraTight || isTight,
+                                onClick = { pickingSlot = slot },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    // Cột Giữa: Hình Nhân Vật Trung Tâm + Phụ Kiện bên dưới
+                    Column(
+                        modifier = Modifier
+                            .weight(1.04f)
+                            .fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(equipSlotGap)
+                    ) {
+                        CultivatorPaperDollCard(
+                            state = state,
+                            activeSetCount = stats.activeEquipmentSets.count { info ->
+                                info.setDef.tiers.any { info.equippedCount >= it.requiredCount }
+                            },
+                            compact = isUltraTight || isTight,
+                            modifier = Modifier
+                                .weight(2f)
+                                .fillMaxWidth()
+                        )
+                        EquipmentSlotCard(
+                            slot = EquipmentSlot.PHU_KIEN,
+                            equipped = state.equippedBySlot[EquipmentSlot.PHU_KIEN]?.let { GameCatalog.equipmentById(it) },
+                            ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == EquipmentSlot.PHU_KIEN },
+                            compact = isUltraTight || isTight,
+                            onClick = { pickingSlot = EquipmentSlot.PHU_KIEN },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    }
+
+                    // Cột Phải: Vũ Khí • Găng Tay • Giày
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(equipSlotGap)
+                    ) {
+                        listOf(EquipmentSlot.VU_KHI, EquipmentSlot.GANG_TAY, EquipmentSlot.GIAY).forEach { slot ->
+                            EquipmentSlotCard(
+                                slot = slot,
+                                equipped = state.equippedBySlot[slot]?.let { GameCatalog.equipmentById(it) },
+                                ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == slot },
+                                compact = isUltraTight || isTight,
+                                onClick = { pickingSlot = slot },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -575,11 +638,147 @@ private fun CompactRegenCard(
 }
 
 @Composable
+private fun CultivatorPaperDollCard(
+    state: GameState,
+    activeSetCount: Int,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val auraColor = when {
+        activeSetCount > 0 -> jade.coinGold
+        state.equippedBySlot.isNotEmpty() -> jade.glowEnd
+        else -> jade.borderBright.copy(alpha = 0.65f)
+    }
+
+    Box(
+        modifier = modifier
+            .background(
+                Brush.verticalGradient(listOf(jade.cardElevated, jade.cardBottom)),
+                RectangleShape
+            )
+            .ancientDoubleFrame(
+                outerColor = auraColor.copy(alpha = 0.85f),
+                innerColor = jade.borderBright.copy(alpha = 0.28f),
+                cornerAccentColor = jade.coinGold,
+                outerWidth = 1.05.dp,
+                inset = 2.5.dp,
+                cornerLength = 6.dp
+            )
+            .padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp)
+            .testTag("cultivator_paper_doll")
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = state.characterName,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = WuxiaDisplayFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 9.2.sp else 10.sp,
+                    lineHeight = 12.sp
+                ),
+                color = jade.accentText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val h = size.height
+                    val w = size.width
+                    val inkColor = auraColor.copy(alpha = 0.88f)
+                    val fillColor = auraColor.copy(alpha = 0.14f)
+
+                    // Khung bát quái vuông cổ phong phía sau nhân vật
+                    val frameSize = minOf(w * 0.72f, h * 0.72f)
+                    drawRect(
+                        color = auraColor.copy(alpha = 0.18f),
+                        topLeft = Offset(cx - frameSize / 2f, h * 0.5f - frameSize / 2f),
+                        size = Size(frameSize, frameSize),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+
+                    // Bóng người võ giả cổ phong (Đầu / Đạo bào / Tay áo / Đan điền)
+                    val headR = (h * 0.11f).coerceIn(5.dp.toPx(), 11.dp.toPx())
+                    drawCircle(
+                        color = fillColor,
+                        radius = headR,
+                        center = Offset(cx, h * 0.22f)
+                    )
+                    drawCircle(
+                        color = inkColor,
+                        radius = headR,
+                        center = Offset(cx, h * 0.22f),
+                        style = Stroke(width = 1.3.dp.toPx())
+                    )
+
+                    val bodyPath = Path().apply {
+                        moveTo(cx - w * 0.22f, h * 0.40f)
+                        lineTo(cx + w * 0.22f, h * 0.40f)
+                        lineTo(cx + w * 0.30f, h * 0.70f)
+                        lineTo(cx + w * 0.18f, h * 0.70f)
+                        lineTo(cx + w * 0.21f, h * 0.90f)
+                        lineTo(cx - w * 0.21f, h * 0.90f)
+                        lineTo(cx - w * 0.18f, h * 0.70f)
+                        lineTo(cx - w * 0.30f, h * 0.70f)
+                        close()
+                    }
+                    drawPath(bodyPath, color = fillColor)
+                    drawPath(bodyPath, color = inkColor, style = Stroke(width = 1.3.dp.toPx()))
+
+                    // Đai lưng & ấn đan điền
+                    drawLine(
+                        color = jade.coinGold.copy(alpha = 0.85f),
+                        start = Offset(cx - w * 0.17f, h * 0.62f),
+                        end = Offset(cx + w * 0.17f, h * 0.62f),
+                        strokeWidth = 1.3.dp.toPx()
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(jade.progressTrack.copy(alpha = 0.72f), RectangleShape)
+                    .border(0.6.dp, auraColor.copy(alpha = 0.45f), RectangleShape)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = state.majorRealm.displayName,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 8.sp else 8.8.sp,
+                        lineHeight = 11.sp
+                    ),
+                    color = auraColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun EquipmentSlotCard(
     slot: EquipmentSlot,
     equipped: EquipmentDef?,
     ownedCount: Int,
-    cardHeight: Dp,
     compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -594,21 +793,17 @@ private fun EquipmentSlotCard(
         EquipmentSlot.VU_KHI -> Icons.Filled.Hardware
         EquipmentSlot.PHU_KIEN -> Icons.Filled.Spa
     }
-    val setShortName = equipped?.setId?.let {
-        GameCatalog.equipmentSetById(it)?.name?.removePrefix("Bộ ")
-    }
-    val borderColor = equipped?.rarity?.color?.copy(alpha = 0.72f) ?: jade.borderBright.copy(alpha = 0.35f)
+    val borderColor = equipped?.rarity?.color?.copy(alpha = 0.78f) ?: jade.borderBright.copy(alpha = 0.35f)
 
     Box(
         modifier = modifier
-            .height(cardHeight)
             .background(
                 if (equipped != null) jade.cardElevated else MaterialTheme.colorScheme.surface,
                 RectangleShape
             )
             .border(if (equipped != null) 1.dp else 0.85.dp, borderColor, RectangleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = if (compact) 3.5.dp else 4.5.dp)
+            .padding(horizontal = 6.dp, vertical = if (compact) 2.5.dp else 3.5.dp)
             .testTag("equip_slot_${slot.name.lowercase()}")
     ) {
         Column(
@@ -628,30 +823,31 @@ private fun EquipmentSlotCard(
                         imageVector = slotIcon,
                         contentDescription = slot.displayName,
                         tint = equipped?.rarity?.color ?: jade.inkMuted,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(11.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(3.dp))
                     Text(
                         text = slot.displayName,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 9.5.sp,
-                            lineHeight = 13.sp
+                            fontSize = if (compact) 8.6.sp else 9.2.sp,
+                            lineHeight = 11.sp
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (setShortName != null) {
+                if (equipped != null) {
                     Text(
-                        text = setShortName,
+                        text = equipped.rarity.displayName,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 8.4.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = if (compact) 7.5.sp else 8.sp,
+                            lineHeight = 10.sp,
+                            fontWeight = FontWeight.Bold
                         ),
-                        color = jade.coinGold,
+                        color = equipped.rarity.color,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -660,8 +856,8 @@ private fun EquipmentSlotCard(
                         text = "Có $ownedCount",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
-                            fontSize = 8.8.sp,
-                            lineHeight = 12.sp
+                            fontSize = if (compact) 7.8.sp else 8.2.sp,
+                            lineHeight = 10.sp
                         ),
                         color = jade.accentText,
                         maxLines = 1
@@ -680,10 +876,10 @@ private fun EquipmentSlotCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (ownedCount > 0) "Chạm để mặc" else "Trống",
+                        text = if (ownedCount > 0) "Chạm mặc" else "Trống",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (compact) 9.5.sp else 10.sp,
-                            lineHeight = 13.sp
+                            fontSize = if (compact) 8.5.sp else 9.2.sp,
+                            lineHeight = 11.sp
                         ),
                         color = jade.inkMuted,
                         maxLines = 1
@@ -700,8 +896,8 @@ private fun EquipmentSlotCard(
                         text = equipped.name,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 10.6.sp else 11.2.sp,
-                            lineHeight = 14.sp
+                            fontSize = if (compact) 9.4.sp else 10.sp,
+                            lineHeight = 12.sp
                         ),
                         color = equipped.rarity.color,
                         maxLines = 1,
@@ -717,8 +913,8 @@ private fun EquipmentSlotCard(
                         ),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
-                            fontSize = if (compact) 8.4.sp else 8.8.sp,
-                            lineHeight = 12.sp
+                            fontSize = if (compact) 7.8.sp else 8.3.sp,
+                            lineHeight = 10.sp
                         ),
                         color = jade.accentText,
                         maxLines = 1,

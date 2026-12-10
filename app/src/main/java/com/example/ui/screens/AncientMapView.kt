@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -316,23 +314,14 @@ fun AncientWorldMapView(
     )
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
-        // Fill available viewport height nicely while keeping at least 560.dp so markers never crowd
-        val availableHeight = if (maxHeight != Dp.Infinity) (maxHeight - 16.dp) else 560.dp
-        val targetHeight = availableHeight.coerceAtLeast(560.dp)
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(targetHeight)
-                    .clip(RectangleShape)
+                .clip(RectangleShape)
                     .background(
                         Brush.verticalGradient(
                             0.0f to palette.paperTop,
@@ -426,7 +415,6 @@ fun AncientWorldMapView(
                     }
                 }
             )
-            }
         }
     }
 }

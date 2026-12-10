@@ -30,19 +30,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.HomeWork
-import androidx.compose.material.icons.filled.Upgrade
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +44,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -81,16 +73,17 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.ComputedStats
+import com.example.model.CourtyardActivity
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.RealmResourceType
+import com.example.model.SubRealm
 import com.example.ui.components.ActionQiIcon
 import com.example.ui.components.BreakthroughSealIcon
 import com.example.ui.components.JadeGlowButton
 import com.example.ui.components.RegionSealDiamond
-import com.example.ui.components.SeclusionSealIcon
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.formatClassicalRealmTitle
 import com.example.ui.components.primaryCultivationActionLabel
@@ -103,45 +96,41 @@ import com.example.ui.theme.WuxiaMonoFamily
 import com.example.viewmodel.FloatingGain
 import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * Tab 3 [Tiểu Viện] — Classical sharp-square Wuxia scroll layout:
- * - Expansive `weight(1f)` double-bordered courtyard scroll frame.
- * - Center meditating cultivator illustration framed by a softly glowing
- *   **Circular Progress Ring** (replaces the removed horizontal `0.0s / 9.0s` bar).
- * - Cultivation Technique Info:
- *   + Title: `Minh Kình - Hậu Kỳ` (dynamic hyphenated realm + stage)
- *   + Subtitle: `Tâm pháp: Thanh Phong Thổ Nạp Quyết (Tiểu thành)` (mastery in parentheses, no `+X/chu thiên`)
- * - 2 sharp square double-framed button rows docked cleanly above the 5-tab bar:
- *   + Top row:
- *     - Left: Dynamic action (`Rèn Thể` / `Vận Công` / `Vận Kình` / `Chu Thiên`) + stamina cost below
- *     - Right: Minimalist `Bế Quan` (Icon + label ONLY — cost hidden on button face)
- *   + Bottom row: Full-width `Đột Phá` (shows ONLY centered text `Đột Phá` when eligible!)
+ * - Expansive `weight(1f)` double-bordered courtyard scroll frame with circular Chu Thiên ring.
+ * - Top Row (3 Courtyard stations): Bếp Lửa Nấu Ăn | Giường Nghỉ Ngơi | Bồ Đoàn Hành Công
+ * - Bottom Row: Full-width Đột Phá (hỗ trợ cả nhánh Cửu Cực - Thập Tuyệt ở Đỉnh Phong)
  */
 @Composable
 fun HomeScreen(
     state: GameState,
     stats: ComputedStats,
     floatingGains: List<FloatingGain>,
-    onCultivate: () -> Unit,
-    onAutoCultivateClick: () -> Unit,
-    onOpenAutoPackDialog: () -> Unit,
+    onToggleBedRest: () -> Unit,
+    onToggleMeditationMat: () -> Unit,
+    onCookRecipe: (String) -> Unit,
+    onGoToMarket: () -> Unit,
     onBreakthroughClick: () -> Unit,
     onUpgradeEstate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
     var showEstateDialog by remember { mutableStateOf(false) }
+    var showKitchenDialog by remember { mutableStateOf(false) }
     val resType = state.activeResourceType
     val isLocked = resType == RealmResourceType.LOCKED
     val cycleProgress = (state.cycleElapsedSec / GameCatalog.CHU_THIEN_DURATION_SEC)
         .toFloat()
         .coerceIn(0f, 1f)
     val preview = GameFormulas.breakthroughPreview(state)
+    val thapTuyetPreview = if (state.majorRealm != MajorRealm.PHAM_TRAN && state.subRealm == SubRealm.DINH_PHONG) {
+        GameFormulas.thapTuyetBreakthroughPreview(state)
+    } else null
 
     // Resolve active cultivation technique name + mastery stage in parentheses
     val mainArtId = state.equippedCongPhapIds.firstOrNull() ?: state.equippedVoKyIds.firstOrNull()
@@ -174,15 +163,9 @@ fun HomeScreen(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val compactVertical = maxHeight < 340.dp
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (compactVertical) Modifier.verticalScroll(rememberScrollState())
-                    else Modifier
-                )
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
@@ -199,109 +182,120 @@ fun HomeScreen(
                 onEstateClick = { showEstateDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (compactVertical) Modifier.height(250.dp)
-                        else Modifier.weight(1f)
-                    )
+                    .weight(1f)
             )
 
             // 2. Sharp Square Classical Action Buttons docked right above Bottom Nav
             val hitQiCap = state.majorRealm == MajorRealm.PHAM_TRAN &&
                 state.cultivationProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
-            val hasAutoTime = state.autoCultivateRemainingSec > 0.0
-            val autoSecondsLeft = ceil(state.autoCultivateRemainingSec).toInt()
-            val autoTimeLabel = formatAutoCountdown(autoSecondsLeft)
+            val isRestingBed = state.courtyardActivity == CourtyardActivity.RESTING_ON_BED
+            val isMeditatingMat = state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Top Row (2 sharp square buttons side-by-side)
+                // Top Row: 3 Courtyard stations (Bếp Lửa | Giường Nghỉ | Bồ Đoàn)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    // Left Button: Dynamic label (`Rèn Luyện` / `Vận Kình` / `Chu Thiên`)
-                    val primaryActionLabel = primaryCultivationActionLabel(state.majorRealm)
+                    // 1. Bếp Lửa Nấu Ăn
+                    val canCookAny = !state.isDeceased && GameCatalog.cookingRecipes.any { r ->
+                        state.estateLevel >= r.minEstateLevel &&
+                            r.ingredients.all { (id, qty) -> (state.rawIngredients[id] ?: 0) >= qty }
+                    }
                     JadeGlowButton(
-                        text = if (state.isDeceased) "Đã Tọa Hóa" else primaryActionLabel,
-                        subtitle = null,
+                        text = "Bếp Lửa",
+                        subtitle = if (canCookAny) "Sẵn sàng" else "Nấu ăn",
+                        iconContent = { tint ->
+                            Icon(
+                                imageVector = Icons.Filled.LocalFireDepartment,
+                                contentDescription = "Bếp Lửa Nấu Ăn",
+                                tint = tint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        enabled = !state.isDeceased,
+                        accentStart = if (state.isStarving) jade.statusDanger else Color(0xFFD97706),
+                        accentEnd = Color(0xFFF59E0B),
+                        onClick = { showKitchenDialog = true },
+                        minHeight = 54.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kitchen_fire_button")
+                    )
+
+                    // 2. Giường Nghỉ Ngơi
+                    val bedMult = GameFormulas.bedRestHpMultiplier(state.estateLevel)
+                    JadeGlowButton(
+                        text = if (isRestingBed) "Đang Nghỉ" else "Giường Nghỉ",
+                        subtitle = "Hồi x${GameFormulas.formatDecimal(bedMult, 1)}",
+                        iconContent = { tint ->
+                            Icon(
+                                imageVector = Icons.Filled.Bed,
+                                contentDescription = "Giường Nghỉ Ngơi",
+                                tint = tint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        enabled = !state.isDeceased,
+                        accentStart = if (isRestingBed) jade.staminaStart else jade.glowStart,
+                        accentEnd = if (isRestingBed) jade.staminaEnd else jade.glowEnd,
+                        onClick = onToggleBedRest,
+                        minHeight = 54.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bed_rest_button")
+                    )
+
+                    // 3. Bồ Đoàn Hành Công
+                    val matLabel = when {
+                        state.isDeceased -> "Tọa Hóa"
+                        isMeditatingMat -> "Đang Ngồi"
+                        state.majorRealm == MajorRealm.PHAM_TRAN && state.hasJoinedSect && !state.hasCompletedKhaiMach -> "Luyện Thể"
+                        else -> primaryCultivationActionLabel(state.majorRealm)
+                    }
+                    val matSubtitle = when {
+                        !state.hasJoinedSect -> "Cần nhập môn"
+                        isMeditatingMat -> "Chạm dừng"
+                        hitQiCap -> "Đạt 999"
+                        else -> "Chu Thiên"
+                    }
+                    JadeGlowButton(
+                        text = matLabel,
+                        subtitle = matSubtitle,
                         iconContent = { tint ->
                             ActionQiIcon(
                                 majorRealm = state.majorRealm,
                                 tint = tint,
-                                size = 18.dp
+                                size = 16.dp
                             )
                         },
-                        enabled = !state.isDeceased && !isLocked && !hitQiCap && !state.isCultivating,
-                        onClick = onCultivate,
+                        enabled = !state.isDeceased && state.hasJoinedSect && !hitQiCap,
+                        clickableWhenDimmed = !state.isDeceased,
+                        accentStart = if (isMeditatingMat) jade.glowStart else jade.accentText.copy(alpha = 0.85f),
+                        accentEnd = jade.glowEnd,
+                        onClick = onToggleMeditationMat,
                         minHeight = 54.dp,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("cultivate_button")
                     )
-
-                    // Right Button: Minimalist `Bế Quan` (Icon + Label ONLY — cost hidden on button face!)
-                    Box(modifier = Modifier.weight(1f)) {
-                        val autoActive = !state.isDeceased && state.autoCultivate && hasAutoTime
-                        JadeGlowButton(
-                            text = if (hasAutoTime) {
-                                "${stringResource(R.string.action_seclusion)} · $autoTimeLabel"
-                            } else {
-                                stringResource(R.string.action_seclusion)
-                            },
-                            iconContent = { tint ->
-                                SeclusionSealIcon(
-                                    tint = tint,
-                                    isActive = autoActive,
-                                    size = 18.dp
-                                )
-                            },
-                            enabled = autoActive,
-                            clickableWhenDimmed = !state.isDeceased,
-                            accentStart = if (autoActive) jade.staminaStart else jade.glowStart,
-                            accentEnd = if (autoActive) jade.staminaEnd else jade.glowEnd,
-                            onClick = onAutoCultivateClick,
-                            minHeight = 54.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("auto_cultivate_button")
-                        )
-
-                        // Tiny sharp square corner seal `+` only when player already has active Bế Quan time
-                        if (hasAutoTime) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = (-3).dp, y = 3.dp)
-                                    .size(18.dp)
-                                    .background(jade.goldBtnStart)
-                                    .border(0.75.dp, Color.White.copy(alpha = 0.85f), RectangleShape)
-                                    .clickable(onClick = onOpenAutoPackDialog)
-                                    .testTag("auto_add_time_button"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Add,
-                                    contentDescription = "Gia hạn thời gian bế quan",
-                                    tint = jade.goldBtnText,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                            }
-                        }
-                    }
                 }
 
-                // Bottom Row: Full-width [Đột Phá] button
-                // When ready to breakthrough -> shows ONLY the single centered word `Đột Phá`!
-                val isReadyBreakthrough = !state.isDeceased && preview.canBreakthrough && !state.isPeakPartOne
+                // Bottom Row: Full-width [Đột Phá] button (hỗ trợ cả Chuẩn & Thập Tuyệt)
+                val isReadyBreakthrough = !state.isDeceased &&
+                    ((preview.canBreakthrough && !state.isPeakPartOne) || (thapTuyetPreview?.canBreakthrough == true))
                 JadeGlowButton(
                     text = when {
                         state.isDeceased -> "Đã Tọa Hóa"
+                        thapTuyetPreview?.canBreakthrough == true -> "Đột Phá • Thập Tuyệt"
                         state.isPeakPartOne -> "Viên Mãn"
                         else -> stringResource(R.string.action_breakthrough)
                     },
                     subtitle = when {
                         state.isDeceased -> "Thọ nguyên đã cạn"
                         isReadyBreakthrough || state.isPeakPartOne -> null
-                        isLocked -> "Chưa nhập môn • Chạm xem điều kiện"
+                        !state.hasJoinedSect -> "Rèn 10/10 Căn Cốt • Nộp 10 Bạc vào Võ Quán"
+                        isLocked -> "Luyện Bát Đoạn Cẩm Tầng 10 & Khai Mạch"
                         else -> "${GameFormulas.formatResourceAmount(resType, preview.currentAmount)}/${GameFormulas.formatDecimal(preview.requiredAmount, 0)} • Chạm xem điều kiện"
                     },
                     iconContent = if (isReadyBreakthrough || state.isPeakPartOne) {
@@ -329,6 +323,15 @@ fun HomeScreen(
             state = state,
             onUpgrade = onUpgradeEstate,
             onDismiss = { showEstateDialog = false }
+        )
+    }
+
+    if (showKitchenDialog) {
+        KitchenCookingDialog(
+            state = state,
+            onCookRecipe = onCookRecipe,
+            onGoToMarket = onGoToMarket,
+            onDismiss = { showKitchenDialog = false }
         )
     }
 }
@@ -411,7 +414,8 @@ private fun CultivatorRingStage(
             )
         }
 
-        // Sharp square poetic posture seal at top-left (NO "Tự động: BẬT" anywhere!)
+        // Sharp square poetic posture seal at top-left (CourtyardActivity + starvation warning)
+        val postureActive = state.courtyardActivity != CourtyardActivity.IDLE
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -422,7 +426,11 @@ private fun CultivatorRingStage(
                 )
                 .border(
                     width = 0.8.dp,
-                    color = if (state.isCultivating) jade.borderBright else jade.borderSubtle,
+                    color = when {
+                        state.isStarving -> jade.statusDanger
+                        postureActive -> jade.borderBright
+                        else -> jade.borderSubtle
+                    },
                     shape = RectangleShape
                 )
                 .padding(horizontal = 9.dp, vertical = 3.5.dp)
@@ -430,8 +438,10 @@ private fun CultivatorRingStage(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RegionSealDiamond(
                     tint = when {
+                        state.isDeceased || state.isStarving -> jade.statusDanger
+                        state.courtyardActivity == CourtyardActivity.RESTING_ON_BED -> jade.staminaStart
+                        state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> jade.glowStart
                         isLocked -> jade.inkMuted
-                        state.isCultivating -> jade.glowStart
                         else -> jade.statusSuccess
                     },
                     size = 6.dp
@@ -440,12 +450,19 @@ private fun CultivatorRingStage(
                 Text(
                     text = when {
                         state.isDeceased -> "Đã Tọa Hóa"
-                        isLocked -> "Chưa Nhập Môn"
-                        state.isCultivating -> when (state.majorRealm) {
-                            MajorRealm.PHAM_TRAN -> "Đang Rèn Luyện"
-                            MajorRealm.MINH_KINH, MajorRealm.AM_KINH, MajorRealm.TONG_SU, MajorRealm.DAI_TONG_SU -> "Đang Vận Kình"
-                            MajorRealm.HAU_THIEN, MajorRealm.TIEN_THIEN -> "Hành Chu Thiên"
+                        state.courtyardActivity == CourtyardActivity.RESTING_ON_BED ->
+                            if (state.isStarving) "Nghỉ Giường • ĐÓI" else "Đang Nghỉ Trên Giường"
+                        state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> when {
+                            state.isStarving -> "Hành Công • ĐÓI (-80%)"
+                            state.majorRealm == MajorRealm.PHAM_TRAN && !state.hasCompletedKhaiMach -> "Luyện Bát Đoạn Cẩm"
+                            state.majorRealm == MajorRealm.PHAM_TRAN -> "Tích Lũy Khí Huyết"
+                            state.majorRealm == MajorRealm.MINH_KINH || state.majorRealm == MajorRealm.AM_KINH ||
+                                state.majorRealm == MajorRealm.TONG_SU || state.majorRealm == MajorRealm.DAI_TONG_SU -> "Đang Vận Kình"
+                            else -> "Hành Chu Thiên"
                         }
+                        state.isStarving -> "Đang Đói (-80% hồi)"
+                        !state.hasJoinedSect -> "Phàm Nhân Chặng 1"
+                        isLocked -> "Chờ Khai Mạch"
                         state.isPeakPartOne -> "Tiên Thiên Đỉnh Phong"
                         else -> "Tĩnh Tọa Tiểu Viện"
                     },
@@ -454,8 +471,8 @@ private fun CultivatorRingStage(
                         letterSpacing = 0.35.sp
                     ),
                     color = when {
-                        state.isDeceased -> jade.statusDanger
-                        state.isCultivating -> jade.accentText
+                        state.isDeceased || state.isStarving -> jade.statusDanger
+                        postureActive -> jade.accentText
                         else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
@@ -918,161 +935,5 @@ private fun formatMasteryStageInParens(rawLabel: String): String {
     val trimmed = rawLabel.trim()
     if (trimmed.isEmpty()) return trimmed
     return trimmed.first().uppercaseChar() + trimmed.drop(1).lowercase()
-}
-
-private fun formatAutoCountdown(totalSeconds: Int): String {
-    val safe = totalSeconds.coerceAtLeast(0)
-    val m = safe / 60
-    val s = safe % 60
-    return if (m > 0) "${m}p${if (s < 10) "0$s" else "$s"}s" else "${s}s"
-}
-
-@Composable
-private fun EstateUpgradeDialog(
-    state: GameState,
-    onUpgrade: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val jade = JadeTheme.colors
-    val currentDef = GameCatalog.estateLevelDef(state.estateLevel)
-    val isMax = state.estateLevel >= GameCatalog.MAX_ESTATE_LEVEL
-    val nextDef = if (!isMax) GameCatalog.estateLevelDef(state.estateLevel + 1) else null
-    val cost = GameCatalog.estateUpgradeCost(state.estateLevel)
-    val canAfford = !isMax && !state.isDeceased && state.totalCopper >= cost
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RectangleShape,
-        icon = {
-            Icon(
-                imageVector = Icons.Filled.HomeWork,
-                contentDescription = null,
-                tint = jade.coinGold,
-                modifier = Modifier.size(28.dp)
-            )
-        },
-        title = {
-            Text(
-                text = "Tiểu Viện Cấp ${currentDef.level}/10",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = jade.coinGold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    color = jade.cardElevated,
-                    shape = RectangleShape,
-                    border = BorderStroke(0.9.dp, jade.coinGold.copy(alpha = 0.6f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = "${currentDef.name} (${currentDef.tierGroup})",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = currentDef.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = jade.inkMuted
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Hồi HP +${GameFormulas.formatDecimal(currentDef.hpRegenBonus, 2)}/s • Hồi TL +${GameFormulas.formatDecimal(currentDef.staminaRegenBonus, 2)}/s",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                            color = jade.accentText
-                        )
-                        Text(
-                            text = "Tốc độ tu luyện +${currentDef.cultivationSpeedBonusPct.toInt()}% • Giảm hao Độ No -${currentDef.satietyDecayReductionPct.toInt()}%",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                            color = jade.statusSuccess
-                        )
-                    }
-                }
-
-                if (nextDef != null) {
-                    Surface(
-                        color = jade.progressTrack,
-                        shape = RectangleShape,
-                        border = BorderStroke(0.8.dp, jade.borderSubtle)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = "Kế tiếp (Cấp ${nextDef.level}): ${nextDef.name}",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = jade.coinGold
-                            )
-                            Text(
-                                text = "HP +${GameFormulas.formatDecimal(nextDef.hpRegenBonus, 2)}/s • TL +${GameFormulas.formatDecimal(nextDef.staminaRegenBonus, 2)}/s • Tu +${nextDef.cultivationSpeedBonusPct.toInt()}% • No -${nextDef.satietyDecayReductionPct.toInt()}%",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Chi phí: ${GameFormulas.formatCurrencyCompact(cost)}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = WuxiaMonoFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = if (canAfford) jade.coinGold else jade.statusDanger
-                            )
-                        }
-                    }
-                } else {
-                    Text(
-                        text = "Đã đạt đỉnh cao Cửu Tiêu Trạch Viện (Cấp 10).",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = jade.coinGold
-                    )
-                }
-
-                HorizontalDivider(color = jade.borderSubtle, thickness = 0.7.dp)
-                Text(
-                    text = "Lộ trình 10 cấp: 1–3 Lều Tranh • 4–6 Nhà Gỗ • 7–9 Tĩnh Viện Đá Xanh • 10 Cửu Tiêu Trạch Viện",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = jade.inkMuted
-                )
-            }
-        },
-        confirmButton = {
-            if (!isMax) {
-                Button(
-                    onClick = onUpgrade,
-                    enabled = canAfford,
-                    shape = RectangleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = jade.coinGold,
-                        contentColor = Color(0xFF1E1B18),
-                        disabledContainerColor = jade.cardElevated,
-                        disabledContentColor = jade.inkMuted
-                    ),
-                    modifier = Modifier.testTag("upgrade_estate_button")
-                ) {
-                    Icon(Icons.Filled.Upgrade, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Nâng Cấp", fontWeight = FontWeight.Bold)
-                }
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss,
-                shape = RectangleShape,
-                border = BorderStroke(0.8.dp, jade.borderBright)
-            ) {
-                Text("Đóng", color = jade.accentText)
-            }
-        }
-    )
 }
 

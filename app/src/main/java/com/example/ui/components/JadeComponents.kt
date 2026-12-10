@@ -79,8 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.example.R
-import com.example.model.AutoCultivatePack
 import com.example.model.BreakthroughPreview
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
@@ -943,7 +944,7 @@ fun FloatingQiAuraCanvas(
     }
 }
 
-// ==================== DIALOGS: BREAKTHROUGH, AUTO-CULTIVATE, RENAME ====================
+// ==================== DIALOGS: BREAKTHROUGH (NORMAL + THẬP TUYỆT), RENAME ====================
 
 @Composable
 fun BreakthroughDialog(
@@ -951,9 +952,17 @@ fun BreakthroughDialog(
     hasJoinedSect: Boolean,
     onGoToMartialHall: () -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    thapTuyetPreview: BreakthroughPreview? = null,
+    onConfirmThapTuyet: () -> Unit = {}
 ) {
     val jade = JadeTheme.colors
+    var selectThapTuyet by remember(thapTuyetPreview != null) {
+        mutableStateOf(thapTuyetPreview?.canBreakthrough == true)
+    }
+    val activePreview = if (selectThapTuyet && thapTuyetPreview != null) thapTuyetPreview else preview
+    val activeConfirm = if (selectThapTuyet && thapTuyetPreview != null) onConfirmThapTuyet else onConfirm
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
@@ -961,17 +970,18 @@ fun BreakthroughDialog(
         shape = RectangleShape,
         icon = {
             Icon(
-                imageVector = if (preview.canBreakthrough) Icons.Filled.AutoAwesome else Icons.Filled.Warning,
+                imageVector = if (activePreview.canBreakthrough) Icons.Filled.AutoAwesome else Icons.Filled.Warning,
                 contentDescription = null,
-                tint = if (preview.canBreakthrough) jade.accentText else jade.statusGold,
+                tint = if (selectThapTuyet) jade.coinGold else if (activePreview.canBreakthrough) jade.accentText else jade.statusGold,
                 modifier = Modifier.size(30.dp)
             )
         },
         title = {
             Text(
                 text = when {
-                    preview.isPeakRealm -> "Đỉnh Cao Võ Đạo"
-                    preview.canBreakthrough -> "Đột Phá Cảnh Giới"
+                    selectThapTuyet -> "Cửu Cực • Thập Tuyệt"
+                    activePreview.isPeakRealm -> "Đỉnh Cao Võ Đạo"
+                    activePreview.canBreakthrough -> "Đột Phá Cảnh Giới"
                     else -> "Chưa Đủ Điều Kiện Đột Phá"
                 },
                 style = MaterialTheme.typography.titleLarge,
@@ -979,7 +989,59 @@ fun BreakthroughDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (thapTuyetPreview != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            color = if (!selectThapTuyet) jade.glowStart.copy(alpha = 0.22f) else jade.progressTrack,
+                            shape = RectangleShape,
+                            border = BorderStroke(
+                                1.dp,
+                                if (!selectThapTuyet) jade.borderBright else jade.borderSubtle
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { selectThapTuyet = false }
+                                .testTag("tab_breakthrough_normal")
+                        ) {
+                            Text(
+                                text = "Đột Phá Chuẩn",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (!selectThapTuyet) jade.accentText else jade.inkMuted,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                            )
+                        }
+                        Surface(
+                            color = if (selectThapTuyet) jade.coinGold.copy(alpha = 0.20f) else jade.progressTrack,
+                            shape = RectangleShape,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selectThapTuyet) jade.coinGold else jade.borderSubtle
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { selectThapTuyet = true }
+                                .testTag("tab_breakthrough_thap_tuyet")
+                        ) {
+                            Text(
+                                text = "Cực Hạn Thập Tuyệt",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (selectThapTuyet) jade.coinGold else jade.inkMuted,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
                 Surface(
                     color = jade.softSky,
                     shape = RectangleShape,
@@ -993,32 +1055,31 @@ fun BreakthroughDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = preview.currentTitle,
+                            text = activePreview.currentTitle,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = "→",
                             style = MaterialTheme.typography.titleMedium,
-                            color = jade.accentText
+                            color = if (selectThapTuyet) jade.coinGold else jade.accentText
                         )
                         Text(
-                            text = preview.nextTitle,
+                            text = activePreview.nextTitle,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = jade.accentText
+                            color = if (selectThapTuyet) jade.coinGold else jade.accentText
                         )
                     }
                 }
 
-                // Detailed conditions checklist (especially clear when missing requirements!)
-                if (preview.conditions.isNotEmpty() && !preview.isPeakRealm) {
+                if (activePreview.conditions.isNotEmpty() && !activePreview.isPeakRealm) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Điều kiện đột phá:",
+                            text = if (selectThapTuyet) "6 Điều Kiện Cửu Cực - Thập Tuyệt:" else "Điều kiện đột phá:",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        preview.conditions.forEach { cond ->
+                        activePreview.conditions.forEach { cond ->
                             Surface(
                                 color = if (cond.met) {
                                     jade.statusSuccess.copy(alpha = if (jade.isDark) 0.14f else 0.10f)
@@ -1063,12 +1124,12 @@ fun BreakthroughDialog(
                 }
 
                 Text(
-                    text = preview.conversionNote,
+                    text = activePreview.conversionNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = preview.bonusStatNote,
+                    text = activePreview.bonusStatNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = jade.coinGold
                 )
@@ -1076,19 +1137,24 @@ fun BreakthroughDialog(
         },
         confirmButton = {
             when {
-                !preview.isPeakRealm && preview.canBreakthrough -> {
+                !activePreview.isPeakRealm && activePreview.canBreakthrough -> {
                     Button(
-                        onClick = onConfirm,
+                        onClick = activeConfirm,
                         shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = jade.glowStart,
-                            contentColor = jade.onGlowText
+                            containerColor = if (selectThapTuyet) jade.goldBtnStart else jade.glowStart,
+                            contentColor = if (selectThapTuyet) jade.goldBtnText else jade.onGlowText
                         ),
-                        modifier = Modifier.testTag("confirm_breakthrough_button")
+                        modifier = Modifier.testTag(
+                            if (selectThapTuyet) "confirm_thap_tuyet_button" else "confirm_breakthrough_button"
+                        )
                     ) {
                         Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Đột Phá Ngay", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (selectThapTuyet) "Phá Hạn Thập Tuyệt" else "Đột Phá Ngay",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
                 !hasJoinedSect -> {
@@ -1114,210 +1180,12 @@ fun BreakthroughDialog(
                 modifier = Modifier.testTag("dismiss_breakthrough_button")
             ) {
                 Text(
-                    text = if (preview.canBreakthrough) "Tiếp Tục Nén" else "Đã Hiểu",
+                    text = if (activePreview.canBreakthrough) "Tiếp Tục Nén" else "Đã Hiểu",
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
     )
-}
-
-@Composable
-fun AutoCultivateDialog(
-    totalCopper: Long,
-    remainingSec: Double,
-    hp: Double,
-    isQiBloodUnlocked: Boolean,
-    hitQiCap: Boolean,
-    onSeclusionTrain: () -> Unit,
-    onBuyPack: (AutoCultivatePack) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val jade = JadeTheme.colors
-    val canTrainNow = isQiBloodUnlocked && !hitQiCap && hp >= 99.0
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-                .padding(horizontal = 16.dp, vertical = 24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RectangleShape,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 440.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
-                    .ancientDoubleFrame(
-                        outerColor = jade.borderBright,
-                        innerColor = jade.borderBright.copy(alpha = 0.28f),
-                        cornerAccentColor = jade.accentText,
-                        outerWidth = 1.3.dp,
-                        inset = 3.5.dp,
-                        cornerLength = 9.dp
-                    )
-                    .testTag("auto_cultivate_dialog")
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Bế Quan Tu Luyện",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (remainingSec > 0.0) {
-                            Text(
-                                text = GameFormulas.formatDuration(remainingSec),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = WuxiaMonoFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = jade.accentText
-                            )
-                        }
-                    }
-
-                    // Cơ chế Bế Quan rèn luyện: -99 Sinh Lực -> +1 Khí Huyết
-                    Surface(
-                        color = if (canTrainNow) jade.softSky else jade.progressTrack.copy(alpha = 0.65f),
-                        shape = RectangleShape,
-                        border = BorderStroke(
-                            1.dp,
-                            if (canTrainNow) jade.borderBright else jade.borderSubtle
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onSeclusionTrain)
-                            .testTag("seclusion_train_button")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 11.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Bế Quan Rèn Luyện",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (canTrainNow) jade.accentText else jade.inkMuted
-                                )
-                                Text(
-                                    text = when {
-                                        hitQiCap -> "Khí Huyết đã đạt cực hạn 999"
-                                        else -> "-99 Sinh Lực  →  +1 Khí Huyết"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                    color = if (canTrainNow) MaterialTheme.colorScheme.onSurface else jade.inkMuted
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .background(if (canTrainNow) jade.glowStart else jade.inkMuted.copy(alpha = 0.25f))
-                                    .border(
-                                        0.75.dp,
-                                        if (canTrainNow) jade.glowEnd else Color.Transparent,
-                                        RectangleShape
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = "Rèn Luyện",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (canTrainNow) jade.onGlowText else jade.inkMuted
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GameCatalog.autoCultivatePacks.forEach { pack ->
-                            val affordable = totalCopper >= pack.copperCost
-                            Surface(
-                                color = if (affordable) jade.cardElevated else jade.progressTrack.copy(alpha = 0.6f),
-                                shape = RectangleShape,
-                                border = BorderStroke(
-                                    0.9.dp,
-                                    if (affordable) jade.borderBright.copy(alpha = 0.70f) else jade.borderSubtle
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = affordable) { onBuyPack(pack) }
-                                    .testTag("auto_pack_${pack.goldCost}g")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = "Bế quan ${pack.label}",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (affordable) MaterialTheme.colorScheme.onSurface else jade.inkMuted
-                                        )
-                                        Text(
-                                            text = "Tự động rèn luyện (-99 Sinh Lực → +1 Khí Huyết)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = jade.inkMuted
-                                        )
-                                    }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .background(if (affordable) jade.goldBtnStart else jade.inkMuted.copy(alpha = 0.25f))
-                                            .border(0.7.dp, if (affordable) jade.goldBtnEnd else Color.Transparent, RectangleShape)
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    ) {
-                                        GoldIngotIcon(size = 13.dp)
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "${pack.goldCost}",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = WuxiaMonoFamily,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = if (affordable) jade.goldBtnText else jade.inkMuted
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable

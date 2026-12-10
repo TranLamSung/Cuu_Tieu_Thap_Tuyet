@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.model.ActiveJob
+import com.example.model.CourtyardActivity
 import com.example.model.EquipmentSlot
 import com.example.model.FarmPlot
 import com.example.model.GameCatalog
@@ -17,7 +18,7 @@ object GameStateSerializer {
 
     fun toJson(state: GameState): String {
         val root = JSONObject()
-        root.put("version", 4)
+        root.put("version", 5)
         root.put("characterName", state.characterName)
         root.put("isDarkMode", state.isDarkMode)
         root.put("inGameElapsedDays", state.inGameElapsedDays)
@@ -42,6 +43,8 @@ object GameStateSerializer {
         root.put("cultivationProgress", state.cultivationProgress)
         root.put("cultivationMax", state.cultivationMax)
         root.put("lockedQiBloodBonusPct", state.lockedQiBloodBonusPct)
+        root.put("nutritionEssence", state.nutritionEssence)
+        root.put("compressedQiBloodPeak", state.compressedQiBloodPeak)
 
         val stats = JSONObject().apply {
             put("lucDao", state.baseStats.lucDao)
@@ -53,10 +56,16 @@ object GameStateSerializer {
         root.put("baseStats", stats)
 
         root.put("isCultivating", state.isCultivating)
+        root.put("courtyardActivity", state.courtyardActivity.name)
         root.put("autoCultivate", state.autoCultivate)
         root.put("autoCultivateRemainingSec", state.autoCultivateRemainingSec)
         root.put("cycleElapsedSec", state.cycleElapsedSec)
         root.put("totalCyclesCompleted", state.totalCyclesCompleted)
+        root.put("starvingDays", state.starvingDays)
+        root.put("starvingElapsedSec", state.starvingElapsedSec)
+        root.put("reputation", state.reputation)
+        root.put("monthlyStipendCooldownSec", state.monthlyStipendCooldownSec)
+        root.put("yearlyStipendDaysAccumulated", state.yearlyStipendDaysAccumulated)
 
         val martialObj = JSONObject()
         state.ownedMartialArts.forEach { (id, owned) ->
@@ -79,6 +88,7 @@ object GameStateSerializer {
 
         root.put("consumables", mapIntToJson(state.consumables))
         root.put("foods", mapIntToJson(state.foods))
+        root.put("rawIngredients", mapIntToJson(state.rawIngredients))
         root.put("seeds", mapIntToJson(state.seeds))
         root.put("crops", mapIntToJson(state.crops))
 
@@ -91,6 +101,9 @@ object GameStateSerializer {
                 put("plantedSeedId", plot.plantedSeedId ?: JSONObject.NULL)
                 put("elapsedSeconds", plot.elapsedSeconds)
                 put("isSpiritEye", plot.isSpiritEye)
+                put("waterRemainingSec", plot.waterRemainingSec)
+                put("fertilizerId", plot.fertilizerId ?: JSONObject.NULL)
+                put("fertilizerRemainingSec", plot.fertilizerRemainingSec)
             })
         }
         root.put("plots", plotsArr)
@@ -178,6 +191,7 @@ object GameStateSerializer {
                 val p = plotsArr.getJSONObject(i)
                 val idx = p.optInt("index", i)
                 val seedId = if (p.isNull("plantedSeedId")) null else p.optString("plantedSeedId", "").ifEmpty { null }
+                val fertId = if (p.isNull("fertilizerId")) null else p.optString("fertilizerId", "").ifEmpty { null }
                 val spiritEye = p.optBoolean("isSpiritEye", idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX) ||
                     idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX
                 val soilLvl = p.optInt("soilLevel", if (spiritEye) 3 else 1).coerceIn(1, GameCatalog.MAX_SOIL_LEVEL)
@@ -187,7 +201,10 @@ object GameStateSerializer {
                     soilLevel = if (spiritEye) maxOf(3, soilLvl) else soilLvl,
                     plantedSeedId = seedId,
                     elapsedSeconds = p.optDouble("elapsedSeconds", 0.0),
-                    isSpiritEye = spiritEye
+                    isSpiritEye = spiritEye,
+                    waterRemainingSec = p.optDouble("waterRemainingSec", 0.0).coerceAtLeast(0.0),
+                    fertilizerId = fertId,
+                    fertilizerRemainingSec = p.optDouble("fertilizerRemainingSec", 0.0).coerceAtLeast(0.0)
                 )
             }
             for (idx in plots.size until GameCatalog.TOTAL_FARM_PLOTS) {
@@ -241,6 +258,19 @@ object GameStateSerializer {
         val equippedBiThuat = jsonArrayToStringList(root.optJSONArray("equippedBiThuatIds"))
             .take(GameCatalog.MAX_BI_THUAT_SLOTS)
         val ownedKhaiMach = jsonArrayToStringList(root.optJSONArray("ownedKhaiMachItemIds")).toSet()
+        val isCultivating = root.optBoolean("isCultivating", false)
+        val rawActivity = root.optString("courtyardActivity", "")
+        val courtyardActivity = if (rawActivity.isNotEmpty()) {
+            runCatching { CourtyardActivity.valueOf(rawActivity) }
+                .getOrDefault(if (isCultivating) CourtyardActivity.MEDITATING_ON_MAT else CourtyardActivity.IDLE)
+        } else {
+            if (isCultivating) CourtyardActivity.MEDITATING_ON_MAT else CourtyardActivity.IDLE
+        }
+        val rawIngredients = if (root.has("rawIngredients")) {
+            jsonToMapInt(root.optJSONObject("rawIngredients"))
+        } else {
+            GameState().rawIngredients
+        }
 
         GameState(
             characterName = root.optString("characterName", "Lâm Thanh Vân").ifBlank { "Lâm Thanh Vân" },
@@ -267,12 +297,20 @@ object GameStateSerializer {
             cultivationProgress = cultivationProgress,
             cultivationMax = root.optDouble("cultivationMax", defaultCultMax).coerceAtLeast(1.0),
             lockedQiBloodBonusPct = root.optDouble("lockedQiBloodBonusPct", 0.0).coerceAtLeast(0.0),
+            nutritionEssence = root.optDouble("nutritionEssence", 0.0).coerceAtLeast(0.0),
+            compressedQiBloodPeak = root.optDouble("compressedQiBloodPeak", 0.0).coerceAtLeast(0.0),
             baseStats = baseStats,
-            isCultivating = root.optBoolean("isCultivating", false),
+            isCultivating = isCultivating,
+            courtyardActivity = courtyardActivity,
             autoCultivate = root.optBoolean("autoCultivate", false),
             autoCultivateRemainingSec = root.optDouble("autoCultivateRemainingSec", 0.0).coerceAtLeast(0.0),
             cycleElapsedSec = root.optDouble("cycleElapsedSec", 0.0).coerceAtLeast(0.0),
             totalCyclesCompleted = root.optInt("totalCyclesCompleted", 0),
+            starvingDays = root.optInt("starvingDays", 0).coerceAtLeast(0),
+            starvingElapsedSec = root.optDouble("starvingElapsedSec", 0.0).coerceAtLeast(0.0),
+            reputation = root.optInt("reputation", 0).coerceAtLeast(0),
+            monthlyStipendCooldownSec = root.optDouble("monthlyStipendCooldownSec", GameCatalog.SECT_MONTH_COOLDOWN_SEC).coerceAtLeast(0.0),
+            yearlyStipendDaysAccumulated = root.optDouble("yearlyStipendDaysAccumulated", 0.0).coerceAtLeast(0.0),
             ownedMartialArts = ownedMartial,
             coreMartialTier = root.optInt("coreMartialTier", 1).coerceIn(1, GameCatalog.MAX_CORE_MARTIAL_TIER),
             coreMartialMasteryXp = root.optDouble("coreMartialMasteryXp", 0.0).coerceAtLeast(0.0),
@@ -286,6 +324,7 @@ object GameStateSerializer {
             equippedBySlot = eqBySlot,
             consumables = jsonToMapInt(root.optJSONObject("consumables")),
             foods = jsonToMapInt(root.optJSONObject("foods")),
+            rawIngredients = rawIngredients,
             seeds = jsonToMapInt(root.optJSONObject("seeds")),
             crops = jsonToMapInt(root.optJSONObject("crops")),
             plots = plots,

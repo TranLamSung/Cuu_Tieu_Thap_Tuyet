@@ -558,18 +558,7 @@ fun MartialChronicleDialog(
                 }
             }
         },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                shape = RectangleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = jade.glowStart,
-                    contentColor = jade.onGlowText
-                )
-            ) {
-                Text("Đóng", fontWeight = FontWeight.Bold)
-            }
-        }
+        confirmButton = {}
     )
 }
 

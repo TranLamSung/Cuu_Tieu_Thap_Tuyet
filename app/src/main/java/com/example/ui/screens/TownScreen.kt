@@ -18,10 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WorkHistory
 import androidx.compose.material3.Button
@@ -34,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,6 +60,7 @@ import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.RealmResourceType
+import com.example.model.SectPrivilegeMode
 import com.example.model.TownBuilding
 import com.example.ui.components.CopperCoinIcon
 import com.example.ui.components.GlowingProgressBar
@@ -96,6 +101,8 @@ fun TownScreen(
     onSellAllSeeds: () -> Unit,
     onSellCrop: (String, Int) -> Unit,
     onSellAllCrops: () -> Unit,
+    onBuyCookingIngredient: (String, Int) -> Unit,
+    onBuyFertilizer: (String, Int) -> Unit,
     onStartJob: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -122,6 +129,8 @@ fun TownScreen(
             onSellAllSeeds = onSellAllSeeds,
             onSellCrop = onSellCrop,
             onSellAllCrops = onSellAllCrops,
+            onBuyCookingIngredient = onBuyCookingIngredient,
+            onBuyFertilizer = onBuyFertilizer,
             onStartJob = onStartJob,
             modifier = modifier
         )
@@ -159,17 +168,20 @@ private fun TownBuildingDetailScreen(
     onSellAllSeeds: () -> Unit,
     onSellCrop: (String, Int) -> Unit,
     onSellAllCrops: () -> Unit,
+    onBuyCookingIngredient: (String, Int) -> Unit,
+    onBuyFertilizer: (String, Int) -> Unit,
     onStartJob: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
+    var selectedLibraryFloor by remember { mutableIntStateOf(1) }
     var manualFilter by remember { mutableStateOf(ManualShopFilter.ALL) }
     var alchemyRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
     var eqSlotFilter by remember { mutableStateOf<EquipmentSlot?>(null) }
     var eqRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
     var innRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
     var estateFilter by remember { mutableStateOf(EstateRealmFilter.ALL) }
-    var marketModeSell by remember { mutableStateOf(false) }
+    var marketTab by remember { mutableStateOf(MarketTab.SEEDS) }
     var marketSeedFilter by remember { mutableStateOf(MarketSeedFilter.ALL) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -222,6 +234,8 @@ private fun TownBuildingDetailScreen(
             building = building,
             state = state,
             stats = stats,
+            selectedLibraryFloor = selectedLibraryFloor,
+            onSelectLibraryFloor = { selectedLibraryFloor = it },
             manualFilter = manualFilter,
             onSelectManualFilter = { manualFilter = it },
             alchemyRealmFilter = alchemyRealmFilter,
@@ -234,8 +248,8 @@ private fun TownBuildingDetailScreen(
             onSelectInnRealm = { innRealmFilter = it },
             estateFilter = estateFilter,
             onSelectEstateFilter = { estateFilter = it },
-            marketModeSell = marketModeSell,
-            onToggleMarketMode = { marketModeSell = it },
+            marketTab = marketTab,
+            onSelectMarketTab = { marketTab = it },
             marketSeedFilter = marketSeedFilter,
             onSelectMarketSeedFilter = { marketSeedFilter = it },
             onCollectBusinessIncome = onCollectBusinessIncome
@@ -263,6 +277,7 @@ private fun TownBuildingDetailScreen(
                 TownBuilding.MANUAL_SHOP -> {
                     manualShopItems(
                         state = state,
+                        selectedFloor = selectedLibraryFloor,
                         filter = manualFilter,
                         onBuyMartialArt = onBuyMartialArt
                     )
@@ -493,216 +508,231 @@ private fun TownBuildingDetailScreen(
                 }
 
                 TownBuilding.MARKET -> {
-                    if (marketModeSell) {
-                        val ownedCrops = state.crops.entries.mapNotNull { (cropId, qty) ->
-                            if (qty <= 0) null else GameCatalog.seedByCropId(cropId)?.let { it to qty }
+                    when (marketTab) {
+                        MarketTab.INGREDIENTS -> {
+                            marketIngredientsItems(
+                                state = state,
+                                onBuyCookingIngredient = onBuyCookingIngredient
+                            )
                         }
-                        val ownedSeeds = state.seeds.entries.mapNotNull { (seedId, qty) ->
-                            if (qty <= 0) null else GameCatalog.seedById(seedId)?.let { it to qty }
+                        MarketTab.FERTILIZERS -> {
+                            marketFertilizersItems(
+                                state = state,
+                                onBuyFertilizer = onBuyFertilizer
+                            )
                         }
-                        if (ownedCrops.isNotEmpty()) {
-                            val totalVal = ownedCrops.sumOf { (s, q) -> s.cropSellCopper * q }
-                            item(key = "hdr_sell_crops") {
-                                SectionHeader(
-                                    title = "Nông Sản Thu Hoạch",
-                                    trailing = "${ownedCrops.sumOf { it.second }} món"
-                                )
+                        MarketTab.SELL -> {
+                            val ownedCrops = state.crops.entries.mapNotNull { (cropId, qty) ->
+                                if (qty <= 0) null else GameCatalog.seedByCropId(cropId)?.let { it to qty }
                             }
-                            item(key = "sell_all_crops_btn") {
-                                JadeGlowButton(
-                                    text = "Bán Tất Cả Nông Sản (+${GameFormulas.formatCurrencyCompact(totalVal)})",
-                                    accentStart = jade.coinGold,
-                                    accentEnd = Color(0xFFFDE68A),
-                                    onClick = onSellAllCrops,
-                                    minHeight = 46.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("sell_all_crops_button")
-                                )
+                            val ownedSeeds = state.seeds.entries.mapNotNull { (seedId, qty) ->
+                                if (qty <= 0) null else GameCatalog.seedById(seedId)?.let { it to qty }
                             }
-                            items(ownedCrops, key = { "crop_${it.first.cropId}" }) { (seed, qty) ->
-                                JadeCard(contentPadding = PaddingValues(12.dp)) {
+                            if (ownedCrops.isNotEmpty()) {
+                                val totalVal = ownedCrops.sumOf { (s, q) -> s.cropSellCopper * q }
+                                item(key = "hdr_sell_crops") {
+                                    SectionHeader(
+                                        title = "Nông Sản Thu Hoạch",
+                                        trailing = "${ownedCrops.sumOf { it.second }} món"
+                                    )
+                                }
+                                item(key = "sell_all_crops_btn") {
+                                    JadeGlowButton(
+                                        text = "Bán Tất Cả Nông Sản (+${GameFormulas.formatCurrencyCompact(totalVal)})",
+                                        accentStart = jade.coinGold,
+                                        accentEnd = Color(0xFFFDE68A),
+                                        onClick = onSellAllCrops,
+                                        minHeight = 46.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("sell_all_crops_button")
+                                    )
+                                }
+                                items(ownedCrops, key = { "crop_${it.first.cropId}" }) { (seed, qty) ->
+                                    JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("${seed.cropName} (x$qty)", style = MaterialTheme.typography.titleSmall, color = seed.rarity.color)
+                                                Text(
+                                                    text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(seed.cropSellCopper * qty)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                OutlinedButton(
+                                                    onClick = { onSellCrop(seed.cropId, 1) },
+                                                    shape = RectangleShape,
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                                                    border = BorderStroke(0.8.dp, jade.borderBright)
+                                                ) {
+                                                    Text("Bán 1", color = jade.accentText, fontSize = 11.5.sp)
+                                                }
+                                                Button(
+                                                    onClick = { onSellCrop(seed.cropId, qty) },
+                                                    shape = RectangleShape,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = jade.coinGold, contentColor = MaterialTheme.colorScheme.onPrimary)
+                                                ) {
+                                                    Text("Bán hết", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (ownedSeeds.isNotEmpty()) {
+                                val totalSeedVal = ownedSeeds.sumOf { (s, q) -> GameCatalog.seedSellPriceCopper(s) * q }
+                                item(key = "hdr_sell_seeds") {
+                                    SectionHeader(
+                                        title = "Hạt Giống Dư Thừa",
+                                        trailing = "${ownedSeeds.sumOf { it.second }} hạt"
+                                    )
+                                }
+                                item(key = "sell_all_seeds_btn") {
+                                    JadeGlowButton(
+                                        text = "Bán Tất Cả Hạt Giống (+${GameFormulas.formatCurrencyCompact(totalSeedVal)})",
+                                        accentStart = jade.glowStart,
+                                        accentEnd = jade.glowEnd,
+                                        onClick = onSellAllSeeds,
+                                        minHeight = 46.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("sell_all_seeds_button")
+                                    )
+                                }
+                                items(ownedSeeds, key = { "sell_seed_${it.first.id}" }) { (seed, qty) ->
+                                    val sellPrice = GameCatalog.seedSellPriceCopper(seed)
+                                    JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("${seed.name} (x$qty)", style = MaterialTheme.typography.titleSmall, color = seed.rarity.color)
+                                                Text(
+                                                    text = "Thu mua: ${GameFormulas.formatCurrencyCompact(sellPrice)} • Tổng: ${GameFormulas.formatCurrencyCompact(sellPrice * qty)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                OutlinedButton(
+                                                    onClick = { onSellSeed(seed.id, 1) },
+                                                    shape = RectangleShape,
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                                                    border = BorderStroke(0.8.dp, jade.borderBright),
+                                                    modifier = Modifier.testTag("sell_seed_1_${seed.id}")
+                                                ) {
+                                                    Text("Bán 1", color = jade.accentText, fontSize = 11.5.sp)
+                                                }
+                                                Button(
+                                                    onClick = { onSellSeed(seed.id, qty) },
+                                                    shape = RectangleShape,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = jade.coinGold, contentColor = MaterialTheme.colorScheme.onPrimary),
+                                                    modifier = Modifier.testTag("sell_seed_all_${seed.id}")
+                                                ) {
+                                                    Text("Bán hết", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (ownedCrops.isEmpty() && ownedSeeds.isEmpty()) {
+                                item {
+                                    JadeCard(contentPadding = PaddingValues(18.dp)) {
+                                        Text(
+                                            text = "Kho Linh Điền chưa có nông sản hay hạt giống để bán.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = jade.inkMuted
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        MarketTab.SEEDS -> {
+                            val filteredSeeds = GameCatalog.seeds.filter { seed ->
+                                when (marketSeedFilter) {
+                                    MarketSeedFilter.ALL -> true
+                                    MarketSeedFilter.SOIL_1_3 -> seed.requiredSoilLevel in 1..3
+                                    MarketSeedFilter.SOIL_4_5 -> seed.requiredSoilLevel in 4..5
+                                    MarketSeedFilter.SOIL_6_7 -> seed.requiredSoilLevel in 6..7
+                                    MarketSeedFilter.SOIL_8 -> seed.requiredSoilLevel == 8
+                                    MarketSeedFilter.SOIL_9_10 -> seed.requiredSoilLevel in 9..10
+                                }
+                            }
+                            items(filteredSeeds, key = { it.id }) { seed ->
+                                val ownedQty = state.seeds[seed.id] ?: 0
+                                val can1 = state.totalCopper >= seed.seedPriceCopper
+                                val can5 = state.totalCopper >= seed.seedPriceCopper * 5
+                                JadeCard(
+                                    borderColor = seed.rarity.color.copy(alpha = 0.42f),
+                                    contentPadding = PaddingValues(12.dp)
+                                ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("${seed.cropName} (x$qty)", style = MaterialTheme.typography.titleSmall, color = seed.rarity.color)
-                                            Text(
-                                                text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(seed.cropSellCopper * qty)}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                                color = jade.coinGold
-                                            )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(seed.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                            RarityBadge(seed.rarity)
                                         }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            OutlinedButton(
-                                                onClick = { onSellCrop(seed.cropId, 1) },
-                                                shape = RectangleShape,
-                                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                                                border = BorderStroke(0.8.dp, jade.borderBright)
-                                            ) {
-                                                Text("Bán 1", color = jade.accentText, fontSize = 11.5.sp)
-                                            }
-                                            Button(
-                                                onClick = { onSellCrop(seed.cropId, qty) },
-                                                shape = RectangleShape,
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = jade.coinGold, contentColor = MaterialTheme.colorScheme.onPrimary)
-                                            ) {
-                                                Text("Bán hết", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                            }
+                                        if (ownedQty > 0) {
+                                            Text("Kho: $ownedQty", style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily), color = jade.accentText)
                                         }
                                     }
-                                }
-                            }
-                        }
-
-                        if (ownedSeeds.isNotEmpty()) {
-                            val totalSeedVal = ownedSeeds.sumOf { (s, q) -> GameCatalog.seedSellPriceCopper(s) * q }
-                            item(key = "hdr_sell_seeds") {
-                                SectionHeader(
-                                    title = "Hạt Giống Dư Thừa",
-                                    trailing = "${ownedSeeds.sumOf { it.second }} hạt"
-                                )
-                            }
-                            item(key = "sell_all_seeds_btn") {
-                                JadeGlowButton(
-                                    text = "Bán Tất Cả Hạt Giống (+${GameFormulas.formatCurrencyCompact(totalSeedVal)})",
-                                    accentStart = jade.glowStart,
-                                    accentEnd = jade.glowEnd,
-                                    onClick = onSellAllSeeds,
-                                    minHeight = 46.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("sell_all_seeds_button")
-                                )
-                            }
-                            items(ownedSeeds, key = { "sell_seed_${it.first.id}" }) { (seed, qty) ->
-                                val sellPrice = GameCatalog.seedSellPriceCopper(seed)
-                                JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = "Đất cấp ${seed.requiredSoilLevel} • Lớn ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}-${seed.yieldMax} (${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)}/cái)",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(6.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("${seed.name} (x$qty)", style = MaterialTheme.typography.titleSmall, color = seed.rarity.color)
-                                            Text(
-                                                text = "Thu mua: ${GameFormulas.formatCurrencyCompact(sellPrice)} • Tổng: ${GameFormulas.formatCurrencyCompact(sellPrice * qty)}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                                color = jade.coinGold
-                                            )
-                                        }
+                                        Text(
+                                            text = GameFormulas.formatCurrencyCompact(seed.seedPriceCopper),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                                            color = jade.coinGold
+                                        )
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             OutlinedButton(
-                                                onClick = { onSellSeed(seed.id, 1) },
+                                                onClick = { onBuySeed(seed.id, 5) },
+                                                enabled = can5,
                                                 shape = RectangleShape,
                                                 contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                                                border = BorderStroke(0.8.dp, jade.borderBright),
-                                                modifier = Modifier.testTag("sell_seed_1_${seed.id}")
+                                                border = BorderStroke(0.8.dp, if (can5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f))
                                             ) {
-                                                Text("Bán 1", color = jade.accentText, fontSize = 11.5.sp)
+                                                Text("Mua x5", color = if (can5) jade.accentText else jade.inkMuted, fontSize = 11.5.sp)
                                             }
                                             Button(
-                                                onClick = { onSellSeed(seed.id, qty) },
+                                                onClick = { onBuySeed(seed.id, 1) },
+                                                enabled = can1,
                                                 shape = RectangleShape,
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = jade.coinGold, contentColor = MaterialTheme.colorScheme.onPrimary),
-                                                modifier = Modifier.testTag("sell_seed_all_${seed.id}")
+                                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = jade.glowStart,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                    disabledContainerColor = jade.cardElevated,
+                                                    disabledContentColor = jade.inkMuted
+                                                ),
+                                                modifier = Modifier.testTag("buy_seed_${seed.id}")
                                             ) {
-                                                Text("Bán hết", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                                Text("Mua x1", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                             }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (ownedCrops.isEmpty() && ownedSeeds.isEmpty()) {
-                            item {
-                                JadeCard(contentPadding = PaddingValues(18.dp)) {
-                                    Text(
-                                        text = "Kho Linh Điền chưa có nông sản hay hạt giống để bán.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = jade.inkMuted
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        val filteredSeeds = GameCatalog.seeds.filter { seed ->
-                            when (marketSeedFilter) {
-                                MarketSeedFilter.ALL -> true
-                                MarketSeedFilter.SOIL_1_3 -> seed.requiredSoilLevel in 1..3
-                                MarketSeedFilter.SOIL_4_5 -> seed.requiredSoilLevel in 4..5
-                                MarketSeedFilter.SOIL_6_7 -> seed.requiredSoilLevel in 6..7
-                                MarketSeedFilter.SOIL_8 -> seed.requiredSoilLevel == 8
-                                MarketSeedFilter.SOIL_9_10 -> seed.requiredSoilLevel in 9..10
-                            }
-                        }
-                        items(filteredSeeds, key = { it.id }) { seed ->
-                            val ownedQty = state.seeds[seed.id] ?: 0
-                            val can1 = state.totalCopper >= seed.seedPriceCopper
-                            val can5 = state.totalCopper >= seed.seedPriceCopper * 5
-                            JadeCard(
-                                borderColor = seed.rarity.color.copy(alpha = 0.42f),
-                                contentPadding = PaddingValues(12.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(seed.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                        RarityBadge(seed.rarity)
-                                    }
-                                    if (ownedQty > 0) {
-                                        Text("Kho: $ownedQty", style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily), color = jade.accentText)
-                                    }
-                                }
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = "Đất cấp ${seed.requiredSoilLevel} • Lớn ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}-${seed.yieldMax} (${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)}/cái)",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = GameFormulas.formatCurrencyCompact(seed.seedPriceCopper),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
-                                        color = jade.coinGold
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedButton(
-                                            onClick = { onBuySeed(seed.id, 5) },
-                                            enabled = can5,
-                                            shape = RectangleShape,
-                                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                                            border = BorderStroke(0.8.dp, if (can5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f))
-                                        ) {
-                                            Text("Mua x5", color = if (can5) jade.accentText else jade.inkMuted, fontSize = 11.5.sp)
-                                        }
-                                        Button(
-                                            onClick = { onBuySeed(seed.id, 1) },
-                                            enabled = can1,
-                                            shape = RectangleShape,
-                                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = jade.glowStart,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                disabledContainerColor = jade.cardElevated,
-                                                disabledContentColor = jade.inkMuted
-                                            ),
-                                            modifier = Modifier.testTag("buy_seed_${seed.id}")
-                                        ) {
-                                            Text("Mua x1", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -728,6 +758,8 @@ private fun StickyBuildingControlsBar(
     building: TownBuilding,
     state: GameState,
     stats: ComputedStats,
+    selectedLibraryFloor: Int,
+    onSelectLibraryFloor: (Int) -> Unit,
     manualFilter: ManualShopFilter,
     onSelectManualFilter: (ManualShopFilter) -> Unit,
     alchemyRealmFilter: MajorRealm?,
@@ -740,8 +772,8 @@ private fun StickyBuildingControlsBar(
     onSelectInnRealm: (MajorRealm?) -> Unit,
     estateFilter: EstateRealmFilter,
     onSelectEstateFilter: (EstateRealmFilter) -> Unit,
-    marketModeSell: Boolean,
-    onToggleMarketMode: (Boolean) -> Unit,
+    marketTab: MarketTab,
+    onSelectMarketTab: (MarketTab) -> Unit,
     marketSeedFilter: MarketSeedFilter,
     onSelectMarketSeedFilter: (MarketSeedFilter) -> Unit,
     onCollectBusinessIncome: () -> Unit
@@ -754,12 +786,107 @@ private fun StickyBuildingControlsBar(
         TownBuilding.MARTIAL_HALL -> Unit
 
         TownBuilding.MANUAL_SHOP -> {
+            val floorDef = GameCatalog.libraryFloorDef(selectedLibraryFloor)
+            val (floorUnlocked, floorReason) = GameFormulas.canUnlockLibraryFloor(state, selectedLibraryFloor)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(jade.headerSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(GameCatalog.libraryFloors, key = { it.floor }) { floor ->
+                        val isSelected = selectedLibraryFloor == floor.floor
+                        val (unlocked, _) = GameFormulas.canUnlockLibraryFloor(state, floor.floor)
+                        val activeBorder = when {
+                            floor.isForbiddenTuTienFloor -> jade.coinGold
+                            isSelected -> jade.borderBright
+                            unlocked -> jade.borderBright.copy(alpha = 0.45f)
+                            else -> jade.inkMuted.copy(alpha = 0.35f)
+                        }
+                        Surface(
+                            color = when {
+                                isSelected && floor.isForbiddenTuTienFloor -> jade.coinGold.copy(alpha = 0.22f)
+                                isSelected -> jade.glowStart.copy(alpha = 0.24f)
+                                else -> jade.cardElevated
+                            },
+                            shape = RectangleShape,
+                            border = BorderStroke(if (isSelected) 1.1.dp else 0.75.dp, activeBorder),
+                            modifier = Modifier
+                                .clickable { onSelectLibraryFloor(floor.floor) }
+                                .testTag("library_floor_tab_${floor.floor}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (!unlocked) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Lock,
+                                        contentDescription = null,
+                                        tint = jade.inkMuted,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (floor.isForbiddenTuTienFloor) "T10 Cấm Địa" else "Tầng ${floor.floor}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = WuxiaMonoFamily,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = when {
+                                        floor.isForbiddenTuTienFloor -> jade.coinGold
+                                        isSelected -> jade.accentText
+                                        unlocked -> MaterialTheme.colorScheme.onSurface
+                                        else -> jade.inkMuted
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    color = if (floorUnlocked) jade.cardElevated else jade.statusDanger.copy(alpha = if (jade.isDark) 0.14f else 0.08f),
+                    shape = RectangleShape,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (floorDef.isForbiddenTuTienFloor) jade.coinGold.copy(alpha = 0.65f)
+                        else if (floorUnlocked) jade.borderBright.copy(alpha = 0.45f)
+                        else jade.statusDanger.copy(alpha = 0.5f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = floorDef.name,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (floorDef.isForbiddenTuTienFloor) jade.coinGold else jade.accentText
+                            )
+                            Text(
+                                text = "Danh Vọng: ${state.reputation}/${floorDef.requiredReputation}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                color = if (state.reputation >= floorDef.requiredReputation) jade.statusSuccess else jade.statusDanger
+                            )
+                        }
+                        Text(
+                            text = if (floorUnlocked) floorDef.description else floorReason,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (floorUnlocked) MaterialTheme.colorScheme.onSurfaceVariant else jade.statusDanger
+                        )
+                    }
+                }
+
                 AncientDropdownSelector(
                     prefix = "Lọc",
                     selectedLabel = manualFilter.label,
@@ -914,6 +1041,7 @@ private fun StickyBuildingControlsBar(
         }
 
         TownBuilding.MARKET -> {
+            val sellCount = state.crops.values.sum() + state.seeds.values.sum()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -928,32 +1056,36 @@ private fun StickyBuildingControlsBar(
                         .background(jade.progressTrack)
                         .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RectangleShape)
                         .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     listOf(
-                        false to "Mua Hạt Giống",
-                        true to "Bán (${state.crops.values.sum() + state.seeds.values.sum()})"
-                    ).forEach { (isSell, label) ->
-                        val selected = marketModeSell == isSell
+                        MarketTab.SEEDS to "Hạt Giống",
+                        MarketTab.INGREDIENTS to "Bếp Lửa",
+                        MarketTab.FERTILIZERS to "Phân Bón",
+                        MarketTab.SELL to "Bán ($sellCount)"
+                    ).forEach { (tab, label) ->
+                        val selected = marketTab == tab
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RectangleShape)
                                 .background(if (selected) jade.glowStart.copy(alpha = 0.25f) else Color.Transparent)
                                 .border(if (selected) 0.9.dp else 0.dp, if (selected) jade.borderBright else Color.Transparent, RectangleShape)
-                                .clickable { onToggleMarketMode(isSell) }
-                                .padding(vertical = 8.dp),
+                                .clickable { onSelectMarketTab(tab) }
+                                .padding(vertical = 8.dp)
+                                .testTag("market_tab_${tab.name.lowercase()}"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                                color = if (selected) jade.accentText else jade.inkMuted
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                color = if (selected) jade.accentText else jade.inkMuted,
+                                maxLines = 1
                             )
                         }
                     }
                 }
-                if (!marketModeSell) {
+                if (marketTab == MarketTab.SEEDS) {
                     AncientDropdownSelector(
                         prefix = "Cấp Đất",
                         selectedLabel = marketSeedFilter.label,
@@ -1079,7 +1211,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
     item {
         val jade = JadeTheme.colors
         val entryFee = GameCatalog.SECT_ENTRY_FEE_COPPER
-        val canJoin = !state.hasJoinedSect && state.totalCopper >= entryFee
+        val statsStage1Ok = GameFormulas.hasAllBaseStatsStage1Max(state)
+        val feeOk = state.totalCopper >= entryFee
+        val canJoin = GameFormulas.canJoinMartialHall(state)
         val rankDef = GameCatalog.sectRankDef(state.sectRank)
         val nextRankDef = GameCatalog.nextSectRankDef(state.sectRank)
 
@@ -1110,8 +1244,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             Spacer(Modifier.height(10.dp))
 
             if (!state.hasJoinedSect) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    PrereqStatusRow(
+                        label = "Ngũ Đại Căn Cốt 10/10 (thấp nhất: ${state.baseStats.minStat()}/${GameCatalog.PHAM_TRAN_STAGE1_STAT_CAP})",
+                        met = statsStage1Ok
+                    )
+                    PrereqStatusRow(
+                        label = "Học phí nhập môn: 10 Bạc (${GameFormulas.formatCurrencyCompact(state.totalCopper)})",
+                        met = feeOk
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 JadeGlowButton(
-                    text = "Nộp 10 Bạc",
+                    text = if (canJoin) "Nộp 10 Bạc Nhập Môn" else "Chưa Đủ Điều Kiện Nhập Môn",
                     enabled = canJoin,
                     accentStart = jade.coinGold,
                     accentEnd = Color(0xFFFDE68A),
@@ -1308,7 +1453,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
 
             if (!state.hasCompletedKhaiMach) {
                 Spacer(Modifier.height(10.dp))
-                val canActivate = state.hasJoinedSect && state.hasFullKhaiMachSet && !state.isDeceased
+                val starterXp = state.ownedMartialArts["vk_bat_doan_cam"]?.masteryXp ?: 0.0
+                val starterStage = GameFormulas.masteryStage(starterXp)
+                val starterMastered = GameFormulas.isStarterManualMastered(state)
+                val canActivate = GameFormulas.canActivateKhaiMach(state)
+
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    PrereqStatusRow(
+                        label = "Đã nhập môn Thanh Vân Võ Quán",
+                        met = state.hasJoinedSect
+                    )
+                    PrereqStatusRow(
+                        label = "Bát Đoạn Cẩm đạt Tầng 10 Viên Mãn (${starterStage.label} • ${starterStage.percentTotal}%)",
+                        met = starterMastered
+                    )
+                    PrereqStatusRow(
+                        label = "Thu thập đủ 3 vật phẩm Khai Mạch ($ownedCount/$totalCount)",
+                        met = state.hasFullKhaiMachSet
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 JadeGlowButton(
                     text = "Đả Thông Kinh Mạch (Khai Mạch)",
                     enabled = canActivate,
@@ -1319,24 +1483,93 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                         .fillMaxWidth()
                         .testTag("complete_khai_mach_button")
                 )
-                if (!state.hasJoinedSect) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "* Cần nộp 10 Bạc nhập môn Võ Quán trước khi Khai Mạch.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = jade.coinGold
-                    )
-                }
             }
         }
     }
 
     item {
         val jade = JadeTheme.colors
+        val patronDef = GameCatalog.sectPatronStipendFor(state.sectPrivilegeMode)
         val rankDef = GameCatalog.sectRankDef(state.sectRank)
         val hasDebt = state.tuitionDebtMonths > 0
         val isTuitionRank = state.sectRank in 1..6
         val isStipendRank = state.sectRank in 7..9
+
+        if (patronDef != null) {
+            val monthRewardsLabel = patronDef.monthlyRewards.entries.joinToString(", ") { (id, q) ->
+                "${q}x ${GameCatalog.consumableById(id)?.name ?: id}"
+            }
+            val yearRewardsLabel = patronDef.yearlyRewards.entries.joinToString(", ") { (id, q) ->
+                "${q}x ${GameCatalog.consumableById(id)?.name ?: id}"
+            }
+            JadeCard(
+                highlighted = true,
+                borderColor = jade.coinGold.copy(alpha = 0.8f),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = patronDef.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = jade.coinGold
+                    )
+                    Text(
+                        text = "+${patronDef.monthlyGold} Vàng/tháng",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = jade.statusSuccess
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = patronDef.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "• Bổng lộc tháng: +${patronDef.monthlyGold} Vàng" +
+                        if (monthRewardsLabel.isNotBlank()) ", $monthRewardsLabel" else "",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                    color = jade.accentText
+                )
+                Text(
+                    text = "• Thưởng cuối năm: +${patronDef.yearlyGold} Vàng" +
+                        if (yearRewardsLabel.isNotBlank()) ", $yearRewardsLabel" else "",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                    color = jade.coinGold
+                )
+                Spacer(Modifier.height(10.dp))
+                val monthProg = (1.0 - state.monthlyStipendCooldownSec / GameCatalog.SECT_MONTH_COOLDOWN_SEC)
+                    .toFloat().coerceIn(0f, 1f)
+                GlowingProgressBar(
+                    progress = monthProg,
+                    startColor = jade.statusSuccess,
+                    endColor = jade.glowEnd,
+                    height = 16.dp,
+                    labelLeft = "Kỳ bổng lộc tháng",
+                    labelRight = GameFormulas.formatDuration(state.monthlyStipendCooldownSec)
+                )
+                Spacer(Modifier.height(6.dp))
+                val yearProg = (state.yearlyStipendDaysAccumulated / GameCatalog.DAYS_PER_YEAR.toDouble())
+                    .toFloat().coerceIn(0f, 1f)
+                GlowingProgressBar(
+                    progress = yearProg,
+                    startColor = jade.coinGold,
+                    endColor = Color(0xFFFDE68A),
+                    height = 14.dp,
+                    labelLeft = "Chu kỳ thưởng năm",
+                    labelRight = "${state.yearlyStipendDaysAccumulated.toInt()}/${GameCatalog.DAYS_PER_YEAR} ngày"
+                )
+            }
+            return@item
+        }
 
         JadeCard(
             highlighted = hasDebt,
@@ -1496,6 +1729,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun PrereqStatusRow(
+    label: String,
+    met: Boolean
+) {
+    val jade = JadeTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = if (met) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+            contentDescription = null,
+            tint = if (met) jade.statusSuccess else jade.statusDanger,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (met) jade.statusSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

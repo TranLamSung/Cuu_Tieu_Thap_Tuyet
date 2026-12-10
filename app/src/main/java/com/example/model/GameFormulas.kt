@@ -77,6 +77,73 @@ object GameFormulas {
     }
 
     /**
+     * Chặng 1 Phàm Nhân: kiểm tra Ngũ Đại Căn Cốt đã đạt 10/10 hết chưa.
+     */
+    fun hasAllBaseStatsStage1Max(state: GameState): Boolean =
+        state.baseStats.minStat() >= GameCatalog.PHAM_TRAN_STAGE1_STAT_CAP
+
+    /**
+     * Điều kiện nhập môn Nhất Cấp Võ Quán: Ngũ Đại Căn Cốt 10/10 & đủ 10 Bạc.
+     */
+    fun canJoinMartialHall(state: GameState): Boolean =
+        !state.isDeceased &&
+            !state.hasJoinedSect &&
+            hasAllBaseStatsStage1Max(state) &&
+            state.totalCopper >= GameCatalog.SECT_ENTRY_FEE_COPPER
+
+    /**
+     * Công pháp nhập môn (Bát Đoạn Cẩm) đã đạt thành thục (Tầng 10 Viên Mãn) chưa.
+     */
+    fun isStarterManualMastered(state: GameState): Boolean {
+        val starterXp = state.ownedMartialArts["vk_bat_doan_cam"]?.masteryXp ?: 0.0
+        return isMartialMastered(starterXp)
+    }
+
+    /**
+     * Điều kiện khai mở thanh Tu Vi (Khí Huyết) Phàm Trần Chặng 2:
+     * Đã nhập môn Võ Quán, công pháp nhập môn thành thục, và sở hữu đủ Bộ Vật Phẩm Khai Mạch.
+     */
+    fun canActivateKhaiMach(state: GameState): Boolean =
+        !state.isDeceased &&
+            state.hasJoinedSect &&
+            !state.hasCompletedKhaiMach &&
+            isStarterManualMastered(state) &&
+            state.hasFullKhaiMachSet
+
+    data class QiBloodEssenceResult(
+        val nextQiBlood: Double,
+        val remainingEssence: Double,
+        val gainedQiBlood: Int,
+        val nextCompressedPeak: Double
+    )
+
+    /**
+     * Chặng 2 Phàm Trần: quy đổi tinh chất dinh dưỡng/tu luyện theo tỷ lệ 99 tinh chất = 1 Khí Huyết.
+     * Trần tối đa khi nén là 999 Khí Huyết.
+     */
+    fun applyNutritionEssence(
+        currentQiBlood: Double,
+        currentEssence: Double,
+        addedEssence: Double,
+        currentCompressedPeak: Double = currentQiBlood
+    ): QiBloodEssenceResult {
+        val safeQi = currentQiBlood.coerceIn(0.0, GameCatalog.PHAM_TRAN_MAX_QI_BLOOD)
+        val totalEssence = max(0.0, currentEssence) + max(0.0, addedEssence)
+        val rawConvertible = floor(totalEssence / GameCatalog.ESSENCE_PER_QI_BLOOD).toInt()
+        val room = max(0, floor(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD - safeQi).toInt())
+        val gained = min(rawConvertible, room)
+        val usedEssence = gained * GameCatalog.ESSENCE_PER_QI_BLOOD
+        val nextQi = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, safeQi + gained)
+        val remEssence = (totalEssence - usedEssence).coerceAtLeast(0.0)
+        return QiBloodEssenceResult(
+            nextQiBlood = nextQi,
+            remainingEssence = if (nextQi >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) 0.0 else remEssence,
+            gainedQiBlood = gained,
+            nextCompressedPeak = max(currentCompressedPeak, nextQi)
+        )
+    }
+
+    /**
      * Active permanent +% bonus to all 5 base stats from compressing Khí Huyết (101..999).
      * While Phàm Trần: calculated live from current cultivationProgress above 100.
      * After breaking into Minh Kình+: permanently locked in [GameState.lockedQiBloodBonusPct].
@@ -337,7 +404,10 @@ object GameFormulas {
 
     fun computeStats(state: GameState): ComputedStats {
         val realmDef = RealmRegistry.fromMajorRealm(state.majorRealm)
-        val cap = realmDef.baseStatCap
+        val thapTuyetBonusCap = if (state.subRealm == SubRealm.THAP_TUYET) {
+            GameCatalog.thapTuyetRequirementFor(state.majorRealm)?.bonusStatReward ?: 0
+        } else 0
+        val cap = realmDef.baseStatCap + thapTuyetBonusCap
         val clampedBase = StatBlock(
             lucDao = min(state.baseStats.lucDao, cap),
             thanPhap = min(state.baseStats.thanPhap, cap),
@@ -442,7 +512,8 @@ object GameFormulas {
         } else 1.0
 
         val baseMaxHp = (realmDef.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.thePhach - 1).coerceAtLeast(0) * 6.0
-        val maxHp = baseMaxHp * (1.0 + permMastery.maxHpBonusPct / 100.0)
+        val thapTuyetHpScale = if (state.subRealm == SubRealm.THAP_TUYET) 1.20 else 1.0
+        val maxHp = baseMaxHp * (1.0 + permMastery.maxHpBonusPct / 100.0) * thapTuyetHpScale
         // Thể Lực (0..100) và Độ No (0..100) chuẩn hóa theo đặc tả 4 thanh chỉ số độc lập
         val maxStamina = GameCatalog.STAMINA_MAX
         val maxSatiety = GameCatalog.SATIETY_MAX
@@ -473,7 +544,7 @@ object GameFormulas {
 
         val cycleYield = calculateCycleYield(state, total)
         val cycleStamCost = when (state.majorRealm) {
-            MajorRealm.PHAM_TRAN -> 0.0 // Phàm Trần Rèn Luyện tiêu hao 99 Sinh Mệnh -> +1 Khí Huyết
+            MajorRealm.PHAM_TRAN -> if (state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT) 4.0 else 0.0
             MajorRealm.MINH_KINH -> 5.0
             MajorRealm.AM_KINH -> 7.0
             MajorRealm.TONG_SU -> 9.0
@@ -517,6 +588,145 @@ object GameFormulas {
         )
     }
 
+    data class SatietyTickResult(
+        val nextSatiety: Double,
+        val nextHp: Double,
+        val nextStarvingDays: Int,
+        val nextStarvingElapsedSec: Double
+    )
+
+    /**
+     * Giảm Độ No theo ngày trong game; khi Độ No == 0 sẽ tích lũy ngày đói
+     * và rút nhẹ Sinh Mệnh nếu để đói kéo dài.
+     */
+    fun advanceSatietyAndStarvation(
+        satiety: Double,
+        hp: Double,
+        starvingDays: Int,
+        starvingElapsedSec: Double,
+        elapsedSec: Double,
+        satietyDecayMultiplier: Double
+    ): SatietyTickResult {
+        if (elapsedSec <= 0.0) {
+            return SatietyTickResult(satiety, hp, starvingDays, starvingElapsedSec)
+        }
+        val decayPerSec = (GameCatalog.SATIETY_DECAY_PER_GAME_DAY * satietyDecayMultiplier) /
+            GameCatalog.REAL_SECONDS_PER_GAME_DAY
+        val totalDecay = decayPerSec * elapsedSec
+
+        val nextSatiety = (satiety - totalDecay).coerceIn(0.0, GameCatalog.SATIETY_MAX)
+        if (nextSatiety > 0.0) {
+            return SatietyTickResult(
+                nextSatiety = nextSatiety,
+                nextHp = hp,
+                nextStarvingDays = 0,
+                nextStarvingElapsedSec = 0.0
+            )
+        }
+
+        val timeToReachZero = if (satiety > 0.0 && decayPerSec > 0.0) min(elapsedSec, satiety / decayPerSec) else 0.0
+        val starvedSec = (elapsedSec - timeToReachZero).coerceAtLeast(0.0)
+        val accumulatedStarveSec = starvingElapsedSec + starvedSec
+        val gainedStarveDays = floor(accumulatedStarveSec / GameCatalog.REAL_SECONDS_PER_GAME_DAY).toInt()
+        val remStarveSec = accumulatedStarveSec - gainedStarveDays * GameCatalog.REAL_SECONDS_PER_GAME_DAY
+        val nextStarveDays = starvingDays + gainedStarveDays
+
+        var nextHp = hp
+        if (nextStarveDays > GameCatalog.STARVATION_DRAIN_AFTER_DAYS && starvedSec > 0.0) {
+            val drainDays = starvedSec / GameCatalog.REAL_SECONDS_PER_GAME_DAY
+            val drain = drainDays * GameCatalog.STARVATION_HP_DRAIN_PER_GAME_DAY
+            nextHp = max(1.0, hp - drain)
+        }
+
+        return SatietyTickResult(
+            nextSatiety = 0.0,
+            nextHp = nextHp,
+            nextStarvingDays = nextStarveDays,
+            nextStarvingElapsedSec = remStarveSec
+        )
+    }
+
+    /**
+     * Hệ số hiệu suất khi đói (satiety == 0 -> giảm 80% tốc độ hồi phục & hành công).
+     */
+    fun effectiveRecoveryMultiplier(state: GameState): Double =
+        if (state.isStarving) GameCatalog.STARVATION_RECOVERY_MULTIPLIER else 1.0
+
+    fun bedRestHpMultiplier(estateLevel: Int): Double =
+        GameCatalog.BED_REST_HP_BASE_MULT + (estateLevel.coerceIn(1, GameCatalog.MAX_ESTATE_LEVEL) - 1) * GameCatalog.BED_REST_HP_PER_ESTATE_LVL
+
+    fun bedRestStaminaMultiplier(estateLevel: Int): Double =
+        GameCatalog.BED_REST_STAMINA_BASE_MULT + (estateLevel.coerceIn(1, GameCatalog.MAX_ESTATE_LEVEL) - 1) * GameCatalog.BED_REST_STAMINA_PER_ESTATE_LVL
+
+    fun effectiveActivityHpRegenPerSec(state: GameState, stats: ComputedStats): Double {
+        val bedMult = if (state.courtyardActivity == CourtyardActivity.RESTING_ON_BED) {
+            bedRestHpMultiplier(state.estateLevel)
+        } else 1.0
+        return stats.hpRegenPerSec * bedMult * effectiveRecoveryMultiplier(state)
+    }
+
+    fun effectiveActivityStaminaRegenPerSec(state: GameState, stats: ComputedStats): Double {
+        val bedMult = if (state.courtyardActivity == CourtyardActivity.RESTING_ON_BED) {
+            bedRestStaminaMultiplier(state.estateLevel)
+        } else 1.0
+        return stats.staminaRegenPerSec * bedMult * effectiveRecoveryMultiplier(state)
+    }
+
+    fun effectiveCultivationSpeedMultiplier(state: GameState, stats: ComputedStats): Double =
+        (1.0 + stats.cultivationSpeedBonusPct / 100.0) * effectiveRecoveryMultiplier(state)
+
+    fun estateUpgradeCheck(state: GameState): Pair<Boolean, String> {
+        if (state.estateLevel >= GameCatalog.MAX_ESTATE_LEVEL) {
+            return false to "Tiểu Viện đã đạt cấp tối đa ${GameCatalog.MAX_ESTATE_LEVEL}."
+        }
+        val nextDef = GameCatalog.estateLevelDef(state.estateLevel + 1)
+        if (state.majorRealm.order < nextDef.requiredRealm.order) {
+            return false to "Cần đạt cảnh giới ${nextDef.requiredRealm.displayName} để nâng cấp ${nextDef.name}."
+        }
+        if (state.reputation < nextDef.requiredReputation) {
+            return false to "Cần ${nextDef.requiredReputation} Danh Vọng để nâng cấp ${nextDef.name}."
+        }
+        if (state.totalCopper < nextDef.upgradeCostCopper) {
+            return false to "Cần ${formatCurrencyCompact(nextDef.upgradeCostCopper)} để nâng cấp ${nextDef.name}."
+        }
+        return true to "Đủ điều kiện nâng cấp lên ${nextDef.name}."
+    }
+
+    fun canUnlockLibraryFloor(state: GameState, floor: Int): Pair<Boolean, String> {
+        val def = GameCatalog.libraryFloorDef(floor)
+        if (state.majorRealm.order < def.minRealm.order) {
+            return false to "Cần đạt cảnh giới ${def.minRealm.displayName} để mở ${def.name}."
+        }
+        val reqSub = def.minSubRealm
+        if (reqSub != null && state.majorRealm == def.minRealm && state.subRealm.order < reqSub.order) {
+            return false to "Cần đạt ${def.minRealm.displayName} ${reqSub.displayName} (hoặc Thập Tuyệt)."
+        }
+        if (state.reputation < def.requiredReputation) {
+            return false to "Cần tối thiểu ${def.requiredReputation} Danh Vọng để mở ${def.name}."
+        }
+        return true to "Đã mở khóa ${def.name}."
+    }
+
+    fun effectivePlotSpeedMultiplier(plot: FarmPlot): Double {
+        val soilMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel)
+        val spiritMult = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
+        val waterMult = if (plot.isWatered) 1.0 + GameCatalog.WATER_GROW_SPEED_BONUS_PCT / 100.0 else 1.0
+        val fertPct = if (plot.isFertilized) {
+            GameCatalog.fertilizerById(plot.fertilizerId!!)?.speedBonusPct ?: 0.0
+        } else 0.0
+        val fertMult = 1.0 + fertPct / 100.0
+        return soilMult * spiritMult * waterMult * fertMult
+    }
+
+    fun effectivePlotHarvestYieldBonus(plot: FarmPlot): Int {
+        val soilBonus = GameCatalog.soilYieldBonus(plot.soilLevel)
+        val spiritBonus = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_EXTRA_YIELD else 0
+        val fertBonus = if (plot.isFertilized) {
+            GameCatalog.fertilizerById(plot.fertilizerId!!)?.yieldBonus ?: 0
+        } else 0
+        return soilBonus + spiritBonus + fertBonus
+    }
+
     fun voQuanTrainingBuff(state: GameState): Double =
         if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_TRAN) {
             state.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK).toDouble()
@@ -529,7 +739,7 @@ object GameFormulas {
      */
     fun calculateCycleYield(state: GameState, totalStats: StatBlock): Double {
         if (!state.isQiBloodUnlocked) return 0.0
-        // Phàm Trần Rèn Luyện 9s chuyển hóa 99 Sinh Mệnh -> +1 Khí Huyết + buff Võ Quán theo cấp bậc
+        // Phàm Trần Rèn Luyện 9s -> +1 Khí Huyết + buff Võ Quán theo cấp bậc
         if (state.majorRealm == MajorRealm.PHAM_TRAN) return 1.0 + voQuanTrainingBuff(state)
 
         var congPhapPower = 0.0
@@ -772,6 +982,199 @@ object GameFormulas {
             bonusStatNote = statNote,
             conditions = conditions
         )
+    }
+
+    /**
+     * Kiểm tra bộ điều kiện kích hoạt cực hạn THẬP TUYỆT tại Đỉnh Phong mỗi đại cảnh giới.
+     */
+    fun thapTuyetBreakthroughPreview(state: GameState): BreakthroughPreview {
+        val reqDef = GameCatalog.thapTuyetRequirementFor(state.majorRealm)
+        if (state.isDeceased || state.majorRealm == MajorRealm.PHAM_TRAN || state.subRealm != SubRealm.DINH_PHONG || reqDef == null) {
+            return BreakthroughPreview(
+                canBreakthrough = false,
+                isPeakRealm = state.subRealm == SubRealm.THAP_TUYET,
+                currentTitle = state.fullRealmTitle,
+                nextTitle = "${state.majorRealm.displayName} ${SubRealm.THAP_TUYET.displayName}",
+                requiredAmount = breakthroughRequirement(state.majorRealm, state.subRealm),
+                currentAmount = state.cultivationProgress,
+                resourceName = state.activeResourceType.displayName,
+                conversionNote = "Chỉ có thể đột phá Thập Tuyệt khi đang ở trạng thái Đỉnh Phong của đại cảnh giới.",
+                bonusStatNote = "Mở khóa cực hạn Thập Tuyệt để bứt phá toàn diện."
+            )
+        }
+
+        val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.DINH_PHONG)
+        val curCult = state.currentResourceAmount
+        val minStat = state.baseStats.minStat()
+        val permMasteredCount = computePermanentMastery(state).masteredArtIds.size
+        val maxGradeTier = maxSupportedRealmForEquippedMartial(state).order
+        val pillOwned = state.consumables[reqDef.requiredPillId] ?: 0
+        val pillName = GameCatalog.consumableById(reqDef.requiredPillId)?.name ?: reqDef.requiredPillId
+        val bestCompressedQi = max(state.compressedQiBloodPeak, if (state.majorRealm == MajorRealm.PHAM_TRAN) state.cultivationProgress else 0.0)
+
+        val conditions = listOf(
+            BreakthroughCondition(
+                label = "${state.activeResourceType.displayName} đạt ${formatDecimal(reqCult, 0)}",
+                detail = "Hiện có ${formatResourceAmount(state.activeResourceType, curCult)}",
+                met = curCult >= reqCult
+            ),
+            BreakthroughCondition(
+                label = "Ngũ Đại Căn Cốt tối thiểu ${reqDef.requiredMinBaseStat}",
+                detail = "Chỉ số thấp nhất hiện tại: $minStat / ${reqDef.requiredMinBaseStat}",
+                met = minStat >= reqDef.requiredMinBaseStat
+            ),
+            BreakthroughCondition(
+                label = "Bí tịch Viên Mãn (${reqDef.requiredMasteredManualsCount} môn) & phẩm ${reqDef.requiredManualGrade.displayName}+",
+                detail = "Hiện có $permMasteredCount môn Viên Mãn",
+                met = permMasteredCount >= reqDef.requiredMasteredManualsCount &&
+                    maxGradeTier >= reqDef.requiredManualGrade.maxRealm.order
+            ),
+            BreakthroughCondition(
+                label = "Cửu Tiêu Thập Tuyệt Quyết Bậc ${reqDef.requiredCoreMartialTier}+",
+                detail = "Bậc hiện tại: ${state.coreMartialTier} / ${reqDef.requiredCoreMartialTier}",
+                met = state.coreMartialTier >= reqDef.requiredCoreMartialTier
+            ),
+            BreakthroughCondition(
+                label = "Đan dược hộ tâm: ${reqDef.requiredPillCount}x $pillName",
+                detail = "Trong túi: $pillOwned / ${reqDef.requiredPillCount}",
+                met = pillOwned >= reqDef.requiredPillCount
+            ),
+            BreakthroughCondition(
+                label = "Nén Khí Huyết Phàm Trần >= ${reqDef.requiredKhaiMachCompressedQi.toInt()}",
+                detail = "Mốc nén cao nhất: ${bestCompressedQi.toInt()} / ${reqDef.requiredKhaiMachCompressedQi.toInt()}",
+                met = bestCompressedQi >= reqDef.requiredKhaiMachCompressedQi
+            )
+        )
+
+        return BreakthroughPreview(
+            canBreakthrough = conditions.all { it.met },
+            isPeakRealm = false,
+            currentTitle = state.fullRealmTitle,
+            nextTitle = "${state.majorRealm.displayName} ${SubRealm.THAP_TUYET.displayName}",
+            requiredAmount = reqCult,
+            currentAmount = curCult,
+            resourceName = state.activeResourceType.displayName,
+            conversionNote = "Tiêu hao ${formatDecimal(reqCult, 0)} ${state.activeResourceType.displayName} và ${reqDef.requiredPillCount}x $pillName để phá vỡ Cửu Cực - Thập Tuyệt.",
+            bonusStatNote = "Thưởng cực hạn Thập Tuyệt: +${reqDef.bonusStatReward} toàn bộ Ngũ Đại Căn Cốt & +20% Sinh Mệnh tối đa!",
+            conditions = conditions
+        )
+    }
+
+    /**
+     * Thực hiện đột phá chuẩn (tiểu cảnh giới / đại cảnh giới hoặc cực hạn THAP_TUYET).
+     * Trả về null nếu chưa đủ điều kiện.
+     */
+    fun executeBreakthrough(state: GameState, targetThapTuyet: Boolean = false): Pair<GameState, String>? {
+        if (state.isDeceased) return null
+
+        // Nhánh đột phá Cửu Cực - Thập Tuyệt tại Đỉnh Phong
+        if (targetThapTuyet && state.subRealm == SubRealm.DINH_PHONG && state.majorRealm != MajorRealm.PHAM_TRAN) {
+            val ttPreview = thapTuyetBreakthroughPreview(state)
+            if (!ttPreview.canBreakthrough) return null
+            val reqDef = GameCatalog.thapTuyetRequirementFor(state.majorRealm) ?: return null
+            val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.DINH_PHONG)
+            val newCap = RealmRegistry.fromMajorRealm(state.majorRealm).baseStatCap + reqDef.bonusStatReward
+            val updatedConsumables = state.consumables.toMutableMap().apply {
+                val left = (this[reqDef.requiredPillId] ?: 0) - reqDef.requiredPillCount
+                if (left > 0) this[reqDef.requiredPillId] = left else remove(reqDef.requiredPillId)
+            }
+            val boostedStats = StatBlock(
+                lucDao = min(newCap, state.baseStats.lucDao + reqDef.bonusStatReward),
+                thanPhap = min(newCap, state.baseStats.thanPhap + reqDef.bonusStatReward),
+                thePhach = min(newCap, state.baseStats.thePhach + reqDef.bonusStatReward),
+                ngoTinh = min(newCap, state.baseStats.ngoTinh + reqDef.bonusStatReward),
+                canCo = min(newCap, state.baseStats.canCo + reqDef.bonusStatReward)
+            )
+            val nextState = state.copy(
+                subRealm = SubRealm.THAP_TUYET,
+                cultivationProgress = (state.cultivationProgress - reqCult).coerceAtLeast(0.0),
+                cultivationMax = cultivationMaxFor(state.majorRealm, SubRealm.THAP_TUYET),
+                baseStats = boostedStats,
+                consumables = updatedConsumables,
+                reputation = state.reputation + 150
+            )
+            val stats = computeStats(nextState)
+            val finalized = nextState.copy(
+                maxHp = stats.maxHp,
+                hp = stats.maxHp,
+                stamina = stats.maxStamina
+            )
+            return finalized to "Chấn động thiên hạ! Đột phá thành công ${finalized.fullRealmTitle}!"
+        }
+
+        val preview = breakthroughPreview(state)
+        if (!preview.canBreakthrough || preview.isPeakRealm) return null
+
+        // Phàm Trần -> Minh Kình Hạ
+        if (state.majorRealm == MajorRealm.PHAM_TRAN) {
+            val lockedPct = activeQiBloodBonusPercent(state)
+            val convertedInternal = convertQiBloodToInternalForce(state.cultivationProgress)
+            val peakCompressed = max(state.compressedQiBloodPeak, state.cultivationProgress)
+            val nextState = state.copy(
+                majorRealm = MajorRealm.MINH_KINH,
+                subRealm = SubRealm.HA,
+                cultivationProgress = convertedInternal,
+                cultivationMax = cultivationMaxFor(MajorRealm.MINH_KINH, SubRealm.HA),
+                lockedQiBloodBonusPct = lockedPct,
+                compressedQiBloodPeak = peakCompressed,
+                nutritionEssence = 0.0,
+                reputation = state.reputation + 50
+            )
+            val stats = computeStats(nextState)
+            val finalized = nextState.copy(maxHp = stats.maxHp, hp = stats.maxHp, stamina = stats.maxStamina)
+            return finalized to "Thoát thai hoán cốt bước vào ${finalized.fullRealmTitle}!"
+        }
+
+        val req = breakthroughRequirement(state.majorRealm, state.subRealm)
+        val nextSub = state.subRealm.next(includeHidden = false)
+        if (nextSub != null) {
+            val cap = RealmRegistry.fromMajorRealm(state.majorRealm).baseStatCap
+            val boosted = StatBlock(
+                lucDao = min(cap, state.baseStats.lucDao + 2),
+                thanPhap = min(cap, state.baseStats.thanPhap + 2),
+                thePhach = min(cap, state.baseStats.thePhach + 2),
+                ngoTinh = min(cap, state.baseStats.ngoTinh + 2),
+                canCo = min(cap, state.baseStats.canCo + 2)
+            )
+            val nextState = state.copy(
+                subRealm = nextSub,
+                cultivationProgress = (state.cultivationProgress - req).coerceAtLeast(0.0),
+                cultivationMax = cultivationMaxFor(state.majorRealm, nextSub),
+                baseStats = boosted,
+                reputation = state.reputation + 20
+            )
+            val stats = computeStats(nextState)
+            val finalized = nextState.copy(maxHp = stats.maxHp, hp = stats.maxHp, stamina = stats.maxStamina)
+            return finalized to "Đột phá thành công ${finalized.fullRealmTitle}!"
+        }
+
+        val nextMajor = state.majorRealm.next() ?: return null
+        val cap = RealmRegistry.fromMajorRealm(nextMajor).baseStatCap
+        val bonusPerStat = if (state.subRealm == SubRealm.THAP_TUYET) 6 else 4
+        val boosted = StatBlock(
+            lucDao = min(cap, state.baseStats.lucDao + bonusPerStat),
+            thanPhap = min(cap, state.baseStats.thanPhap + bonusPerStat),
+            thePhach = min(cap, state.baseStats.thePhach + bonusPerStat),
+            ngoTinh = min(cap, state.baseStats.ngoTinh + bonusPerStat),
+            canCo = min(cap, state.baseStats.canCo + bonusPerStat)
+        )
+        val remainder = if (state.majorRealm.resourceType == nextMajor.resourceType) {
+            (state.cultivationProgress - req).coerceAtLeast(0.0)
+        } else {
+            state.cultivationProgress / 100.0
+        }
+        val nextState = state.copy(
+            majorRealm = nextMajor,
+            subRealm = SubRealm.HA,
+            cultivationProgress = remainder,
+            cultivationMax = cultivationMaxFor(nextMajor, SubRealm.HA),
+            baseStats = boosted,
+            reputation = state.reputation + if (state.subRealm == SubRealm.THAP_TUYET) 120 else 80,
+            tuitionDebtMonths = if (nextMajor.order >= MajorRealm.HAU_THIEN.order) 0 else state.tuitionDebtMonths
+        )
+        val stats = computeStats(nextState)
+        val finalized = nextState.copy(maxHp = stats.maxHp, hp = stats.maxHp, stamina = stats.maxStamina)
+        return finalized to "Phá cảnh thành công! Bước vào Đại Cảnh Giới ${finalized.fullRealmTitle}!"
     }
 
     fun formatStatWithBonus(base: Int, bonus: Int): String = "$base (+$bonus)"

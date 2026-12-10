@@ -301,7 +301,10 @@ data class MartialArtDef(
     val description: String,
     val isSectStarter: Boolean = false,
     val grade: MartialGrade = MartialGrade.fromRarity(rarity),
-    val isCoreBanMenh: Boolean = false
+    val isCoreBanMenh: Boolean = false,
+    val libraryFloor: Int = rarity.tier.coerceIn(1, 10),
+    val isTuTienManual: Boolean = false,
+    val requiredSubRealm: SubRealm? = null
 )
 
 data class OwnedMartialArt(
@@ -398,6 +401,93 @@ data class EstateLevelDef(
     val staminaRegenBonus: Double,
     val cultivationSpeedBonusPct: Double,
     val satietyDecayReductionPct: Double,
+    val description: String,
+    val requiredRealm: MajorRealm = MajorRealm.PHAM_TRAN,
+    val requiredReputation: Int = 0
+)
+
+enum class CourtyardActivity(
+    val displayName: String,
+    val description: String
+) {
+    IDLE("Đang Rảnh", "Tự do điều tức hoặc chuẩn bị hành tẩu."),
+    RESTING_ON_BED("Giường Nghỉ Ngơi", "Nghỉ ngơi hồi phục Sinh Lực và Thể Lực tăng tốc theo cấp Tiểu Viện."),
+    MEDITATING_ON_MAT("Bồ Đoàn Hành Công", "Tĩnh tọa vận chuyển Chu Thiên, tích lũy Tu Vi và thuần thục bí tịch.")
+}
+
+enum class SectPrivilegeMode(val title: String) {
+    DISCIPLE("Đệ Tử Võ Quán"),
+    GIAO_DAU("Giáo Đầu Võ Quán"),
+    KHACH_KHANH("Khách Khanh Tôn Sư")
+}
+
+data class CookingIngredientDef(
+    val id: String,
+    val name: String,
+    val rarity: ItemRarity,
+    val priceCopper: Long,
+    val description: String,
+    val linkedCropId: String? = null
+)
+
+data class CookingRecipeDef(
+    val id: String,
+    val name: String,
+    val rarity: ItemRarity,
+    val ingredients: Map<String, Int>,
+    val satietyRestore: Double,
+    val nutritionEssenceGain: Double,
+    val hpRestore: Double = 0.0,
+    val staminaRestore: Double = 0.0,
+    val minEstateLevel: Int = 1,
+    val description: String
+)
+
+data class FertilizerDef(
+    val id: String,
+    val name: String,
+    val rarity: ItemRarity,
+    val priceCopper: Long,
+    val speedBonusPct: Double,
+    val yieldBonus: Int,
+    val durationSec: Double,
+    val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
+    val description: String
+)
+
+data class LibraryFloorDef(
+    val floor: Int,
+    val name: String,
+    val subtitle: String,
+    val minRealm: MajorRealm,
+    val minSubRealm: SubRealm? = null,
+    val requiredReputation: Int = 0,
+    val allowedRarities: Set<ItemRarity>,
+    val isForbiddenTuTienFloor: Boolean = false,
+    val description: String
+)
+
+data class SectPatronStipendDef(
+    val mode: SectPrivilegeMode,
+    val title: String,
+    val minRealm: MajorRealm,
+    val monthlyGold: Long,
+    val yearlyGold: Long,
+    val monthlyRewards: Map<String, Int> = emptyMap(),
+    val yearlyRewards: Map<String, Int> = emptyMap(),
+    val description: String
+)
+
+data class ThapTuyetRequirementDef(
+    val majorRealm: MajorRealm,
+    val requiredMinBaseStat: Int,
+    val requiredManualGrade: MartialGrade,
+    val requiredMasteredManualsCount: Int,
+    val requiredCoreMartialTier: Int,
+    val requiredPillId: String,
+    val requiredPillCount: Int = 1,
+    val requiredKhaiMachCompressedQi: Double = 0.0,
+    val bonusStatReward: Int = 6,
     val description: String
 )
 
@@ -480,8 +570,17 @@ data class FarmPlot(
     val soilLevel: Int = 1,
     val plantedSeedId: String? = null,
     val elapsedSeconds: Double = 0.0,
-    val isSpiritEye: Boolean = false
-)
+    val isSpiritEye: Boolean = false,
+    val waterRemainingSec: Double = 0.0,
+    val fertilizerId: String? = null,
+    val fertilizerRemainingSec: Double = 0.0
+) {
+    val isWatered: Boolean
+        get() = waterRemainingSec > 0.0
+
+    val isFertilized: Boolean
+        get() = fertilizerId != null && fertilizerRemainingSec > 0.0
+}
 
 data class VillageJobDef(
     val id: String,
@@ -496,7 +595,8 @@ data class VillageJobDef(
     val rewardConsumableId: String? = null,
     val rewardConsumableQty: Int = 0,
     val rewardSeedId: String? = null,
-    val rewardSeedQty: Int = 0
+    val rewardSeedQty: Int = 0,
+    val satietyCost: Double = 4.0
 )
 
 data class ActiveJob(
@@ -644,6 +744,8 @@ data class GameState(
     val cultivationProgress: Double = 0.0,
     val cultivationMax: Double = GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
     val lockedQiBloodBonusPct: Double = 0.0,
+    val nutritionEssence: Double = 0.0,
+    val compressedQiBloodPeak: Double = 0.0,
     val baseStats: StatBlock = StatBlock(
         lucDao = 1,
         thanPhap = 1,
@@ -652,10 +754,16 @@ data class GameState(
         canCo = 1
     ),
     val isCultivating: Boolean = false,
+    val courtyardActivity: CourtyardActivity = CourtyardActivity.IDLE,
     val autoCultivate: Boolean = false,
     val autoCultivateRemainingSec: Double = 0.0, // Thời gian treo máy mua bằng Vàng (1 Vàng = 60s)
     val cycleElapsedSec: Double = 0.0,
     val totalCyclesCompleted: Int = 0,
+    val starvingDays: Int = 0,
+    val starvingElapsedSec: Double = 0.0,
+    val reputation: Int = 0,
+    val monthlyStipendCooldownSec: Double = GameCatalog.SECT_MONTH_COOLDOWN_SEC,
+    val yearlyStipendDaysAccumulated: Double = 0.0,
     val ownedMartialArts: Map<String, OwnedMartialArt> = emptyMap(),
     val coreMartialTier: Int = 1, // Cửu Tiêu Thập Tuyệt Quyết (tiến hóa 1..9)
     val coreMartialMasteryXp: Double = 0.0,
@@ -669,6 +777,11 @@ data class GameState(
     val equippedBySlot: Map<EquipmentSlot, String> = emptyMap(),
     val consumables: Map<String, Int> = emptyMap(),
     val foods: Map<String, Int> = emptyMap(),
+    val rawIngredients: Map<String, Int> = mapOf(
+        "ing_lua_gao" to 4,
+        "ing_rau_cu" to 3,
+        "ing_thit_thu" to 1
+    ),
     val seeds: Map<String, Int> = mapOf(
         "seed_barley" to 3,
         "seed_blood_grass" to 2
@@ -686,6 +799,16 @@ data class GameState(
 
     val isSeverelyInjured: Boolean
         get() = hp <= 0.0
+
+    val isStarving: Boolean
+        get() = satiety <= 0.0
+
+    val sectPrivilegeMode: SectPrivilegeMode
+        get() = when {
+            hasJoinedSect && majorRealm.order >= MajorRealm.TIEN_THIEN.order -> SectPrivilegeMode.KHACH_KHANH
+            hasJoinedSect && majorRealm.order >= MajorRealm.HAU_THIEN.order -> SectPrivilegeMode.GIAO_DAU
+            else -> SectPrivilegeMode.DISCIPLE
+        }
 
     val hasLearnedCongPhap: Boolean
         get() = ownedMartialArts.keys.any { id ->

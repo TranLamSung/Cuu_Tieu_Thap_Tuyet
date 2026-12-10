@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -231,6 +230,7 @@ internal fun MartialSelectionPopup(
     targetType: MartialType,
     state: GameState,
     onSelectManual: (String) -> Unit,
+    onUnequipManual: (String) -> Unit,
     onGoToShop: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -253,17 +253,19 @@ internal fun MartialSelectionPopup(
         MartialType.BI_THUAT -> GameCatalog.MAX_BI_THUAT_SLOTS
     }
 
-    // Only owned manuals of matching type that are NOT yet 100% (chưa Viên Mãn)
-    val candidates = remember(state.ownedMartialArts, targetType) {
+    // Include currently equipped manuals (even if just mastered) + all unmastered owned manuals
+    val candidates = remember(state.ownedMartialArts, equippedIds, targetType) {
         state.ownedMartialArts.values
             .mapNotNull { owned ->
                 val def = GameCatalog.martialArtById(owned.id) ?: return@mapNotNull null
                 if (def.type != targetType) return@mapNotNull null
-                if (GameFormulas.isMartialMastered(owned.masteryXp)) return@mapNotNull null
+                val isEquipped = owned.id in equippedIds
+                if (!isEquipped && GameFormulas.isMartialMastered(owned.masteryXp)) return@mapNotNull null
                 def to owned
             }
             .sortedWith(
-                compareByDescending<Pair<MartialArtDef, OwnedMartialArt>> { it.first.rarity.ordinal }
+                compareByDescending<Pair<MartialArtDef, OwnedMartialArt>> { it.first.id in equippedIds }
+                    .thenByDescending { it.first.rarity.ordinal }
                     .thenByDescending { it.second.masteryXp }
             )
     }
@@ -290,9 +292,9 @@ internal fun MartialSelectionPopup(
             contentAlignment = Alignment.Center
         ) {
             val twoCardListHeight = if (maxHeight != Dp.Infinity) {
-                164.dp.coerceAtMost((maxHeight * 0.50f).coerceAtLeast(140.dp))
+                232.dp.coerceAtMost((maxHeight * 0.56f).coerceAtLeast(160.dp))
             } else {
-                164.dp
+                232.dp
             }
 
             Box(
@@ -329,7 +331,7 @@ internal fun MartialSelectionPopup(
                             color = jade.accentText
                         )
                         Text(
-                            text = "Đang gắn ${equippedIds.size}/$maxSlots ô • Chưa Viên Mãn (${candidates.size})",
+                            text = "Đang gắn ${equippedIds.size}/$maxSlots ô • Khả dụng (${candidates.size}) • Tầng 1–10",
                             style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
                             color = jade.inkMuted
                         )
@@ -387,11 +389,14 @@ internal fun MartialSelectionPopup(
 
                         candidates.size == 1 -> {
                             val (def, owned) = candidates.first()
+                            val isEq = def.id in equippedIds
                             MartialPickerCandidateCard(
                                 def = def,
                                 owned = owned,
-                                isEquipped = def.id in equippedIds,
-                                onClick = { onSelectManual(def.id) }
+                                isEquipped = isEq,
+                                onClick = {
+                                    if (isEq) onUnequipManual(def.id) else onSelectManual(def.id)
+                                }
                             )
                         }
 
@@ -410,11 +415,14 @@ internal fun MartialSelectionPopup(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(candidates, key = { it.first.id }) { (def, owned) ->
+                                    val isEq = def.id in equippedIds
                                     MartialPickerCandidateCard(
                                         def = def,
                                         owned = owned,
-                                        isEquipped = def.id in equippedIds,
-                                        onClick = { onSelectManual(def.id) }
+                                        isEquipped = isEq,
+                                        onClick = {
+                                            if (isEq) onUnequipManual(def.id) else onSelectManual(def.id)
+                                        }
                                     )
                                 }
                             }
@@ -480,16 +488,17 @@ private fun MartialPickerCandidateCard(
                     RarityBadge(rarity = def.rarity)
                     if (isEquipped) {
                         Text(
-                            text = "Đang tu",
+                            text = "Đang tu • Tháo",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.5.sp,
                                 lineHeight = 14.sp
                             ),
-                            color = jade.accentText,
+                            color = jade.coinGold,
                             modifier = Modifier
-                                .border(0.8.dp, jade.accentText, RectangleShape)
+                                .border(0.8.dp, jade.coinGold, RectangleShape)
                                 .padding(horizontal = 5.dp, vertical = 2.dp)
+                                .testTag("unequip_${def.id}")
                         )
                     }
                 }
@@ -500,7 +509,11 @@ private fun MartialPickerCandidateCard(
                     .toFloat()
                     .coerceIn(0f, 1f),
                 accentColor = def.rarity.color,
-                stageLabel = "${stage.label} (${stage.percentTotal}%)",
+                stageLabel = if (stage.isMastered) {
+                    "Tầng 10/10 • Thập Tuyệt Viên Mãn"
+                } else {
+                    "Tầng ${stage.levelIndex}/10 • ${stage.label} (${stage.percentTotal}%)"
+                },
                 valueLabel = "${GameFormulas.formatDecimal(owned.masteryXp, 0)}/1000",
                 height = 22.dp
             )
@@ -523,16 +536,25 @@ internal fun MartialHeritageSetsDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
                 .padding(horizontal = 12.dp, vertical = 18.dp),
             contentAlignment = Alignment.Center
         ) {
             val fixedListHeight = if (maxHeight != Dp.Infinity) {
-                (maxHeight * 0.60f).coerceIn(300.dp, 470.dp)
+                (maxHeight * 0.62f).coerceIn(300.dp, 470.dp)
             } else {
                 400.dp
             }
@@ -541,6 +563,11 @@ internal fun MartialHeritageSetsDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 460.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
                     .background(MaterialTheme.colorScheme.surface, RectangleShape)
                     .ancientDoubleFrame(
                         outerColor = jade.borderBright,
@@ -554,33 +581,24 @@ internal fun MartialHeritageSetsDialog(
                     .testTag("martial_heritage_dialog")
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Header
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Truyền Thừa • Bộ Võ Học",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = WuxiaDisplayFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    lineHeight = 26.sp
-                                ),
-                                color = jade.accentText
-                            )
-                            Text(
-                                text = "${permSummary.completedSetIds.size}/${GameCatalog.martialSets.size} Đủ • ${permSummary.masteredArtIds.size}/${GameCatalog.martialArts.size} Viên Mãn",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = WuxiaMonoFamily,
-                                    lineHeight = 16.sp
-                                ),
-                                color = jade.inkMuted
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        SharpDialogCloseButton(onClick = onDismiss)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Truyền Thừa • Bộ Võ Học",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 26.sp
+                            ),
+                            color = jade.accentText
+                        )
+                        Text(
+                            text = "${permSummary.completedSetIds.size}/${GameCatalog.martialSets.size} Đủ • ${permSummary.masteredArtIds.size}/${GameCatalog.martialArts.size} Viên Mãn",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                lineHeight = 16.sp
+                            ),
+                            color = jade.inkMuted
+                        )
                     }
 
                     // Compact wrapped bonus summary header strip if unlocked
@@ -654,35 +672,6 @@ internal fun CompactStatChip(
             maxLines = 1,
             softWrap = false
         )
-    }
-}
-
-@Composable
-internal fun SharpDialogCloseButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val jade = JadeTheme.colors
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.CenterEnd
-    ) {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .background(jade.progressTrack.copy(alpha = 0.7f), RectangleShape)
-                .border(0.9.dp, jade.borderBright.copy(alpha = 0.65f), RectangleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = "Đóng",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
-        }
     }
 }
 

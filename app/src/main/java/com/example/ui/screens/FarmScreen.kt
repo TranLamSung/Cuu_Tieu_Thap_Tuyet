@@ -25,7 +25,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -66,10 +68,9 @@ import com.example.ui.theme.WuxiaMonoFamily
 
 /**
  * Tab 4 [Linh Điền] — Cổ phong vuông vức (0.dp / RectangleShape), vừa khít 100% khung hình chính (không cuộn dọc):
- * - Tiêu đề gọn gàng đồng bộ Tab Căn Cốt
- * - Lưới 9 ô vuông Mẫu Đất (3×3) sạch mặt ô (bỏ text "Ô1 C1"), viền dày 2.0–2.6dp phân 4 tầng màu cấp 1–10
- * - 2 nút cố định ngang hàng: [Gieo Hạt Nhanh] & [Thu Hoạch Nhanh] (không nhảy layout, bỏ chú thích dài)
- * - 1 thẻ tổng [Kho Linh Dược] gọn bên dưới (không tràn chữ, chạm mở Popup lớn có cuộn, chỉ cất giữ & Sử Dụng)
+ * - Lưới 9 ô vuông Mẫu Đất (3×3) + Ô 10 Linh Nhãn Trung Tâm với chỉ báo Tưới Nước / Bón Phân.
+ * - 3 nút cố định ngang hàng: [Tưới Nước] & [Gieo Hạt] & [Thu Hoạch].
+ * - 1 thẻ tổng [Kho Linh Dược & Hành Trang] mở Popup 6 tab đầy đủ vật phẩm & nút Sử Dụng.
  */
 @Composable
 fun FarmScreen(
@@ -80,7 +81,12 @@ fun FarmScreen(
     onQuickPlantAll: () -> Unit,
     onHarvestPlot: (Int) -> Unit,
     onHarvestAll: () -> Unit,
+    onWaterPlot: (Int) -> Unit,
+    onWaterAllPlots: () -> Unit,
+    onFertilizePlot: (Int, String) -> Unit,
     onConsumeHerb: (String) -> Unit,
+    onUseConsumable: (String) -> Unit,
+    onUseFood: (String) -> Unit,
     onGoToMarket: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -104,9 +110,17 @@ fun FarmScreen(
             }
         }
     }
+    val needWaterCount = remember(state.plots) {
+        state.plots.count { it.unlocked && it.waterRemainingSec < GameCatalog.WATER_DURATION_SEC * 0.5 }
+    }
+    val canWaterAny = needWaterCount > 0 && state.stamina >= GameCatalog.WATER_STAMINA_COST && !state.isDeceased
     val totalSeeds = remember(state.seeds) { state.seeds.values.sum() }
     val totalCrops = remember(state.crops) { state.crops.values.sum() }
-    val totalWarehouseItems = totalSeeds + totalCrops
+    val totalConsumables = remember(state.consumables) { state.consumables.values.sum() }
+    val totalFoodsAndIngs = remember(state.foods, state.rawIngredients) {
+        state.foods.values.sum() + state.rawIngredients.values.sum()
+    }
+    val totalWarehouseItems = totalSeeds + totalCrops + totalConsumables + totalFoodsAndIngs + state.ownedMartialArts.size
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val availH = if (maxHeight != Dp.Infinity) maxHeight else 500.dp
@@ -226,11 +240,46 @@ fun FarmScreen(
                 )
             }
 
-            // 3. Cố định 2 Button vuông vức ngang hàng: [Gieo Hạt Nhanh] & [Thu Hoạch Nhanh]
+            // 3. Cố định 3 Button vuông vức ngang hàng: [Tưới Nước] & [Gieo Hạt] & [Thu Hoạch]
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Button(
+                    onClick = onWaterAllPlots,
+                    shape = RectangleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (canWaterAny) Color(0xFF0284C7) else jade.progressTrack,
+                        contentColor = if (canWaterAny) Color.White else jade.inkMuted
+                    ),
+                    border = BorderStroke(
+                        width = if (canWaterAny) 1.dp else 0.85.dp,
+                        color = if (canWaterAny) Color(0xFF38BDF8) else jade.borderSubtle
+                    ),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(actionBtnHeight)
+                        .testTag("water_all_plots_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WaterDrop,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (needWaterCount > 0) "Tưới ($needWaterCount)" else "Đủ Ẩm",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (isUltraTight) 10.sp else 11.sp,
+                            lineHeight = 14.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
                 Button(
                     onClick = onQuickPlantAll,
                     shape = RectangleShape,
@@ -242,7 +291,7 @@ fun FarmScreen(
                         width = if (canQuickPlant) 1.dp else 0.85.dp,
                         color = if (canQuickPlant) jade.glowEnd else jade.borderSubtle
                     ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(actionBtnHeight)
@@ -251,14 +300,14 @@ fun FarmScreen(
                     Icon(
                         imageVector = Icons.Filled.Eco,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Gieo Hạt Nhanh",
+                        text = "Gieo Nhanh",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (isUltraTight) 10.8.sp else 11.5.sp,
+                            fontSize = if (isUltraTight) 10.sp else 11.sp,
                             lineHeight = 14.sp
                         ),
                         maxLines = 1,
@@ -277,23 +326,23 @@ fun FarmScreen(
                         width = if (readyCount > 0) 1.dp else 0.85.dp,
                         color = if (readyCount > 0) jade.coinGold else jade.borderSubtle
                     ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.05f)
                         .height(actionBtnHeight)
                         .testTag("harvest_all_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = if (readyCount > 0) "Thu Hoạch ($readyCount)" else "Thu Hoạch Nhanh",
+                        text = if (readyCount > 0) "Thu ($readyCount)" else "Thu Hoạch",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (isUltraTight) 10.8.sp else 11.5.sp,
+                            fontSize = if (isUltraTight) 10.sp else 11.sp,
                             lineHeight = 14.sp
                         ),
                         maxLines = 1,
@@ -302,7 +351,7 @@ fun FarmScreen(
                 }
             }
 
-            // 4. Thẻ Kho Linh Dược gọn gàng bên dưới (đồng bộ Truyền Thừa / Bộ Trang Bị, không tràn chữ)
+            // 4. Thẻ Kho Linh Dược & Hành Trang gọn gàng bên dưới
             FarmWarehouseSummaryCard(
                 totalCrops = totalCrops,
                 totalSeeds = totalSeeds,
@@ -324,6 +373,8 @@ fun FarmScreen(
                 state = state,
                 onUnlock = { onUnlockPlot(livePlot.index) },
                 onUpgradeSoil = { onUpgradeSoil(livePlot.index) },
+                onWater = { onWaterPlot(livePlot.index) },
+                onFertilize = { fertId -> onFertilizePlot(livePlot.index, fertId) },
                 onPlantSeed = { seedId ->
                     onPlantSeed(livePlot.index, seedId)
                     activePlotIndex = null
@@ -341,11 +392,13 @@ fun FarmScreen(
         }
     }
 
-    // Popup Kho Linh Dược (chỉ cất giữ & Sử Dụng, tự đóng khi chạm vùng tối bên ngoài)
+    // Popup Kho Hành Trang Đa Tab
     if (showWarehouseDialog) {
         FarmWarehouseDialog(
             state = state,
             onConsumeHerb = onConsumeHerb,
+            onUseConsumable = onUseConsumable,
+            onUseFood = onUseFood,
             onGoToMarket = {
                 showWarehouseDialog = false
                 onGoToMarket()
@@ -502,8 +555,7 @@ private fun FarmGridCell(
 
             isGrowing && planted != null -> {
                 val prog = (plot.elapsedSeconds / planted.growSeconds).toFloat().coerceIn(0f, 1f)
-                val speedMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel) *
-                    if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
+                val speedMult = GameFormulas.effectivePlotSpeedMultiplier(plot)
                 val remRealSec = ((planted.growSeconds - plot.elapsedSeconds) / speedMult).coerceAtLeast(0.0)
                 Column(
                     modifier = Modifier
@@ -581,6 +633,33 @@ private fun FarmGridCell(
                         color = subColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // Micro water & fertilizer corner indicators on unlocked grid cells
+        if (plot.unlocked && (plot.isWatered || plot.isFertilized)) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(1.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (plot.isWatered) {
+                    Icon(
+                        imageVector = Icons.Filled.WaterDrop,
+                        contentDescription = "Đã tưới nước",
+                        tint = Color(0xFF0EA5E9),
+                        modifier = Modifier.size(if (compact) 10.dp else 11.dp)
+                    )
+                }
+                if (plot.isFertilized) {
+                    Icon(
+                        imageVector = Icons.Filled.Science,
+                        contentDescription = "Đã bón phân",
+                        tint = jade.coinGold,
+                        modifier = Modifier.size(if (compact) 10.dp else 11.dp)
                     )
                 }
             }
@@ -771,15 +850,20 @@ private fun SpiritEyePlotCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val careTag = buildList {
+                    if (plot.isWatered) add("Ẩm")
+                    if (plot.isFertilized) add("Phân")
+                }.joinToString("+").let { if (it.isNotEmpty()) " [$it]" else "" }
+                val yieldBonus = GameFormulas.effectivePlotHarvestYieldBonus(plot)
                 val subText = when {
                     !plot.unlocked -> "Ô thứ 10 đặc biệt (x2 tốc độ, +2 sản lượng) • Mở: ${GameFormulas.formatCurrencyCompact(unlockCost)}"
-                    isReady && planted != null -> "${planted.cropName} đã chín — Chạm để thu hoạch (+2 Linh Nhãn)"
+                    isReady && planted != null -> "${planted.cropName} đã chín — Chạm thu hoạch (+$yieldBonus)"
                     isGrowing && planted != null -> {
-                        val speedMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel) * GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER
+                        val speedMult = GameFormulas.effectivePlotSpeedMultiplier(plot)
                         val rem = ((planted.growSeconds - plot.elapsedSeconds) / speedMult).coerceAtLeast(0.0)
-                        "${planted.cropName} • Còn ${GameFormulas.formatDuration(rem)} (x2 tốc độ)"
+                        "${planted.cropName}$careTag • Còn ${GameFormulas.formatDuration(rem)}"
                     }
-                    else -> "Trống • x2 Tốc độ sinh trưởng & +2 Sản lượng • Chạm để gieo"
+                    else -> "Trống$careTag • x2 Tốc độ & +2 Sản lượng • Chạm gieo/chăm sóc"
                 }
                 Text(
                     text = subText,

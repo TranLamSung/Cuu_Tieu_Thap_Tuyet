@@ -327,11 +327,12 @@ fun FixedGameHeader(
                 .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            // Bar 1: Sinh Mệnh (soft pale red; name hidden)
+            // Bar 1: Sinh Mệnh (live effective regen including Giường Nghỉ & Đói)
             val hpRatio = (state.hp / stats.maxHp).toFloat().coerceIn(0f, 1f)
             val hpCurStr = GameFormulas.formatDecimal(state.hp, 0)
             val hpMaxStr = GameFormulas.formatDecimal(stats.maxHp, 0)
-            val hpRegenStr = GameFormulas.formatDecimal(stats.hpRegenPerSec, 2)
+            val effectiveHpRegen = if (state.isDeceased) 0.0 else GameFormulas.effectiveActivityHpRegenPerSec(state, stats)
+            val hpRegenStr = GameFormulas.formatDecimal(effectiveHpRegen, 2)
             GlowingProgressBar(
                 progress = hpRatio,
                 startColor = if (jade.isDark) HpSoftDarkStart else HpSoftLightStart,
@@ -340,17 +341,18 @@ fun FixedGameHeader(
                 borderColorOverride = if (jade.isDark) Color(0xFF9C4650).copy(alpha = 0.65f) else Color(0xFFD68C8C),
                 height = 13.5.dp,
                 labelCenter = "$hpCurStr/$hpMaxStr",
-                labelRight = "(+$hpRegenStr/s)",
+                labelRight = if (state.isDeceased) "(Tọa Hóa)" else "(+$hpRegenStr/s)",
                 useLightTextOnFill = jade.isDark,
                 accessibleLabel = "Sinh mệnh $hpCurStr trên $hpMaxStr, hồi $hpRegenStr mỗi giây",
                 modifier = Modifier.testTag("header_hp_bar")
             )
 
-            // Bar 2: Thể Lực (0..100, soft pale jade-green)
+            // Bar 2: Thể Lực (0..100, live effective regen including Giường Nghỉ & Đói)
             val stamRatio = (state.stamina / stats.maxStamina).toFloat().coerceIn(0f, 1f)
             val stCurStr = GameFormulas.formatDecimal(state.stamina, 0)
             val stMaxStr = GameFormulas.formatDecimal(stats.maxStamina, 0)
-            val stRegenStr = GameFormulas.formatDecimal(stats.staminaRegenPerSec, 2)
+            val effectiveStamRegen = if (state.isDeceased) 0.0 else GameFormulas.effectiveActivityStaminaRegenPerSec(state, stats)
+            val stRegenStr = GameFormulas.formatDecimal(effectiveStamRegen, 2)
             GlowingProgressBar(
                 progress = stamRatio,
                 startColor = if (jade.isDark) StaminaSoftDarkStart else StaminaSoftLightStart,
@@ -359,28 +361,31 @@ fun FixedGameHeader(
                 borderColorOverride = if (jade.isDark) Color(0xFF3F856B).copy(alpha = 0.65f) else Color(0xFF7CB898),
                 height = 13.5.dp,
                 labelCenter = "$stCurStr/$stMaxStr",
-                labelRight = "(+$stRegenStr/s)",
+                labelRight = if (state.isDeceased) "(Tọa Hóa)" else "(+$stRegenStr/s)",
                 useLightTextOnFill = jade.isDark,
                 accessibleLabel = "Thể lực $stCurStr trên $stMaxStr, hồi $stRegenStr mỗi giây",
                 modifier = Modifier.testTag("header_stamina_bar")
             )
 
-            // Bar 3: Độ No (0..100, warm honey-wheat amber)
+            // Bar 3: Độ No (0..100, cảnh báo ĐÓI -80% khi Độ No == 0)
             val satRatio = (state.satiety / stats.maxSatiety).toFloat().coerceIn(0f, 1f)
             val satCurStr = GameFormulas.formatDecimal(state.satiety, 0)
             val satMaxStr = GameFormulas.formatDecimal(stats.maxSatiety, 0)
-            val satDecay = GameCatalog.SATIETY_DECAY_PER_GAME_DAY.toInt()
+            val satDecay = GameFormulas.formatDecimal(
+                GameCatalog.SATIETY_DECAY_PER_GAME_DAY * stats.satietyDecayMultiplier,
+                1
+            )
             GlowingProgressBar(
                 progress = satRatio,
-                startColor = if (jade.isDark) Color(0xFF8C5D22) else Color(0xFFE7B876),
-                endColor = if (jade.isDark) Color(0xFFB37930) else Color(0xFFF3CF95),
+                startColor = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFF8C5D22) else Color(0xFFE7B876),
+                endColor = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930) else Color(0xFFF3CF95),
                 trackColor = if (jade.isDark) Color(0xFF1E1912) else Color(0xFFFAF3E6),
-                borderColorOverride = if (jade.isDark) Color(0xFFB37930).copy(alpha = 0.65f) else Color(0xFFD6A35C),
+                borderColorOverride = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930).copy(alpha = 0.65f) else Color(0xFFD6A35C),
                 height = 13.5.dp,
-                labelCenter = "$satCurStr/$satMaxStr",
-                labelRight = "(-$satDecay/ngày)",
-                useLightTextOnFill = jade.isDark,
-                accessibleLabel = "Độ no $satCurStr trên $satMaxStr, tiêu hao $satDecay mỗi ngày",
+                labelCenter = if (state.isStarving) "0/$satMaxStr • ĐÓI" else "$satCurStr/$satMaxStr",
+                labelRight = if (state.isStarving) "(-80%)" else "(-$satDecay/ngày)",
+                useLightTextOnFill = jade.isDark || state.isStarving,
+                accessibleLabel = if (state.isStarving) "Độ no 0, đang đói giảm 80% hồi phục" else "Độ no $satCurStr trên $satMaxStr, tiêu hao $satDecay mỗi ngày",
                 modifier = Modifier.testTag("header_satiety_bar")
             )
 
@@ -404,7 +409,7 @@ fun FixedGameHeader(
             )
 
             val centerText = when {
-                isLocked -> "0/999"
+                isLocked -> if (state.hasJoinedSect) "Khóa (Cần Khai Mạch)" else "0/999 (Đang Khóa)"
                 state.majorRealm == MajorRealm.PHAM_TRAN ->
                     "${GameFormulas.formatDecimal(state.cultivationProgress, 0)}/999"
                 state.isPeakPartOne ->
@@ -412,10 +417,23 @@ fun FixedGameHeader(
                 else ->
                     "${GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)}/${GameFormulas.formatDecimal(req, 0)}"
             }
+            val isMeditating = state.isCultivating &&
+                state.courtyardActivity == com.example.model.CourtyardActivity.MEDITATING_ON_MAT
+            val ratePerSec = if (isMeditating && !state.isDeceased && !isLocked) {
+                val speedMult = GameFormulas.effectiveCultivationSpeedMultiplier(state, stats)
+                if (state.majorRealm == MajorRealm.PHAM_TRAN) {
+                    val buff = GameFormulas.voQuanTrainingBuff(state)
+                    val essencePerCycle = 49.5 + buff * 20.0
+                    (essencePerCycle * speedMult) / GameCatalog.ESSENCE_PER_QI_BLOOD / GameCatalog.CHU_THIEN_DURATION_SEC
+                } else {
+                    (stats.cycleYieldEstimate * speedMult) / GameCatalog.CHU_THIEN_DURATION_SEC
+                }
+            } else 0.0
             val rightText = when {
                 state.isDeceased -> "(Tọa Hóa)"
-                isLocked -> "(+0.00/s)"
-                state.isPeakPartOne -> "(Viên mãn)"
+                isLocked -> "(Đang Khóa)"
+                state.isPeakPartOne && !isMeditating -> "(Viên mãn)"
+                isMeditating -> "(+${GameFormulas.formatDecimal(ratePerSec, 2)}/s)"
                 else -> "(+0.00/s)"
             }
 
@@ -429,7 +447,7 @@ fun FixedGameHeader(
                 labelCenter = centerText,
                 labelRight = rightText,
                 isLocked = isLocked,
-                showShimmer = state.isCultivating && !state.isDeceased,
+                showShimmer = isMeditating && !state.isDeceased,
                 useLightTextOnFill = lightOnFill,
                 accessibleLabel = "${resType.displayName} $centerText $rightText",
                 modifier = Modifier.testTag("header_resource_bar")

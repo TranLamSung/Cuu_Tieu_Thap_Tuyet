@@ -611,4 +611,257 @@ class GameFormulasTest {
         assertEquals(estate10.staminaRegenBonus, statsEstate10.staminaRegenBreakdown.fromEstate, 0.0001)
         assertEquals(0.50, statsEstate10.satietyDecayMultiplier, 0.0001)
     }
+
+    @Test
+    fun phamTranTwoStages_andNutritionEssenceConversion_workAccurately() {
+        // Stage 1: Ngũ Đại Căn Cốt 10/10 + 10 Bạc required to join Võ Quán
+        val lowStats = GameState(
+            baseStats = StatBlock(10, 10, 9, 10, 10),
+            totalCopper = 50_000L
+        )
+        assertFalse(GameFormulas.hasAllBaseStatsStage1Max(lowStats))
+        assertFalse(GameFormulas.canJoinMartialHall(lowStats))
+
+        val lackingSilver = lowStats.copy(baseStats = StatBlock(10, 10, 10, 10, 10), totalCopper = 9_999L)
+        assertTrue(GameFormulas.hasAllBaseStatsStage1Max(lackingSilver))
+        assertFalse(GameFormulas.canJoinMartialHall(lackingSilver))
+
+        val readyToJoin = lackingSilver.copy(totalCopper = GameCatalog.SECT_ENTRY_FEE_COPPER)
+        assertTrue(GameFormulas.canJoinMartialHall(readyToJoin))
+
+        // Stage 1 -> Stage 2 Khai Mạch requires starter manual mastered (1000 XP) + full Khai Mạch set
+        val joinedNotMastered = readyToJoin.copy(
+            hasJoinedSect = true,
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 950.0)),
+            ownedKhaiMachItemIds = GameCatalog.khaiMachItems.map { it.id }.toSet()
+        )
+        assertFalse(GameFormulas.isStarterManualMastered(joinedNotMastered))
+        assertFalse(GameFormulas.canActivateKhaiMach(joinedNotMastered))
+
+        val readyForKhaiMach = joinedNotMastered.copy(
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 1000.0))
+        )
+        assertTrue(GameFormulas.isStarterManualMastered(readyForKhaiMach))
+        assertTrue(GameFormulas.canActivateKhaiMach(readyForKhaiMach))
+
+        // Stage 2: 99 nutritionEssence = 1 Khí Huyết, capped at 999
+        val conv1 = GameFormulas.applyNutritionEssence(
+            currentQiBlood = 0.0,
+            currentEssence = 50.0,
+            addedEssence = 148.0, // total 198 = 2 * 99
+            currentCompressedPeak = 0.0
+        )
+        assertEquals(2.0, conv1.nextQiBlood, 0.0001)
+        assertEquals(0.0, conv1.remainingEssence, 0.0001)
+        assertEquals(2, conv1.gainedQiBlood)
+        assertEquals(2.0, conv1.nextCompressedPeak, 0.0001)
+
+        val convRemainder = GameFormulas.applyNutritionEssence(
+            currentQiBlood = 998.0,
+            currentEssence = 40.0,
+            addedEssence = 250.0, // only room for +1 (reaches 999 cap, clears leftover essence)
+            currentCompressedPeak = 998.0
+        )
+        assertEquals(999.0, convRemainder.nextQiBlood, 0.0001)
+        assertEquals(0.0, convRemainder.remainingEssence, 0.0001)
+        assertEquals(1, convRemainder.gainedQiBlood)
+        assertEquals(999.0, convRemainder.nextCompressedPeak, 0.0001)
+    }
+
+    @Test
+    fun satietyStarvation_courtyardBedAndMat_estateAndLibraryGates_workAccurately() {
+        // Satiety decay + starvation HP drain after >1 starving day (floored at HP >= 1.0)
+        val fedTick = GameFormulas.advanceSatietyAndStarvation(
+            satiety = 20.0,
+            hp = 100.0,
+            starvingDays = 0,
+            starvingElapsedSec = 0.0,
+            elapsedSec = GameCatalog.REAL_SECONDS_PER_GAME_DAY, // 10/day decay -> 10 remaining
+            satietyDecayMultiplier = 1.0
+        )
+        assertEquals(10.0, fedTick.nextSatiety, 0.0001)
+        assertEquals(0, fedTick.nextStarvingDays)
+        assertEquals(100.0, fedTick.nextHp, 0.0001)
+
+        // Start starving at 0 satiety for 3 full game days -> drains HP after day 1
+        val starveTick = GameFormulas.advanceSatietyAndStarvation(
+            satiety = 0.0,
+            hp = 50.0,
+            starvingDays = 0,
+            starvingElapsedSec = 0.0,
+            elapsedSec = GameCatalog.REAL_SECONDS_PER_GAME_DAY * 3.0,
+            satietyDecayMultiplier = 1.0
+        )
+        assertEquals(0.0, starveTick.nextSatiety, 0.0001)
+        assertEquals(3, starveTick.nextStarvingDays)
+        assertEquals(50.0 - 3.0 * GameCatalog.STARVATION_HP_DRAIN_PER_GAME_DAY, starveTick.nextHp, 0.0001)
+
+        // Floor HP at 1.0 during extreme starvation
+        val extremeStarve = GameFormulas.advanceSatietyAndStarvation(
+            satiety = 0.0,
+            hp = 5.0,
+            starvingDays = 5,
+            starvingElapsedSec = 0.0,
+            elapsedSec = GameCatalog.REAL_SECONDS_PER_GAME_DAY * 10.0,
+            satietyDecayMultiplier = 1.0
+        )
+        assertEquals(1.0, extremeStarve.nextHp, 0.0001)
+
+        // Bed rest vs Starvation multiplier (-80% when satiety == 0)
+        val restingState = GameState(
+            estateLevel = 5,
+            satiety = 80.0,
+            courtyardActivity = com.example.model.CourtyardActivity.RESTING_ON_BED
+        )
+        val stats5 = GameFormulas.computeStats(restingState)
+        assertEquals(1.0, GameFormulas.effectiveRecoveryMultiplier(restingState), 0.0001)
+        assertEquals(
+            GameCatalog.BED_REST_HP_BASE_MULT + 4 * GameCatalog.BED_REST_HP_PER_ESTATE_LVL,
+            GameFormulas.bedRestHpMultiplier(5),
+            0.0001
+        )
+        assertTrue(
+            GameFormulas.effectiveActivityHpRegenPerSec(restingState, stats5) >
+                GameFormulas.effectiveActivityHpRegenPerSec(restingState.copy(satiety = 0.0), stats5) * 4.9
+        )
+
+        // Estate Level 10 gate: Tông Sư + 1,000 Danh Vọng + 20,000,000 Đồng
+        val estate9Blocked = GameState(
+            estateLevel = 9,
+            majorRealm = MajorRealm.AM_KINH,
+            reputation = 500,
+            totalCopper = 30_000_000L
+        )
+        assertFalse(GameFormulas.estateUpgradeCheck(estate9Blocked).first)
+        val estate9Ready = estate9Blocked.copy(majorRealm = MajorRealm.TONG_SU, reputation = 1_000)
+        assertTrue(GameFormulas.estateUpgradeCheck(estate9Ready).first)
+
+        // Library Floor 10 Forbidden Zone gate: Tiên Thiên Đỉnh Phong + 2,400 Danh Vọng
+        assertFalse(GameFormulas.canUnlockLibraryFloor(estate9Ready, 10).first)
+        val tienThienPeak = estate9Ready.copy(
+            majorRealm = MajorRealm.TIEN_THIEN,
+            subRealm = SubRealm.DINH_PHONG,
+            reputation = 2_400
+        )
+        assertTrue(GameFormulas.canUnlockLibraryFloor(tienThienPeak, 10).first)
+    }
+
+    @Test
+    fun thapTuyetBreakthrough_andMajorRealmTransition_workAccurately() {
+        val baseMinhKinh = GameState(
+            majorRealm = MajorRealm.MINH_KINH,
+            subRealm = SubRealm.DINH_PHONG,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            cultivationProgress = 500.0,
+            baseStats = StatBlock(20, 20, 20, 20, 20),
+            coreMartialTier = 2,
+            compressedQiBloodPeak = 150.0,
+            ownedMartialArts = mapOf(
+                "vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 1000.0),
+                "cp_cuong_thach_cong" to OwnedMartialArt("cp_cuong_thach_cong", 1000.0)
+            ),
+            equippedCongPhapIds = listOf("cp_cuong_thach_cong"),
+            consumables = mapOf("pill_ngung_am_pha_canh" to 1)
+        )
+
+        // Without pill -> cannot break into Thập Tuyệt
+        val missingPill = baseMinhKinh.copy(consumables = emptyMap())
+        assertFalse(GameFormulas.thapTuyetBreakthroughPreview(missingPill).canBreakthrough)
+        assertEquals(null, GameFormulas.executeBreakthrough(missingPill, targetThapTuyet = true))
+
+        // With all conditions met -> breaks into Minh Kình Thập Tuyệt (+4 stats & +20% maxHp, consumes 1 pill)
+        val ttPreview = GameFormulas.thapTuyetBreakthroughPreview(baseMinhKinh)
+        assertTrue(ttPreview.canBreakthrough)
+        assertEquals("Minh Kình Thập Tuyệt", ttPreview.nextTitle)
+
+        val ttResult = GameFormulas.executeBreakthrough(baseMinhKinh, targetThapTuyet = true)
+        assertNotNull(ttResult)
+        val ttState = ttResult!!.first
+        assertEquals(SubRealm.THAP_TUYET, ttState.subRealm)
+        assertEquals(24, ttState.baseStats.lucDao)
+        assertEquals(0, ttState.consumables["pill_ngung_am_pha_canh"] ?: 0)
+        assertEquals(24, GameFormulas.computeStats(ttState).statCap)
+
+        // Breaking from THAP_TUYET -> next major realm Ám Kình Hạ grants +6 stats (instead of +4)
+        val readyForAmKinh = ttState.copy(
+            cultivationProgress = GameFormulas.breakthroughRequirement(MajorRealm.MINH_KINH, SubRealm.THAP_TUYET),
+            ownedMartialArts = ttState.ownedMartialArts + ("cp_hoang_sa_am_kinh" to OwnedMartialArt("cp_hoang_sa_am_kinh", 0.0)),
+            equippedCongPhapIds = listOf("cp_hoang_sa_am_kinh")
+        )
+        val amKinhResult = GameFormulas.executeBreakthrough(readyForAmKinh, targetThapTuyet = false)
+        assertNotNull(amKinhResult)
+        val amKinhState = amKinhResult!!.first
+        assertEquals(MajorRealm.AM_KINH, amKinhState.majorRealm)
+        assertEquals(SubRealm.HA, amKinhState.subRealm)
+        assertEquals(30, amKinhState.baseStats.lucDao)
+    }
+
+    @Test
+    fun offlineCatchup_bedRest_meditation_tenPlotsCare_andPatronStipends_areAccurate() {
+        val startMs = 10_000_000L
+        val plots = defaultFarmPlots().toMutableList()
+        val seed = GameCatalog.seeds.maxBy { it.growSeconds }
+        // Plot 0: watered (60s left, +25%) + fertilized (fert_tro_thao_moc: 120s left, +30% speed, +1 yield)
+        // Over 90s offline: first 60s at 1.25 * 1.30 = 1.625x; next 30s at 1.30x -> 60*1.625 + 30*1.30 = 136.5s
+        plots[0] = plots[0].copy(
+            plantedSeedId = seed.id,
+            elapsedSeconds = 0.0,
+            waterRemainingSec = 60.0,
+            fertilizerId = "fert_tro_thao_moc",
+            fertilizerRemainingSec = 120.0
+        )
+        // Plot 9 (Linh Nhãn, soil 3 -> 1.3x * 2.0x = 2.6x, extra yield = SPIRIT_EYE_EXTRA_YIELD = 2)
+        plots[9] = plots[9].copy(
+            unlocked = true,
+            plantedSeedId = seed.id,
+            elapsedSeconds = 0.0
+        )
+        assertEquals(1, GameFormulas.effectivePlotHarvestYieldBonus(plots[0]))
+        assertEquals(GameCatalog.SPIRIT_EYE_EXTRA_YIELD, GameFormulas.effectivePlotHarvestYieldBonus(plots[9]))
+
+        // Case A: Chặng 2 Phàm Trần meditating on Bồ Đoàn
+        val phamMatState = GameState(
+            majorRealm = MajorRealm.PHAM_TRAN,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            sectRank = 2,
+            stamina = 100.0,
+            satiety = 100.0,
+            courtyardActivity = com.example.model.CourtyardActivity.MEDITATING_ON_MAT,
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 1000.0)),
+            equippedCongPhapIds = listOf("vk_bat_doan_cam"),
+            plots = plots,
+            lastUpdatedEpochMs = startMs
+        )
+        val (afterMat, _) = GameRepository.applyOfflineCatchup(phamMatState, startMs + 90_000L)
+        assertTrue(afterMat.totalCyclesCompleted >= 5)
+        assertTrue(afterMat.cultivationProgress > 0.0)
+        // Plot 0 piecewise: 60s*(1.25*1.30) + 30s*(1.30) = 97.5 + 39.0 = 136.5s
+        assertEquals(minOf(seed.growSeconds, 136.5), afterMat.plots[0].elapsedSeconds, 0.05)
+        assertEquals(0.0, afterMat.plots[0].waterRemainingSec, 0.001)
+        assertEquals(30.0, afterMat.plots[0].fertilizerRemainingSec, 0.001)
+        // Plot 9 Spirit Eye -> 2.6x speed for 90s = 234.0 (clamped at seed.growSeconds)
+        assertEquals(minOf(seed.growSeconds, 90.0 * 2.6), afterMat.plots[9].elapsedSeconds, 0.05)
+
+        // Case B: Giáo Đầu Hậu Thiên offline for 1 in-game year (360 days = 8,640 real sec) receives monthly & yearly stipends
+        val hauThienGiaoDau = GameState(
+            majorRealm = MajorRealm.HAU_THIEN,
+            hasJoinedSect = true,
+            totalCopper = 0L,
+            satiety = 100.0,
+            courtyardActivity = com.example.model.CourtyardActivity.RESTING_ON_BED,
+            hp = 100.0,
+            stamina = 10.0,
+            monthlyStipendCooldownSec = 30.0,
+            yearlyStipendDaysAccumulated = 0.0,
+            lastUpdatedEpochMs = startMs
+        )
+        val oneGameYearMs = (GameCatalog.DAYS_PER_YEAR * GameCatalog.REAL_SECONDS_PER_GAME_DAY * 1000.0).toLong()
+        val (afterYear, _) = GameRepository.applyOfflineCatchup(hauThienGiaoDau, startMs + oneGameYearMs)
+        // Should claim at least yearly Gold (25 Gold = 25,000,000) + multiple monthly Gold stipends (2 Gold each)
+        assertTrue(afterYear.totalCopper >= 27_000_000L)
+        assertTrue((afterYear.consumables["pill_cuu_tieu_can_cot"] ?: 0) >= 1)
+        assertTrue((afterYear.consumables["pill_chan_khi"] ?: 0) >= 2)
+    }
 }

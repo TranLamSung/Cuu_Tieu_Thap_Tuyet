@@ -31,6 +31,18 @@ object GameCatalog {
     const val STAMINA_MAX: Double = 100.0
     const val SATIETY_MAX: Double = 100.0
     const val SATIETY_DECAY_PER_GAME_DAY: Double = 10.0   // Hao 10 Độ No / ngày game
+    const val PHAM_TRAN_STAGE1_STAT_CAP: Int = 10          // Chặng 1 Phàm Nhân: rèn Ngũ Đại Căn Cốt tối đa 10/10
+    const val ESSENCE_PER_QI_BLOOD: Double = 99.0          // Chặng 2 Phàm Trần: 99 tinh chất = 1 Khí Huyết
+    const val STARVATION_RECOVERY_MULTIPLIER: Double = 0.2 // Đói (Độ No == 0): giảm 80% tốc độ hồi phục & hành công
+    const val STARVATION_DRAIN_AFTER_DAYS: Int = 1         // Đói kéo dài qua ngày thứ 2 bắt đầu rút nhẹ Máu
+    const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 6.0
+    const val BED_REST_HP_BASE_MULT: Double = 2.0        // Giường Nghỉ Ngơi: hệ số hồi Sinh Lực cơ bản
+    const val BED_REST_HP_PER_ESTATE_LVL: Double = 0.25    // Mỗi cấp Tiểu Viện tăng +25% hiệu suất Giường
+    const val BED_REST_STAMINA_BASE_MULT: Double = 2.2
+    const val BED_REST_STAMINA_PER_ESTATE_LVL: Double = 0.25
+    const val WATER_DURATION_SEC: Double = 120.0           // Tưới nước duy trì 120s cho mỗi ô Linh Điền
+    const val WATER_GROW_SPEED_BONUS_PCT: Double = 25.0    // Ô được tưới tăng +25% tốc độ sinh trưởng
+    const val WATER_STAMINA_COST: Double = 2.0
 
     // Gói thời gian Tự Động Vận Công (tiêu tốn Vàng: 1 Vàng = 60 giây)
     val autoCultivatePacks: List<AutoCultivatePack> = listOf(
@@ -190,9 +202,229 @@ object GameCatalog {
         EstateLevelDef(5, "Nhà Gỗ Song Hiên", "Nhà Gỗ", 85_000L, 0.18, 0.16, 15.0, 20.0, "Hai gian rộng rãi có sân luyện quyền riêng biệt."),
         EstateLevelDef(6, "Mộc Các Tĩnh Tu", "Nhà Gỗ", 240_000L, 0.30, 0.26, 22.0, 25.0, "Lầu gỗ hai tầng tụ linh khí nhẹ nhàng."),
         EstateLevelDef(7, "Thanh Thạch Tĩnh Viện", "Tĩnh Viện Đá Xanh", 750_000L, 0.48, 0.40, 30.0, 30.0, "Xây bằng đá xanh mát lạnh giúp kình lực vận hành thông suốt."),
-        EstateLevelDef(8, "Ngọc Thạch Biệt Viện", "Tĩnh Viện Đá Xanh", 2_200_000L, 0.75, 0.60, 40.0, 35.0, "Khảm thạch tụ linh nơi tĩnh thất, đẩy nhanh Chu Thiên."),
-        EstateLevelDef(9, "Huyền Thạch Đạo Viện", "Tĩnh Viện Đá Xanh", 6_500_000L, 1.15, 0.90, 52.0, 42.0, "Đạo viện huyền thạch khắc trận văn dưỡng nguyên khí."),
-        EstateLevelDef(10, "Cửu Tiêu Trạch Viện", "Cửu Tiêu Trạch Viện", 20_000_000L, 1.80, 1.40, 70.0, 50.0, "Đỉnh cao động phủ nhân gian tụ hội linh mạch Cửu Tiêu.")
+        EstateLevelDef(8, "Ngọc Thạch Biệt Viện", "Tĩnh Viện Đá Xanh", 2_200_000L, 0.75, 0.60, 40.0, 35.0, "Khảm thạch tụ linh nơi tĩnh thất, đẩy nhanh Chu Thiên.", requiredRealm = MajorRealm.AM_KINH, requiredReputation = 200),
+        EstateLevelDef(9, "Huyền Thạch Đạo Viện", "Tĩnh Viện Đá Xanh", 6_500_000L, 1.15, 0.90, 52.0, 42.0, "Đạo viện huyền thạch khắc trận văn dưỡng nguyên khí.", requiredRealm = MajorRealm.TONG_SU, requiredReputation = 500),
+        EstateLevelDef(10, "Cửu Tiêu Trạch Viện", "Cửu Tiêu Trạch Viện", 20_000_000L, 1.80, 1.40, 70.0, 50.0, "Đỉnh cao động phủ nhân gian tụ hội linh mạch Cửu Tiêu (yêu cầu Tông Sư & 1.000 Danh Vọng).", requiredRealm = MajorRealm.TONG_SU, requiredReputation = 1_000)
+    )
+
+    // ==================== VÕ QUÁN: ĐÃI NGỘ GIÁO ĐẦU & KHÁCH KHANH (TỪ HẬU THIÊN) ====================
+    val sectPatronStipends: List<SectPatronStipendDef> = listOf(
+        SectPatronStipendDef(
+            mode = SectPrivilegeMode.GIAO_DAU,
+            title = "Giáo Đầu Thanh Vân Võ Quán",
+            minRealm = MajorRealm.HAU_THIEN,
+            monthlyGold = 2L,
+            yearlyGold = 25L,
+            monthlyRewards = mapOf("pill_chan_khi" to 2, "meat_huyen_giao" to 2),
+            yearlyRewards = mapOf("pill_cuu_tieu_can_cot" to 1, "meat_ky_lan" to 3),
+            description = "Từ Hậu Thiên trở đi miễn hoàn toàn học phí phàm trần; định kỳ nhận bổng lộc Vàng, đan dược & thịt linh thú."
+        ),
+        SectPatronStipendDef(
+            mode = SectPrivilegeMode.KHACH_KHANH,
+            title = "Khách Khanh Tôn Sư Cửu Tiêu",
+            minRealm = MajorRealm.TIEN_THIEN,
+            monthlyGold = 8L,
+            yearlyGold = 100L,
+            monthlyRewards = mapOf("pill_thai_at_chan_khi" to 2, "meat_ky_lan" to 2),
+            yearlyRewards = mapOf("pill_hon_nguyen_ngo_dao" to 2, "pill_cuu_tieu_can_cot" to 2),
+            description = "Đãi ngộ tối cao bậc Tiên Thiên: bổng lộc Vàng hậu hĩnh theo tháng/năm cả khi hành tẩu hoặc ngoại tuyến."
+        )
+    )
+
+    // ==================== BẾP LỬA NẤU ĂN: NGUYÊN LIỆU & CÔNG THỨC ====================
+    val cookingIngredients: List<CookingIngredientDef> = listOf(
+        CookingIngredientDef("ing_lua_gao", "Lúa Gạo Thơm", ItemRarity.NHAT_PHAM, 25L, "Gạo mới sát từ đồng Thanh Khê, nguyên liệu nền cho cơm cháo.", linkedCropId = "crop_barley"),
+        CookingIngredientDef("ing_rau_cu", "Rau Củ Xanh", ItemRarity.NHAT_PHAM, 20L, "Rau củ tươi mát bổ sung chất xơ và giải nhiệt kinh mạch.", linkedCropId = "crop_sweet_clover"),
+        CookingIngredientDef("ing_thit_thu", "Thịt Thú Rừng", ItemRarity.NHI_PHAM, 85L, "Thịt nạc thú săn vùng núi, giàu đạm và tinh chất Khí Huyết."),
+        CookingIngredientDef("ing_linh_moc_nhi", "Linh Mộc Nhĩ", ItemRarity.TAM_PHAM, 240L, "Nấm rừng hấp thụ sương sớm, dưỡng huyết ôn bổ ngũ tạng.", linkedCropId = "crop_thanh_tam"),
+        CookingIngredientDef("ing_thit_linh_thu", "Thịt Linh Thú", ItemRarity.TU_PHAM, 650L, "Thịt thú chứa linh khí đậm đặc, chuyển hóa lượng lớn tinh chất Khí Huyết.")
+    )
+
+    val cookingRecipes: List<CookingRecipeDef> = listOf(
+        CookingRecipeDef(
+            id = "recipe_com_thao_moc",
+            name = "Cơm Nắm Thảo Mộc",
+            rarity = ItemRarity.NHAT_PHAM,
+            ingredients = mapOf("ing_lua_gao" to 2, "ing_rau_cu" to 1),
+            satietyRestore = 32.0,
+            nutritionEssenceGain = 45.0,
+            hpRestore = 18.0,
+            staminaRestore = 24.0,
+            description = "Món ăn dân dã chắc bụng, hồi Độ No nhanh và tích 45 tinh chất Khí Huyết."
+        ),
+        CookingRecipeDef(
+            id = "recipe_chao_duong_huyet",
+            name = "Cháo Gạo Thịt Bồi Bổ",
+            rarity = ItemRarity.NHI_PHAM,
+            ingredients = mapOf("ing_lua_gao" to 2, "ing_thit_thu" to 1),
+            satietyRestore = 48.0,
+            nutritionEssenceGain = 99.0,
+            hpRestore = 42.0,
+            staminaRestore = 38.0,
+            description = "Ninh nhừ trên bếp lửa Tiểu Viện, hồi 48 Độ No và chuyển hóa tròn 1 Khí Huyết (99 tinh chất)."
+        ),
+        CookingRecipeDef(
+            id = "recipe_canh_rau_thit_linh",
+            name = "Canh Thảo Dược Hầm Thú",
+            rarity = ItemRarity.TAM_PHAM,
+            ingredients = mapOf("ing_rau_cu" to 2, "ing_thit_thu" to 1, "ing_linh_moc_nhi" to 1),
+            satietyRestore = 65.0,
+            nutritionEssenceGain = 198.0,
+            hpRestore = 95.0,
+            staminaRestore = 60.0,
+            minEstateLevel = 2,
+            description = "Canh thuốc ôn dưỡng khí huyết, hồi 65 Độ No và cộng 198 tinh chất (2 Khí Huyết)."
+        ),
+        CookingRecipeDef(
+            id = "recipe_linh_thu_ham_sam",
+            name = "Thịt Linh Thú Hầm Bổ",
+            rarity = ItemRarity.TU_PHAM,
+            ingredients = mapOf("ing_lua_gao" to 2, "ing_linh_moc_nhi" to 2, "ing_thit_linh_thu" to 1),
+            satietyRestore = 95.0,
+            nutritionEssenceGain = 495.0,
+            hpRestore = 220.0,
+            staminaRestore = 100.0,
+            minEstateLevel = 3,
+            description = "Mỹ thực thượng hạng tại Tiểu Viện, hồi gần đầy Độ No và cộng 495 tinh chất (5 Khí Huyết)."
+        )
+    )
+
+    // ==================== LINH ĐIỀN 10 Ô: PHÂN BÓN & CHĂM SÓC ====================
+    val fertilizers: List<FertilizerDef> = listOf(
+        FertilizerDef(
+            id = "fert_tro_thao_moc",
+            name = "Phân Tro Thảo Mộc",
+            rarity = ItemRarity.NHAT_PHAM,
+            priceCopper = 90L,
+            speedBonusPct = 30.0,
+            yieldBonus = 1,
+            durationSec = 120.0,
+            minRealm = MajorRealm.PHAM_TRAN,
+            description = "Tro rơm ủ thảo mộc, tăng +30% tốc độ lớn và +1 sản lượng thu hoạch."
+        ),
+        FertilizerDef(
+            id = "fert_linh_dam_tu_nhien",
+            name = "Phân Linh Đạm Tự Nhiên",
+            rarity = ItemRarity.TAM_PHAM,
+            priceCopper = 450L,
+            speedBonusPct = 55.0,
+            yieldBonus = 2,
+            durationSec = 240.0,
+            minRealm = MajorRealm.MINH_KINH,
+            description = "Bùn phù sa ủ dược thảo lâu năm, tăng +55% tốc độ lớn và +2 sản lượng."
+        ),
+        FertilizerDef(
+            id = "fert_linh_nhuong_cao_cap",
+            name = "Linh Nhưỡng Tinh Hoa",
+            rarity = ItemRarity.NGU_PHAM,
+            priceCopper = 2_400L,
+            speedBonusPct = 85.0,
+            yieldBonus = 3,
+            durationSec = 360.0,
+            minRealm = MajorRealm.TONG_SU,
+            description = "Đất tinh hoa nghiền mịn bồi bổ linh căn, tăng +85% tốc độ & +3 sản lượng."
+        ),
+        FertilizerDef(
+            id = "fert_tien_thien_linh_dich",
+            name = "Tiên Thiên Linh Tuyền Dịch",
+            rarity = ItemRarity.BAT_PHAM,
+            priceCopper = 15_000L,
+            speedBonusPct = 130.0,
+            yieldBonus = 5,
+            durationSec = 600.0,
+            minRealm = MajorRealm.HAU_THIEN,
+            description = "Linh dịch cô đọng thúc đẩy thần thảo nở rộ với tốc độ +130% và +5 sản lượng."
+        )
+    )
+
+    // ==================== TÀNG THƯ CÁC 10 TẦNG (BAO GỒM TẦNG 10 CẤM ĐỊA TU TIÊN) ====================
+    val libraryFloors: List<LibraryFloorDef> = listOf(
+        LibraryFloorDef(1, "Tầng 1 • Nhập Môn Phàm Tục", "Công pháp & quyền cước Nhất Phẩm", MajorRealm.PHAM_TRAN, requiredReputation = 0, allowedRarities = setOf(ItemRarity.NHAT_PHAM), description = "Lưu giữ các bí tịch căn bản cho võ giả sơ nhập."),
+        LibraryFloorDef(2, "Tầng 2 • Khai Mạch Tráng Cốt", "Bí tịch Nhị Phẩm", MajorRealm.PHAM_TRAN, requiredReputation = 0, allowedRarities = setOf(ItemRarity.NHI_PHAM), description = "Bí tịch Nhị Phẩm giúp Phàm Nhân đặt nền đột phá Minh Kình."),
+        LibraryFloorDef(3, "Tầng 3 • Minh Kình Ngoại Lộ", "Bí tịch Tam Phẩm", MajorRealm.MINH_KINH, requiredReputation = 40, allowedRarities = setOf(ItemRarity.TAM_PHAM), description = "Mở khóa khi bước vào Minh Kình và có tối thiểu 40 Danh Vọng."),
+        LibraryFloorDef(4, "Tầng 4 • Ám Kình Ẩn Tàng", "Bí tịch Tứ Phẩm", MajorRealm.MINH_KINH, minSubRealm = SubRealm.DINH_PHONG, requiredReputation = 120, allowedRarities = setOf(ItemRarity.TU_PHAM), description = "Bí tịch Tứ Phẩm chuyên luyện Ám Kình thâm hậu."),
+        LibraryFloorDef(5, "Tầng 5 • Tông Sư Hóa Kình", "Bí tịch Ngũ Phẩm", MajorRealm.AM_KINH, requiredReputation = 250, allowedRarities = setOf(ItemRarity.NGU_PHAM), description = "Công pháp chuyển hóa nội kình thành Hóa Kình tùy tâm."),
+        LibraryFloorDef(6, "Tầng 6 • Đại Tông Sư Điện", "Bí tịch Lục Phẩm", MajorRealm.TONG_SU, requiredReputation = 450, allowedRarities = setOf(ItemRarity.LUC_PHAM), description = "Tuyệt học Lục Phẩm trấn giữ danh tiếng Tông Sư."),
+        LibraryFloorDef(7, "Tầng 7 • Thiên Cương Hộ Thể", "Bí tịch Thất Phẩm", MajorRealm.DAI_TONG_SU, requiredReputation = 750, allowedRarities = setOf(ItemRarity.THAT_PHAM), description = "Công pháp tiến vào cảnh giới Hậu Thiên Chân Khí."),
+        LibraryFloorDef(8, "Tầng 8 • Thái Cổ Huyền Đàn", "Bí tịch Bát Phẩm", MajorRealm.HAU_THIEN, requiredReputation = 1_100, allowedRarities = setOf(ItemRarity.BAT_PHAM), description = "Cổ kinh Bát Phẩm ít người chạm tới trong võ lâm."),
+        LibraryFloorDef(9, "Tầng 9 • Tiên Thiên Đạo Các", "Bí tịch Cửu Phẩm & Thập Tuyệt", MajorRealm.HAU_THIEN, minSubRealm = SubRealm.DINH_PHONG, requiredReputation = 1_600, allowedRarities = setOf(ItemRarity.CUU_PHAM, ItemRarity.THAP_TUYET), description = "Kỳ thư Cửu Phẩm & Thập Tuyệt đặt nền Tiên Thiên cực cảnh."),
+        LibraryFloorDef(10, "Tầng 10 • Cấm Địa Truyền Thừa", "Công pháp Tu Tiên Nhập Đạo", MajorRealm.TIEN_THIEN, minSubRealm = SubRealm.DINH_PHONG, requiredReputation = 2_400, allowedRarities = setOf(ItemRarity.THAP_TUYET), isForbiddenTuTienFloor = true, description = "Cấm địa tuyệt mật chỉ mở cho bậc Tiên Thiên Đỉnh Phong / Thập Tuyệt tìm đường Tu Tiên.")
+    )
+
+    // ==================== ĐỘT PHÁ CỬU CỰC - THẬP TUYỆT TẠI ĐỈNH PHONG ====================
+    val thapTuyetRequirements: List<ThapTuyetRequirementDef> = listOf(
+        ThapTuyetRequirementDef(
+            majorRealm = MajorRealm.MINH_KINH,
+            requiredMinBaseStat = 20,
+            requiredManualGrade = MartialGrade.TAM_PHAM,
+            requiredMasteredManualsCount = 2,
+            requiredCoreMartialTier = 2,
+            requiredPillId = "pill_ngung_am_pha_canh",
+            requiredPillCount = 1,
+            requiredKhaiMachCompressedQi = 150.0,
+            bonusStatReward = 4,
+            description = "Phá hạn Minh Kình Thập Tuyệt: Ngũ Đại Căn Cốt 20+, 2 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 2+, 1 Ngưng Ám Phá Cảnh Đan."
+        ),
+        ThapTuyetRequirementDef(
+            majorRealm = MajorRealm.AM_KINH,
+            requiredMinBaseStat = 30,
+            requiredManualGrade = MartialGrade.TU_PHAM,
+            requiredMasteredManualsCount = 4,
+            requiredCoreMartialTier = 4,
+            requiredPillId = "pill_tay_tuy_kim",
+            requiredPillCount = 1,
+            requiredKhaiMachCompressedQi = 300.0,
+            bonusStatReward = 5,
+            description = "Phá hạn Ám Kình Thập Tuyệt: Ngũ Đại Căn Cốt 30+, 4 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 4+, 1 Tẩy Tủy Kim Đan."
+        ),
+        ThapTuyetRequirementDef(
+            majorRealm = MajorRealm.TONG_SU,
+            requiredMinBaseStat = 40,
+            requiredManualGrade = MartialGrade.NGU_PHAM,
+            requiredMasteredManualsCount = 6,
+            requiredCoreMartialTier = 5,
+            requiredPillId = "pill_tong_su_pha_canh",
+            requiredPillCount = 1,
+            requiredKhaiMachCompressedQi = 500.0,
+            bonusStatReward = 6,
+            description = "Phá hạn Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 40+, 6 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 5+, 1 Long Hổ Phá Cảnh Đan."
+        ),
+        ThapTuyetRequirementDef(
+            majorRealm = MajorRealm.DAI_TONG_SU,
+            requiredMinBaseStat = 50,
+            requiredManualGrade = MartialGrade.LUC_PHAM,
+            requiredMasteredManualsCount = 8,
+            requiredCoreMartialTier = 6,
+            requiredPillId = "pill_thien_dia_tay_tuy",
+            requiredPillCount = 1,
+            requiredKhaiMachCompressedQi = 700.0,
+            bonusStatReward = 8,
+            description = "Phá hạn Đại Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 50+, 8 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 6+, 1 Thiên Địa Tạo Hóa Tẩy Tủy Đan."
+        ),
+        ThapTuyetRequirementDef(
+            majorRealm = MajorRealm.HAU_THIEN,
+            requiredMinBaseStat = 60,
+            requiredManualGrade = MartialGrade.BAT_PHAM,
+            requiredMasteredManualsCount = 10,
+            requiredCoreMartialTier = 8,
+            requiredPillId = "pill_cuu_tieu_can_cot",
+            requiredPillCount = 1,
+            requiredKhaiMachCompressedQi = 850.0,
+            bonusStatReward = 10,
+            description = "Phá hạn Hậu Thiên Thập Tuyệt: Ngũ Đại Căn Cốt 60+, 10 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 8+, 1 Cửu Tiêu Căn Cốt Thần Đan."
+        ),
+        ThapTuyetRequirementDef(
+            majorRealm = MajorRealm.TIEN_THIEN,
+            requiredMinBaseStat = 70,
+            requiredManualGrade = MartialGrade.THAP_TUYET,
+            requiredMasteredManualsCount = 12,
+            requiredCoreMartialTier = 9,
+            requiredPillId = "pill_thai_at_chan_khi",
+            requiredPillCount = 2,
+            requiredKhaiMachCompressedQi = 999.0,
+            bonusStatReward = 15,
+            description = "Cửu Cực Tiên Thiên Thập Tuyệt: Nén Khí Huyết cực hạn 999, Căn Cốt 70+, 12 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 9, 2 Thái Ất Quy Chân Đan."
+        )
     )
 
     fun estateLevelDef(level: Int): EstateLevelDef =
@@ -778,7 +1010,57 @@ object GameCatalog {
             statBonus = StatBlock(ngoTinh = 95, canCo = 95),
             hpRegenBonus = 0.85,
             staminaRegenBonus = 0.85,
-            description = "Bí thuật tối thượng bậc Thập Tuyệt, dung hợp vạn pháp quy nhất."
+            description = "Bí thuật tối thượng bậc Thập Tuyệt, dung hợp vạn pháp quy nhất.",
+            libraryFloor = 9
+        ),
+        // ==================== TẦNG 10 CẤM ĐỊA: CÔNG PHÁP TU TIÊN NHẬP ĐẠO ====================
+        MartialArtDef(
+            id = "cp_tu_tien_luyen_khi",
+            name = "Thanh Huyền Dẫn Khí Tiên Quyết",
+            type = MartialType.CONG_PHAP,
+            rarity = ItemRarity.THAP_TUYET,
+            priceCopper = 8_500_000L,
+            minRealm = MajorRealm.TIEN_THIEN,
+            baseCycleYield = 145.0,
+            statBonus = StatBlock(canCo = 140, ngoTinh = 135),
+            hpRegenBonus = 1.25,
+            staminaRegenBonus = 1.25,
+            description = "Tiên kinh tầng 10 Cấm Địa: chuyển hóa Chân Khí Tiên Thiên thành Linh Lực Luyện Khí.",
+            libraryFloor = 10,
+            isTuTienManual = true,
+            requiredSubRealm = SubRealm.DINH_PHONG
+        ),
+        MartialArtDef(
+            id = "cp_tu_tien_truc_co",
+            name = "Cửu Tiêu Trúc Cơ Đạo Kinh",
+            type = MartialType.CONG_PHAP,
+            rarity = ItemRarity.THAP_TUYET,
+            priceCopper = 18_000_000L,
+            minRealm = MajorRealm.TIEN_THIEN,
+            baseCycleYield = 210.0,
+            statBonus = StatBlock(thePhach = 175, canCo = 175),
+            hpRegenBonus = 1.85,
+            staminaRegenBonus = 1.65,
+            description = "Truyền thừa Cấm Địa đúc Đạo Cơ bất hủ, đặt nền móng bước vào Trúc Cơ Tiên Đồ.",
+            libraryFloor = 10,
+            isTuTienManual = true,
+            requiredSubRealm = SubRealm.THAP_TUYET
+        ),
+        MartialArtDef(
+            id = "bt_tu_tien_linh_hai",
+            name = "Thái Hư Tụ Linh Đạo Thuật",
+            type = MartialType.BI_THUAT,
+            rarity = ItemRarity.THAP_TUYET,
+            priceCopper = 12_000_000L,
+            minRealm = MajorRealm.TIEN_THIEN,
+            baseCycleYield = 160.0,
+            statBonus = StatBlock(thanPhap = 150, ngoTinh = 150),
+            hpRegenBonus = 1.40,
+            staminaRegenBonus = 1.55,
+            description = "Bí thuật Tu Tiên sơ cấp dẫn thiên địa linh khí tụ về thức hải.",
+            libraryFloor = 10,
+            isTuTienManual = true,
+            requiredSubRealm = SubRealm.DINH_PHONG
         )
     )
 
@@ -2860,4 +3142,16 @@ object GameCatalog {
     }
 
     fun monthlyTuitionCost(realm: MajorRealm): Long = SECT_MONTHLY_TUITION_BASE
+
+    fun cookingIngredientById(id: String): CookingIngredientDef? = cookingIngredients.find { it.id == id }
+    fun cookingRecipeById(id: String): CookingRecipeDef? = cookingRecipes.find { it.id == id }
+    fun fertilizerById(id: String): FertilizerDef? = fertilizers.find { it.id == id }
+    fun libraryFloorDef(floor: Int): LibraryFloorDef =
+        libraryFloors.find { it.floor == floor.coerceIn(1, 10) } ?: libraryFloors.first()
+    fun manualsOnLibraryFloor(floor: Int): List<MartialArtDef> =
+        martialArts.filter { it.libraryFloor == floor && !it.isSectStarter }
+    fun sectPatronStipendFor(mode: SectPrivilegeMode): SectPatronStipendDef? =
+        sectPatronStipends.find { it.mode == mode }
+    fun thapTuyetRequirementFor(majorRealm: MajorRealm): ThapTuyetRequirementDef? =
+        thapTuyetRequirements.find { it.majorRealm == majorRealm }
 }

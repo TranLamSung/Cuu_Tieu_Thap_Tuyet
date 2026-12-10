@@ -30,7 +30,15 @@ import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -249,12 +257,15 @@ internal fun CompactCurrencyCostRow(
 
 // ==================== POPUP 1: CHI TIẾT Ô ĐẤT (KHÔNG NÚT ĐÓNG / X, CHẠM NGOÀI TỰ ĐÓNG) ====================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlotDetailDialog(
     plot: FarmPlot,
     state: GameState,
     onUnlock: () -> Unit,
     onUpgradeSoil: () -> Unit,
+    onWater: () -> Unit,
+    onFertilize: (String) -> Unit,
     onPlantSeed: (String) -> Unit,
     onHarvest: () -> Unit,
     onGoToMarket: () -> Unit,
@@ -265,12 +276,18 @@ internal fun PlotDetailDialog(
     val isReady = plot.unlocked && planted != null && plot.elapsedSeconds >= planted.growSeconds
     val speedPct = GameCatalog.soilSpeedBonusPercent(plot.soilLevel)
     val yieldBonus = GameCatalog.soilYieldBonus(plot.soilLevel)
-    val spiritExtraYield = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_EXTRA_YIELD else 0
-    val spiritSpeedMult = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
+    val totalYieldBonus = GameFormulas.effectivePlotHarvestYieldBonus(plot)
+    val effectiveSpeedMult = GameFormulas.effectivePlotSpeedMultiplier(plot)
     val nextLevel = (plot.soilLevel + 1).coerceAtMost(GameCatalog.MAX_SOIL_LEVEL)
     val upgradeCost = GameCatalog.soilUpgradeCost(plot.soilLevel)
     val canUpgrade = plot.unlocked && plot.soilLevel < GameCatalog.MAX_SOIL_LEVEL && state.totalCopper >= upgradeCost
     val tierVisual = soilTierVisual(plot.soilLevel, plot.unlocked)
+    val ownedFertilizers = remember(state.consumables) {
+        GameCatalog.fertilizers.mapNotNull { fert ->
+            val qty = state.consumables[fert.id] ?: 0
+            if (qty > 0) fert to qty else null
+        }
+    }
 
     var showUpgradePreview by remember(plot.index, plot.soilLevel) { mutableStateOf(false) }
     val seedListState = rememberLazyListState()
@@ -599,14 +616,92 @@ internal fun PlotDetailDialog(
                                         color = jade.coinGold
                                     )
                                 }
+
+                                // Tưới nước & Bón phân trực tiếp cho ô đất này
+                                HorizontalDivider(color = jade.borderSubtle, thickness = 0.6.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val activeFert = plot.fertilizerId?.takeIf { plot.isFertilized }?.let { GameCatalog.fertilizerById(it) }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = if (plot.isWatered) {
+                                                "Độ ẩm: Đã tưới (${GameFormulas.formatDuration(plot.waterRemainingSec)}, +25% tốc độ)"
+                                            } else {
+                                                "Độ ẩm: Chưa tưới (+25% tốc độ khi tưới)"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 10.sp),
+                                            color = if (plot.isWatered) Color(0xFF0284C7) else jade.inkMuted
+                                        )
+                                        Text(
+                                            text = if (activeFert != null) {
+                                                "Phân bón: ${activeFert.name} (${GameFormulas.formatDuration(plot.fertilizerRemainingSec)})"
+                                            } else {
+                                                "Phân bón: Chưa bón"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 10.sp),
+                                            color = if (activeFert != null) jade.coinGold else jade.inkMuted
+                                        )
+                                    }
+                                    val canWaterThis = !state.isDeceased && state.stamina >= GameCatalog.WATER_STAMINA_COST
+                                    Button(
+                                        onClick = onWater,
+                                        enabled = canWaterThis,
+                                        shape = RectangleShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF0284C7),
+                                            contentColor = Color.White,
+                                            disabledContainerColor = jade.cardElevated,
+                                            disabledContentColor = jade.inkMuted
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .height(34.dp)
+                                            .testTag("water_plot_${plot.index}")
+                                    ) {
+                                        Icon(Icons.Filled.WaterDrop, contentDescription = null, modifier = Modifier.size(13.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Tưới (-2 TL)", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                    }
+                                }
+
+                                if (ownedFertilizers.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        ownedFertilizers.forEach { (fert, qty) ->
+                                            val canUseFert = !state.isDeceased && state.majorRealm.order >= fert.minRealm.order
+                                            OutlinedButton(
+                                                onClick = { onFertilize(fert.id) },
+                                                enabled = canUseFert,
+                                                shape = RectangleShape,
+                                                border = BorderStroke(0.8.dp, if (canUseFert) fert.rarity.color else jade.borderSubtle),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier
+                                                    .height(28.dp)
+                                                    .testTag("fertilize_plot_${plot.index}_${fert.id}")
+                                            ) {
+                                                Icon(Icons.Filled.Science, contentDescription = null, tint = fert.rarity.color, modifier = Modifier.size(12.dp))
+                                                Spacer(Modifier.width(3.dp))
+                                                Text(
+                                                    text = "Bón ${fert.name} ($qty)",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                    color = if (canUseFert) fert.rarity.color else jade.inkMuted
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
                         // Đang trồng / Đã chín / Danh sách chọn hạt giống có chiều cao cố định + thanh cuộn
                         if (planted != null) {
                             val prog = (plot.elapsedSeconds / planted.growSeconds).toFloat().coerceIn(0f, 1f)
-                            val speedMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel) * spiritSpeedMult
-                            val remRealSec = ((planted.growSeconds - plot.elapsedSeconds) / speedMult).coerceAtLeast(0.0)
+                            val remRealSec = ((planted.growSeconds - plot.elapsedSeconds) / effectiveSpeedMult).coerceAtLeast(0.0)
                             Surface(
                                 color = jade.cardElevated,
                                 shape = RectangleShape,
@@ -645,7 +740,7 @@ internal fun PlotDetailDialog(
                                         RarityBadge(planted.rarity)
                                     }
                                     Text(
-                                        text = "Dược lực: ${buildSeedEffectSummary(planted)} • Dự thu ${planted.yieldMin + yieldBonus + spiritExtraYield}–${planted.yieldMax + yieldBonus + spiritExtraYield}",
+                                        text = "Dược lực: ${buildSeedEffectSummary(planted)} • Dự thu ${planted.yieldMin + totalYieldBonus}–${planted.yieldMax + totalYieldBonus}",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = WuxiaMonoFamily,
                                             fontSize = 10.sp,
@@ -766,7 +861,7 @@ internal fun PlotDetailDialog(
                                     ) {
                                         items(availableSeeds, key = { it.first.id }) { (seed, qty) ->
                                             val canPlant = plot.soilLevel >= seed.requiredSoilLevel
-                                            val effSec = seed.growSeconds / (GameCatalog.soilSpeedMultiplier(plot.soilLevel) * spiritSpeedMult)
+                                            val effSec = seed.growSeconds / effectiveSpeedMult
                                             Surface(
                                                 color = if (canPlant) jade.cardElevated else jade.progressTrack.copy(alpha = 0.55f),
                                                 shape = RectangleShape,
@@ -819,7 +914,7 @@ internal fun PlotDetailDialog(
                                                         )
                                                         Text(
                                                             text = if (canPlant) {
-                                                                "Đất C${seed.requiredSoilLevel} • ${GameFormulas.formatDuration(effSec)} • Thu ${seed.yieldMin + yieldBonus + spiritExtraYield}–${seed.yieldMax + yieldBonus + spiritExtraYield}"
+                                                                "Đất C${seed.requiredSoilLevel} • ${GameFormulas.formatDuration(effSec)} • Thu ${seed.yieldMin + totalYieldBonus}–${seed.yieldMax + totalYieldBonus}"
                                                             } else {
                                                                 "Yêu cầu Đất Cấp ${seed.requiredSoilLevel} (hiện Cấp ${plot.soilLevel})"
                                                             },
@@ -866,17 +961,23 @@ internal fun PlotDetailDialog(
     }
 }
 
-// ==================== POPUP 2: KHO LINH DƯỢC (LỚN, CÓ SCROLL, KHÔNG BÁN NHANH, CHẠM NGOÀI TỰ ĐÓNG) ====================
+// ==================== POPUP 2: KHO LINH DƯỢC & HÀNH TRANG ĐA TAB ====================
 
-private enum class WarehouseTab {
-    CROPS,
-    SEEDS
+private enum class WarehouseTab(val label: String) {
+    ALL("Tất cả"),
+    CROPS("Dược Thảo"),
+    FOODS("Lương Thực"),
+    PILLS("Đan Dược"),
+    SEEDS("Hạt & Phân"),
+    MANUALS("Bí Tịch")
 }
 
 @Composable
 internal fun FarmWarehouseDialog(
     state: GameState,
     onConsumeHerb: (String) -> Unit,
+    onUseConsumable: (String) -> Unit,
+    onUseFood: (String) -> Unit,
     onGoToMarket: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -890,14 +991,53 @@ internal fun FarmWarehouseDialog(
             if (qty > 0) seed to qty else null
         }
     }
+    val ownedFoods = remember(state.foods) {
+        GameCatalog.foods.mapNotNull { food ->
+            val qty = state.foods[food.id] ?: 0
+            if (qty > 0) food to qty else null
+        }
+    }
+    val ownedIngredients = remember(state.rawIngredients) {
+        GameCatalog.cookingIngredients.mapNotNull { ing ->
+            val qty = state.rawIngredients[ing.id] ?: 0
+            if (qty > 0) ing to qty else null
+        }
+    }
+    val ownedPills = remember(state.consumables) {
+        GameCatalog.consumables.mapNotNull { cons ->
+            val qty = state.consumables[cons.id] ?: 0
+            if (qty > 0) cons to qty else null
+        }
+    }
+    val ownedFertilizers = remember(state.consumables) {
+        GameCatalog.fertilizers.mapNotNull { fert ->
+            val qty = state.consumables[fert.id] ?: 0
+            if (qty > 0) fert to qty else null
+        }
+    }
     val ownedSeeds = remember(state.seeds) {
         GameCatalog.seeds.mapNotNull { seed ->
             val qty = state.seeds[seed.id] ?: 0
             if (qty > 0) seed to qty else null
         }
     }
+    val ownedManuals = remember(state.ownedMartialArts) {
+        state.ownedMartialArts.keys.mapNotNull { id ->
+            val def = GameCatalog.martialArtById(id)
+            val owned = state.ownedMartialArts[id]
+            if (def != null && owned != null) def to owned else null
+        }
+    }
+
     val totalCrops = remember(ownedCrops) { ownedCrops.sumOf { it.second } }
-    val totalSeeds = remember(ownedSeeds) { ownedSeeds.sumOf { it.second } }
+    val totalFoods = remember(ownedFoods, ownedIngredients) {
+        ownedFoods.sumOf { it.second } + ownedIngredients.sumOf { it.second }
+    }
+    val totalPills = remember(ownedPills) { ownedPills.sumOf { it.second } }
+    val totalSeedsAndFert = remember(ownedSeeds, ownedFertilizers, state.ownedKhaiMachItemIds) {
+        ownedSeeds.sumOf { it.second } + ownedFertilizers.sumOf { it.second } + state.ownedKhaiMachItemIds.size
+    }
+    val totalAll = totalCrops + totalFoods + totalPills + totalSeedsAndFert + ownedManuals.size
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -919,9 +1059,9 @@ internal fun FarmWarehouseDialog(
             contentAlignment = Alignment.Center
         ) {
             val listViewportHeight = if (maxHeight != Dp.Infinity) {
-                (maxHeight * 0.60f).coerceIn(270.dp, 470.dp)
+                (maxHeight * 0.58f).coerceIn(260.dp, 460.dp)
             } else {
-                370.dp
+                360.dp
             }
 
             Surface(
@@ -951,7 +1091,6 @@ internal fun FarmWarehouseDialog(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Header (tối giản — chạm vùng tối bên ngoài để đóng)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -968,7 +1107,7 @@ internal fun FarmWarehouseDialog(
                                 modifier = Modifier.size(19.dp)
                             )
                             Text(
-                                text = "Kho Linh Dược",
+                                text = "Kho & Hành Trang",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = WuxiaDisplayFamily,
                                     fontWeight = FontWeight.Bold
@@ -977,7 +1116,7 @@ internal fun FarmWarehouseDialog(
                             )
                         }
                         Text(
-                            text = "${totalCrops + totalSeeds} vật phẩm",
+                            text = "$totalAll món",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = WuxiaMonoFamily,
                                 fontSize = 10.sp
@@ -986,30 +1125,36 @@ internal fun FarmWarehouseDialog(
                         )
                     }
 
-                    // 2 tab vuông vức: Linh Dược (Sử dụng) | Hạt Giống
-                    Row(
+                    // 6 tab cuộn ngang
+                    LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        WarehouseSwitchTab(
-                            label = "Linh Dược ($totalCrops)",
-                            selected = activeTab == WarehouseTab.CROPS,
-                            onClick = { activeTab = WarehouseTab.CROPS },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("warehouse_tab_crops")
-                        )
-                        WarehouseSwitchTab(
-                            label = "Hạt Giống ($totalSeeds)",
-                            selected = activeTab == WarehouseTab.SEEDS,
-                            onClick = { activeTab = WarehouseTab.SEEDS },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("warehouse_tab_seeds")
-                        )
+                        items(WarehouseTab.entries) { tab ->
+                            val count = when (tab) {
+                                WarehouseTab.ALL -> totalAll
+                                WarehouseTab.CROPS -> totalCrops
+                                WarehouseTab.FOODS -> totalFoods
+                                WarehouseTab.PILLS -> totalPills
+                                WarehouseTab.SEEDS -> totalSeedsAndFert
+                                WarehouseTab.MANUALS -> ownedManuals.size
+                            }
+                            val tag = when (tab) {
+                                WarehouseTab.CROPS -> "warehouse_tab_crops"
+                                WarehouseTab.SEEDS -> "warehouse_tab_seeds"
+                                else -> "warehouse_tab_${tab.name.lowercase()}"
+                            }
+                            WarehouseSwitchTab(
+                                label = "${tab.label} ($count)",
+                                selected = activeTab == tab,
+                                onClick = { activeTab = tab },
+                                modifier = Modifier
+                                    .padding(horizontal = 0.dp)
+                                    .testTag(tag)
+                            )
+                        }
                     }
 
-                    // Danh sách chiều cao cố định có thanh cuộn dọc
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1017,259 +1162,399 @@ internal fun FarmWarehouseDialog(
                             .border(0.8.dp, jade.borderSubtle, RectangleShape)
                             .background(MaterialTheme.colorScheme.background.copy(alpha = 0.55f), RectangleShape)
                     ) {
-                        when (activeTab) {
-                            WarehouseTab.CROPS -> {
-                                if (ownedCrops.isEmpty()) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(20.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Spa,
-                                            contentDescription = null,
-                                            tint = jade.inkMuted,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            text = "Chưa có linh thảo / linh quả nào.",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            text = "Thu hoạch trên Linh Điền để cất giữ và dùng trực tiếp bồi bổ tu vi, hồi phục hoặc tăng căn cốt.",
-                                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
-                                            color = jade.inkMuted
-                                        )
-                                    }
-                                } else {
-                                    LazyColumn(
-                                        state = listState,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .sharpVerticalScrollbar(
-                                                listState = listState,
-                                                trackColor = jade.borderSubtle.copy(alpha = 0.45f),
-                                                thumbColor = jade.coinGold.copy(alpha = 0.85f),
-                                                width = 3.dp
-                                            ),
-                                        contentPadding = PaddingValues(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        items(ownedCrops, key = { it.first.cropId }) { (seed, qty) ->
-                                            Surface(
-                                                color = jade.cardElevated,
-                                                shape = RectangleShape,
-                                                border = BorderStroke(0.9.dp, seed.rarity.color.copy(alpha = 0.62f)),
-                                                modifier = Modifier.fillMaxWidth()
+                        val showCrops = activeTab == WarehouseTab.ALL || activeTab == WarehouseTab.CROPS
+                        val showFoods = activeTab == WarehouseTab.ALL || activeTab == WarehouseTab.FOODS
+                        val showPills = activeTab == WarehouseTab.ALL || activeTab == WarehouseTab.PILLS
+                        val showSeeds = activeTab == WarehouseTab.ALL || activeTab == WarehouseTab.SEEDS
+                        val showManuals = activeTab == WarehouseTab.ALL || activeTab == WarehouseTab.MANUALS
+
+                        val hasAnyVisible = (showCrops && ownedCrops.isNotEmpty()) ||
+                            (showFoods && (ownedFoods.isNotEmpty() || ownedIngredients.isNotEmpty())) ||
+                            (showPills && ownedPills.isNotEmpty()) ||
+                            (showSeeds && (ownedSeeds.isNotEmpty() || ownedFertilizers.isNotEmpty() || state.ownedKhaiMachItemIds.isNotEmpty())) ||
+                            (showManuals && ownedManuals.isNotEmpty())
+
+                        if (!hasAnyVisible) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = when (activeTab) {
+                                        WarehouseTab.FOODS -> Icons.Filled.Restaurant
+                                        WarehouseTab.PILLS -> Icons.Filled.Medication
+                                        WarehouseTab.MANUALS -> Icons.Filled.MenuBook
+                                        else -> Icons.Filled.Spa
+                                    },
+                                    contentDescription = null,
+                                    tint = jade.inkMuted,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Chưa có vật phẩm trong mục ${activeTab.label}.",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Thu hoạch Linh Điền hoặc ghé Thương Thị / Đan Dược Đường / Tửu Quán để bổ sung.",
+                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
+                                    color = jade.inkMuted
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedButton(
+                                    onClick = onGoToMarket,
+                                    shape = RectangleShape,
+                                    border = BorderStroke(0.95.dp, jade.borderBright)
+                                ) {
+                                    Text("Đến Thương Thị", color = jade.accentText, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .sharpVerticalScrollbar(
+                                        listState = listState,
+                                        trackColor = jade.borderSubtle.copy(alpha = 0.45f),
+                                        thumbColor = jade.coinGold.copy(alpha = 0.85f),
+                                        width = 3.dp
+                                    ),
+                                contentPadding = PaddingValues(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (showCrops) {
+                                    items(ownedCrops, key = { "crop_${it.first.cropId}" }) { (seed, qty) ->
+                                        Surface(
+                                            color = jade.cardElevated,
+                                            shape = RectangleShape,
+                                            border = BorderStroke(0.9.dp, seed.rarity.color.copy(alpha = 0.62f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween
-                                                ) {
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(2.5.dp)
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = "${seed.cropName} (x$qty)",
-                                                                style = MaterialTheme.typography.titleSmall.copy(
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    fontSize = 12.5.sp
-                                                                ),
-                                                                color = seed.rarity.color,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.weight(1f, fill = false)
-                                                            )
-                                                            RarityBadge(seed.rarity)
-                                                        }
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                                         Text(
-                                                            text = buildSeedEffectSummary(seed),
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontFamily = WuxiaMonoFamily,
-                                                                fontSize = 10.sp,
-                                                                lineHeight = 14.sp
-                                                            ),
-                                                            color = jade.statusSuccess,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis
+                                                            text = "${seed.cropName} (x$qty)",
+                                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.5.sp),
+                                                            color = seed.rarity.color,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false)
                                                         )
+                                                        RarityBadge(seed.rarity)
                                                     }
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Button(
-                                                        onClick = { onConsumeHerb(seed.cropId) },
-                                                        shape = RectangleShape,
-                                                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                                                        colors = ButtonDefaults.buttonColors(
-                                                            containerColor = jade.glowStart,
-                                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                                        ),
-                                                        modifier = Modifier
-                                                            .height(36.dp)
-                                                            .testTag("use_crop_${seed.cropId}")
-                                                    ) {
-                                                        Text("Sử Dụng", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                                    }
+                                                    Text(
+                                                        text = buildSeedEffectSummary(seed),
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 10.sp),
+                                                        color = jade.statusSuccess,
+                                                        maxLines = 2
+                                                    )
+                                                }
+                                                Spacer(Modifier.width(8.dp))
+                                                Button(
+                                                    onClick = { onConsumeHerb(seed.cropId) },
+                                                    shape = RectangleShape,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = jade.glowStart, contentColor = jade.onGlowText),
+                                                    modifier = Modifier
+                                                        .height(34.dp)
+                                                        .testTag("use_crop_${seed.cropId}")
+                                                ) {
+                                                    Text("Sử Dụng", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            WarehouseTab.SEEDS -> {
-                                if (ownedSeeds.isEmpty()) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(20.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Eco,
-                                            contentDescription = null,
-                                            tint = jade.inkMuted,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            text = "Kho hạt giống hiện đang trống.",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            text = "Ghé Thương Thị (Thanh Khê Thành) để mua 10 loại hạt giống theo cấp đất 1–10.",
-                                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
-                                            color = jade.inkMuted
-                                        )
-                                        Spacer(Modifier.height(12.dp))
-                                        OutlinedButton(
-                                            onClick = onGoToMarket,
+                                if (showFoods) {
+                                    items(ownedFoods, key = { "food_${it.first.id}" }) { (food, qty) ->
+                                        val sat = GameFormulas.effectiveFoodSatietyRestore(food)
+                                        Surface(
+                                            color = jade.cardElevated,
                                             shape = RectangleShape,
-                                            border = BorderStroke(0.95.dp, jade.borderBright),
+                                            border = BorderStroke(0.9.dp, Color(0xFFD97706).copy(alpha = 0.6f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text("Đến Thương Thị", color = jade.accentText, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                } else {
-                                    LazyColumn(
-                                        state = listState,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .sharpVerticalScrollbar(
-                                                listState = listState,
-                                                trackColor = jade.borderSubtle.copy(alpha = 0.45f),
-                                                thumbColor = jade.borderBright.copy(alpha = 0.85f),
-                                                width = 3.dp
-                                            ),
-                                        contentPadding = PaddingValues(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        items(ownedSeeds, key = { it.first.id }) { (seed, qty) ->
-                                            Surface(
-                                                color = jade.progressTrack,
-                                                shape = RectangleShape,
-                                                border = BorderStroke(0.8.dp, seed.rarity.color.copy(alpha = 0.55f)),
-                                                modifier = Modifier.fillMaxWidth()
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Column(
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(
+                                                        text = "${food.name} (x$qty)",
+                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.5.sp),
+                                                        color = Color(0xFFD97706)
+                                                    )
+                                                    Text(
+                                                        text = "HP +${food.hpRestore.toInt()} • TL +${food.staminaRestore.toInt()} • No +${sat.toInt()}",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 10.sp),
+                                                        color = jade.statusSuccess
+                                                    )
+                                                }
+                                                Button(
+                                                    onClick = { onUseFood(food.id) },
+                                                    shape = RectangleShape,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706), contentColor = Color.White),
                                                     modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                        .height(34.dp)
+                                                        .testTag("warehouse_use_food_${food.id}")
                                                 ) {
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                            modifier = Modifier.weight(1f)
-                                                        ) {
-                                                            Text(
-                                                                text = "${seed.name} (x$qty)",
-                                                                style = MaterialTheme.typography.titleSmall.copy(
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    fontSize = 12.2.sp
-                                                                ),
-                                                                color = seed.rarity.color,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.weight(1f, fill = false)
-                                                            )
-                                                            RarityBadge(seed.rarity)
-                                                        }
-                                                        Text(
-                                                            text = "Đất C${seed.requiredSoilLevel}",
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontFamily = WuxiaMonoFamily,
-                                                                fontWeight = FontWeight.Bold,
-                                                                fontSize = 10.sp
-                                                            ),
-                                                            color = jade.coinGold
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text = "Mọc ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}–${seed.yieldMax} ${seed.cropName}",
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontFamily = WuxiaMonoFamily,
-                                                            fontSize = 9.5.sp,
-                                                            lineHeight = 13.5.sp
-                                                        ),
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = buildSeedEffectSummary(seed),
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontSize = 9.8.sp,
-                                                            lineHeight = 13.5.sp
-                                                        ),
-                                                        color = jade.accentText,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                    Text("Dùng", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             }
                                         }
-                                        item {
-                                            HorizontalDivider(
-                                                color = jade.borderSubtle,
-                                                thickness = 0.7.dp,
-                                                modifier = Modifier.padding(vertical = 2.dp)
-                                            )
-                                            OutlinedButton(
-                                                onClick = onGoToMarket,
-                                                shape = RectangleShape,
-                                                border = BorderStroke(0.85.dp, jade.borderBright),
-                                                modifier = Modifier.fillMaxWidth()
+                                    }
+
+                                    items(ownedIngredients, key = { "ing_${it.first.id}" }) { (ing, qty) ->
+                                        Surface(
+                                            color = jade.progressTrack,
+                                            shape = RectangleShape,
+                                            border = BorderStroke(0.8.dp, ing.rarity.color.copy(alpha = 0.5f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "${ing.name} (x$qty)",
+                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
+                                                        color = ing.rarity.color
+                                                    )
+                                                    Text(
+                                                        text = "Nguyên liệu Bếp Lửa Tiểu Viện",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = jade.inkMuted
+                                                    )
+                                                }
+                                                RarityBadge(ing.rarity)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (showPills) {
+                                    items(ownedPills, key = { "pill_${it.first.id}" }) { (cons, qty) ->
+                                        Surface(
+                                            color = jade.cardElevated,
+                                            shape = RectangleShape,
+                                            border = BorderStroke(0.9.dp, cons.rarity.color.copy(alpha = 0.65f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                        Text(
+                                                            text = "${cons.name} (x$qty)",
+                                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.5.sp),
+                                                            color = cons.rarity.color,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false)
+                                                        )
+                                                        RarityBadge(cons.rarity)
+                                                    }
+                                                    Text(
+                                                        text = cons.description,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 2
+                                                    )
+                                                }
+                                                Spacer(Modifier.width(8.dp))
+                                                Button(
+                                                    onClick = { onUseConsumable(cons.id) },
+                                                    shape = RectangleShape,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = jade.glowStart, contentColor = jade.onGlowText),
+                                                    modifier = Modifier
+                                                        .height(34.dp)
+                                                        .testTag("warehouse_use_pill_${cons.id}")
+                                                ) {
+                                                    Text("Sử Dụng", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (showSeeds) {
+                                    items(ownedFertilizers, key = { "fert_${it.first.id}" }) { (fert, qty) ->
+                                        Surface(
+                                            color = jade.cardElevated,
+                                            shape = RectangleShape,
+                                            border = BorderStroke(0.85.dp, fert.rarity.color.copy(alpha = 0.65f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text(
+                                                        text = "${fert.name} (x$qty)",
+                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.2.sp),
+                                                        color = fert.rarity.color
+                                                    )
+                                                    RarityBadge(fert.rarity)
+                                                }
                                                 Text(
-                                                    text = "Mua thêm hạt tại Thương Thị",
-                                                    color = jade.accentText,
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Bold
+                                                    text = "+${fert.speedBonusPct.toInt()}% tốc độ, +${fert.yieldBonus} sản lượng (${GameFormulas.formatDuration(fert.durationSec)}) • Chạm vào ô đất để bón",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 9.8.sp),
+                                                    color = jade.statusSuccess
                                                 )
                                             }
                                         }
+                                    }
+
+                                    items(ownedSeeds, key = { "seed_${it.first.id}" }) { (seed, qty) ->
+                                        Surface(
+                                            color = jade.progressTrack,
+                                            shape = RectangleShape,
+                                            border = BorderStroke(0.8.dp, seed.rarity.color.copy(alpha = 0.55f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        Text(
+                                                            text = "${seed.name} (x$qty)",
+                                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.2.sp),
+                                                            color = seed.rarity.color,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false)
+                                                        )
+                                                        RarityBadge(seed.rarity)
+                                                    }
+                                                    Text(
+                                                        text = "Đất C${seed.requiredSoilLevel}",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                                        color = jade.coinGold
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "Mọc ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}–${seed.yieldMax} ${seed.cropName}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 9.5.sp),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    items(state.ownedKhaiMachItemIds.toList(), key = { "km_$it" }) { kmId ->
+                                        val km = GameCatalog.khaiMachItemById(kmId)
+                                        if (km != null) {
+                                            Surface(
+                                                color = jade.cardElevated,
+                                                shape = RectangleShape,
+                                                border = BorderStroke(0.8.dp, km.rarity.color.copy(alpha = 0.6f)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                                    Text(
+                                                        text = "${km.name} (Vật phẩm Khai Mạch)",
+                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
+                                                        color = km.rarity.color
+                                                    )
+                                                    Text(text = km.description, style = MaterialTheme.typography.labelSmall, color = jade.inkMuted)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (showManuals) {
+                                    items(ownedManuals, key = { "manual_${it.first.id}" }) { (def, owned) ->
+                                        val stage = GameFormulas.masteryStage(owned.masteryXp)
+                                        Surface(
+                                            color = jade.progressTrack,
+                                            shape = RectangleShape,
+                                            border = BorderStroke(0.8.dp, def.rarity.color.copy(alpha = 0.55f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "${def.name} (${def.type.displayName})",
+                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 12.2.sp),
+                                                        color = def.rarity.color
+                                                    )
+                                                    Text(
+                                                        text = "${stage.label} (${stage.percentTotal}%) • Cảnh giới tối đa: ${def.grade.maxRealm.displayName}",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 9.8.sp),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                RarityBadge(def.rarity)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                item {
+                                    HorizontalDivider(color = jade.borderSubtle, thickness = 0.7.dp, modifier = Modifier.padding(vertical = 2.dp))
+                                    OutlinedButton(
+                                        onClick = onGoToMarket,
+                                        shape = RectangleShape,
+                                        border = BorderStroke(0.85.dp, jade.borderBright),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "Đến Thương Thị mua Hạt Giống, Nguyên Liệu & Phân Bón",
+                                            color = jade.accentText,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                 }
                             }
@@ -1301,7 +1586,8 @@ private fun WarehouseSwitchTab(
                 color = if (selected) jade.coinGold else jade.borderBright.copy(alpha = 0.32f),
                 shape = RectangleShape
             )
-            .clickable(role = Role.Tab, onClick = onClick),
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1309,7 +1595,7 @@ private fun WarehouseSwitchTab(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = WuxiaDisplayFamily,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 lineHeight = 16.sp
             ),
             color = if (selected) jade.coinGold else jade.inkMuted,

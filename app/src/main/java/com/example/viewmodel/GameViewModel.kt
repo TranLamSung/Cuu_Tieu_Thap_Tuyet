@@ -8,9 +8,9 @@ import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.GameStateSerializer
 import com.example.model.ActiveJob
-import com.example.model.AutoCultivatePack
 import com.example.model.BottomTab
 import com.example.model.ComputedStats
+import com.example.model.CourtyardActivity
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameSnapshotInfo
@@ -91,9 +91,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _showChronicleDialog = MutableStateFlow(false)
     val showChronicleDialog: StateFlow<Boolean> = _showChronicleDialog.asStateFlow()
 
-    private val _showAutoCultivateDialog = MutableStateFlow(false)
-    val showAutoCultivateDialog: StateFlow<Boolean> = _showAutoCultivateDialog.asStateFlow()
-
     private val appUpdateManager = AppUpdateManager(application.applicationContext)
 
     private val _updateUiState = MutableStateFlow(
@@ -111,7 +108,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private var eventSeq = 0L
     private var autoSaveAccumulatorSec = 0.0
-    private var autoSeclusionCooldownSec = 0.0
 
     init {
         viewModelScope.launch {
@@ -153,7 +149,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun advanceTick(dt: Double) {
         var cycleCompletedGain: Pair<String, RealmResourceType>? = null
         var jobCompletedText: String? = null
-        var stopAutoReason: String? = null
+        var stopActivityReason: String? = null
         var tuitionToast: Pair<String, Boolean>? = null
         var deceasedToast: String? = null
 
@@ -164,6 +160,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     return@update current.copy(
                         isDeceased = true,
                         isCultivating = false,
+                        courtyardActivity = CourtyardActivity.IDLE,
                         autoCultivate = false,
                         activeJob = null,
                         lastUpdatedEpochMs = System.currentTimeMillis()
@@ -181,18 +178,31 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val daysDelta = (nextGameDays - current.inGameElapsedDays).coerceAtLeast(0.0)
             val reachedLifespan = nextGameDays >= maxLifeDays && maxLifeDays > 0.0
 
-            var hp = min(stats.maxHp, current.hp + stats.hpRegenPerSec * dt)
-            val stamina = min(stats.maxStamina, current.stamina + stats.staminaRegenPerSec * dt)
-            val satiety = (current.satiety - daysDelta * GameCatalog.SATIETY_DECAY_PER_GAME_DAY * stats.satietyDecayMultiplier)
-                .coerceIn(0.0, stats.maxSatiety)
+            // 1. Độ No theo ngày, trạng thái đói & hồi phục theo hoạt động (Giường Nghỉ / Bồ Đoàn)
+            val satietyTick = GameFormulas.advanceSatietyAndStarvation(
+                satiety = current.satiety,
+                hp = current.hp,
+                starvingDays = current.starvingDays,
+                starvingElapsedSec = current.starvingElapsedSec,
+                elapsedSec = dt,
+                satietyDecayMultiplier = stats.satietyDecayMultiplier
+            )
+            val effHpRegen = GameFormulas.effectiveActivityHpRegenPerSec(current, stats)
+            val effStamRegen = GameFormulas.effectiveActivityStaminaRegenPerSec(current, stats)
+            val hp = min(stats.maxHp, satietyTick.nextHp + effHpRegen * dt)
+            var stamina = min(stats.maxStamina, current.stamina + effStamRegen * dt)
+            val satiety = satietyTick.nextSatiety
+
             var totalCopper = current.totalCopper
             var cultProgress = current.cultivationProgress
+            var nutritionEssence = current.nutritionEssence
+            var compressedPeak = current.compressedQiBloodPeak
+            var reputation = current.reputation
             var baseStats = current.baseStats
             var ownedMartial = current.ownedMartialArts
             var coreMasteryXp = current.coreMartialMasteryXp
-            var isCultivating = current.isCultivating
-            var autoCultivate = current.autoCultivate
-            var autoRemaining = current.autoCultivateRemainingSec
+            var courtyardActivity = current.courtyardActivity
+            var isCultivating = current.isCultivating || (courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT && current.hasJoinedSect)
             var cycleElapsed = current.cycleElapsedSec
             var totalCycles = current.totalCyclesCompleted
             var hasJoinedSect = current.hasJoinedSect
@@ -201,13 +211,43 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             var sectGraduatedToEstate = current.sectGraduatedToEstate
             var businessLevels = current.businessLevels
             var tuitionMonthsPaid = current.tuitionMonthsPaid
-            var tuitionCd = if (hasJoinedSect && sectRank < GameCatalog.MAX_SECT_RANK) (current.tuitionCooldownSec - dt) else 0.0
-            var tuitionDebtMonths = current.tuitionDebtMonths
+            var tuitionCd = if (hasJoinedSect && current.majorRealm.order < MajorRealm.HAU_THIEN.order && sectRank < GameCatalog.MAX_SECT_RANK) {
+                (current.tuitionCooldownSec - dt)
+            } else 0.0
+            var tuitionDebtMonths = if (current.majorRealm.order >= MajorRealm.HAU_THIEN.order) 0 else current.tuitionDebtMonths
+            var monthlyStipendCd = current.monthlyStipendCooldownSec
+            var yearlyStipendDays = current.yearlyStipendDaysAccumulated
             var consumables = current.consumables
             var seeds = current.seeds
 
-            // 0b. Monthly Võ Quán cycle: Ranks 1..6 escalating tuition, Ranks 7..9 Bổng Lộc
-            if (hasJoinedSect && sectRank < GameCatalog.MAX_SECT_RANK && tuitionCd <= 0.0) {
+            // 2. Chế độ Võ Quán: Giáo Đầu / Khách Khanh (Hậu Thiên+) vs Học Phí Phàm Trần
+            if (hasJoinedSect && current.majorRealm.order >= MajorRealm.HAU_THIEN.order) {
+                val stipendDef = GameCatalog.sectPatronStipendFor(current.sectPrivilegeMode)
+                if (stipendDef != null) {
+                    monthlyStipendCd -= dt
+                    if (monthlyStipendCd <= 0.0) {
+                        monthlyStipendCd = GameCatalog.SECT_MONTH_COOLDOWN_SEC
+                        totalCopper += stipendDef.monthlyGold * 1_000_000L
+                        val nextMap = consumables.toMutableMap()
+                        stipendDef.monthlyRewards.forEach { (id, qty) ->
+                            nextMap[id] = (nextMap[id] ?: 0) + qty
+                        }
+                        consumables = nextMap
+                        tuitionToast = "Bổng lộc ${stipendDef.title}: +${stipendDef.monthlyGold} Vàng & đan dược quý!" to true
+                    }
+                    yearlyStipendDays += daysDelta
+                    if (yearlyStipendDays >= GameCatalog.DAYS_PER_YEAR) {
+                        yearlyStipendDays -= GameCatalog.DAYS_PER_YEAR
+                        totalCopper += stipendDef.yearlyGold * 1_000_000L
+                        val nextMap = consumables.toMutableMap()
+                        stipendDef.yearlyRewards.forEach { (id, qty) ->
+                            nextMap[id] = (nextMap[id] ?: 0) + qty
+                        }
+                        consumables = nextMap
+                        tuitionToast = "Đại lễ thường niên ${stipendDef.title}: +${stipendDef.yearlyGold} Vàng!" to true
+                    }
+                }
+            } else if (hasJoinedSect && sectRank < GameCatalog.MAX_SECT_RANK && tuitionCd <= 0.0) {
                 tuitionCd = GameCatalog.SECT_MONTH_COOLDOWN_SEC
                 val rankDef = GameCatalog.sectRankDef(sectRank)
                 if (sectRank in 7..9) {
@@ -245,7 +285,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             tuitionDebtMonths = 0
                             tuitionCd = 0.0
                             isCultivating = false
-                            autoCultivate = false
+                            courtyardActivity = CourtyardActivity.IDLE
                             tuitionToast = "Nợ học phí quá 3 tháng! Bạn đã bị trục xuất khỏi Võ Quán." to false
                         } else {
                             tuitionDebtMonths += 1
@@ -260,141 +300,142 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 businessLevels = nextBiz
             }
 
-            // 0. Count down paid Auto-Cultivation duration when active
-            if (autoCultivate) {
-                autoRemaining = (autoRemaining - dt).coerceAtLeast(0.0)
-                if (autoRemaining <= 0.0) {
-                    autoCultivate = false
-                    stopAutoReason = "Đã hết thời gian Tự Động vận công."
-                }
-            }
-
-            // 1. Chu Thiên 9-second cultivation timer (accelerated by Set Bonus cultivation speed)
+            // 3. Bồ Đoàn Hành Công & Chu Thiên 9 giây (giảm 80% tốc độ nếu đang đói)
+            val isOnMat = courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT && hasJoinedSect
             if (isCultivating) {
-                val speedMult = 1.0 + (stats.cultivationSpeedBonusPct / 100.0)
-                cycleElapsed += dt * speedMult
-                if (cycleElapsed >= GameCatalog.CHU_THIEN_DURATION_SEC) {
-                    cycleElapsed = 0.0
-                    totalCycles += 1
-                    if (current.majorRealm == MajorRealm.PHAM_TRAN) {
-                        if (hp >= 99.0) {
-                            hp = (hp - 99.0).coerceAtLeast(0.0)
-                            val gain = stats.cycleYieldEstimate
-                            val before = cultProgress
-                            cultProgress = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, cultProgress + gain)
-                            val delta = cultProgress - before
-                            cycleCompletedGain = "+${GameFormulas.formatDecimal(delta, 0)} Khí Huyết  -99 Sinh Mệnh" to RealmResourceType.QI_BLOOD
-                        } else {
-                            stopAutoReason = "Sinh Mệnh không đủ 99 để hoàn tất Rèn Luyện."
-                        }
-                    } else {
-                        val gain = stats.cycleYieldEstimate
-                        val staminaCostStr = GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)
-                        cultProgress += gain
-                        when (current.activeResourceType) {
-                            RealmResourceType.INTERNAL_FORCE -> {
-                                cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 2)} Nội Kình  -$staminaCostStr Thể Lực" to RealmResourceType.INTERNAL_FORCE
-                            }
-                            RealmResourceType.TRANSFORM_FORCE -> {
-                                cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Hóa Kình  -$staminaCostStr Thể Lực" to RealmResourceType.TRANSFORM_FORCE
-                            }
-                            RealmResourceType.TRUE_QI -> {
-                                cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Chân Khí  -$staminaCostStr Thể Lực" to RealmResourceType.TRUE_QI
-                            }
-                            else -> Unit
-                        }
-                    }
-
-                    // Mastery XP gain for equipped Công Pháp (3), Võ Kỹ (4), Bí Thuật (2) & Bản Mệnh
-                    val equippedIds = (
-                        current.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-                            current.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
-                            current.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
-                        ).distinct()
-                    val mindFactor = 1.0 + stats.total.ngoTinh * 0.02
-                    if (equippedIds.isNotEmpty()) {
-                        val updatedMap = ownedMartial.toMutableMap()
-                        equippedIds.forEach { artId ->
-                            val existing = updatedMap[artId] ?: return@forEach
-                            if (GameFormulas.isMartialMastered(existing.masteryXp)) return@forEach
-                            val def = GameCatalog.martialArtById(artId) ?: return@forEach
-                            val xpGain = (12.0 * mindFactor) / def.rarity.masteryXpScale
-                            val nextXp = min(GameFormulas.MASTERY_MAX_XP, existing.masteryXp + xpGain)
-                            updatedMap[artId] = existing.copy(masteryXp = nextXp)
-                            if (GameFormulas.isMartialMastered(nextXp)) {
-                                jobCompletedText = "${def.name} đã đạt Tầng 10 Viên Mãn! Chỉ số khắc cốt vĩnh viễn."
-                            }
-                        }
-                        ownedMartial = updatedMap
-                    }
-
-                    if (GameFormulas.isCoreBanMenhActive(current) && !GameFormulas.isMartialMastered(coreMasteryXp)) {
-                        val coreDef = GameCatalog.coreMartialDefForTier(current.coreMartialTier)
-                        val coreGain = (12.0 * mindFactor) / coreDef.rarity.masteryXpScale
-                        val nextCoreXp = min(GameFormulas.MASTERY_MAX_XP, coreMasteryXp + coreGain)
-                        coreMasteryXp = nextCoreXp
-                        if (GameFormulas.isMartialMastered(nextCoreXp)) {
-                            jobCompletedText = "${coreDef.name} đã đạt Tầng 10 Viên Mãn!"
-                        }
-                    }
-
-                    isCultivating = false
-                }
-            }
-
-            // 1b. Paid Auto-Seclusion
-            if (autoSeclusionCooldownSec > 0.0) {
-                autoSeclusionCooldownSec = (autoSeclusionCooldownSec - dt).coerceAtLeast(0.0)
-            }
-            if (autoCultivate && autoRemaining > 0.0 && current.isQiBloodUnlocked && autoSeclusionCooldownSec <= 0.0) {
                 val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
-                val hitPhamMax = current.majorRealm == MajorRealm.PHAM_TRAN &&
-                    cultProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
                 if (current.majorRealm.order > maxSupported.order) {
-                    autoCultivate = false
-                    stopAutoReason = "Bí tịch đang gắn tối đa ${maxSupported.displayName}! Hãy đổi Công Pháp / Võ Kỹ phẩm cấp cao hơn."
-                } else if (hitPhamMax) {
-                    autoCultivate = false
-                    stopAutoReason = "Khí Huyết đạt cực hạn 999! Hãy bấm Đột Phá lên Minh Kình."
-                } else if (hp >= 99.0) {
-                    hp = (hp - 99.0).coerceAtLeast(0.0)
-                    when (current.activeResourceType) {
-                        RealmResourceType.QI_BLOOD -> {
-                            val gain = 1.0 + GameFormulas.voQuanTrainingBuff(current)
-                            val before = cultProgress
-                            cultProgress = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, cultProgress + gain)
-                            val delta = cultProgress - before
-                            cycleCompletedGain = "+${GameFormulas.formatDecimal(delta, 0)} Khí Huyết  -99 Sinh Mệnh" to RealmResourceType.QI_BLOOD
+                    isCultivating = false
+                    courtyardActivity = CourtyardActivity.IDLE
+                    cycleElapsed = 0.0
+                    stopActivityReason = "Bí tịch đang gắn tối đa ${maxSupported.displayName}! Hãy trang bị bí tịch phẩm cấp cao hơn."
+                } else {
+                    val speedMult = GameFormulas.effectiveCultivationSpeedMultiplier(current, stats)
+                    cycleElapsed += dt * speedMult
+                    if (cycleElapsed >= GameCatalog.CHU_THIEN_DURATION_SEC) {
+                        cycleElapsed = 0.0
+                        val stamCost = stats.cycleStaminaCost
+                        val hasEnoughStam = stamina >= stamCost
+                        if (!hasEnoughStam) {
+                            isCultivating = false
+                            courtyardActivity = CourtyardActivity.IDLE
+                            stopActivityReason = "Thể Lực không đủ (${GameFormulas.formatDecimal(stamCost, 0)} TL) để hoàn tất Chu Thiên."
+                        } else {
+                            stamina = (stamina - stamCost).coerceAtLeast(0.0)
+                            totalCycles += 1
+
+                            if (current.majorRealm == MajorRealm.PHAM_TRAN) {
+                                if (current.hasCompletedKhaiMach) {
+                                    val essenceGain = 49.5 + GameFormulas.voQuanTrainingBuff(current) * 20.0
+                                    val conv = GameFormulas.applyNutritionEssence(
+                                        currentQiBlood = cultProgress,
+                                        currentEssence = nutritionEssence,
+                                        addedEssence = essenceGain,
+                                        currentCompressedPeak = compressedPeak
+                                    )
+                                    cultProgress = conv.nextQiBlood
+                                    nutritionEssence = conv.remainingEssence
+                                    compressedPeak = conv.nextCompressedPeak
+                                    cycleCompletedGain = if (conv.gainedQiBlood > 0) {
+                                        "+${conv.gainedQiBlood} Khí Huyết  -${GameFormulas.formatDecimal(stamCost, 0)} Thể Lực"
+                                    } else {
+                                        "+${essenceGain.toInt()} Tinh Chất (${conv.remainingEssence.toInt()}/99)"
+                                    } to RealmResourceType.QI_BLOOD
+                                } else {
+                                    cycleCompletedGain = "+Thuần Thục Bát Đoạn Cẩm" to RealmResourceType.LOCKED
+                                }
+                            } else {
+                                val gain = stats.cycleYieldEstimate
+                                val staminaCostStr = GameFormulas.formatDecimal(stamCost, 0)
+                                cultProgress += gain
+                                when (current.activeResourceType) {
+                                    RealmResourceType.INTERNAL_FORCE -> {
+                                        cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 2)} Nội Kình  -$staminaCostStr Thể Lực" to RealmResourceType.INTERNAL_FORCE
+                                    }
+                                    RealmResourceType.TRANSFORM_FORCE -> {
+                                        cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Hóa Kình  -$staminaCostStr Thể Lực" to RealmResourceType.TRANSFORM_FORCE
+                                    }
+                                    RealmResourceType.TRUE_QI -> {
+                                        cycleCompletedGain = "+${GameFormulas.formatDecimal(gain, 1)} Chân Khí  -$staminaCostStr Thể Lực" to RealmResourceType.TRUE_QI
+                                    }
+                                    else -> Unit
+                                }
+                            }
+
+                            // Mastery XP gain for equipped Công Pháp (3), Võ Kỹ (4), Bí Thuật (2) & Bản Mệnh
+                            val equippedIds = (
+                                current.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
+                                    current.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
+                                    current.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
+                                ).distinct()
+                            val mindFactor = 1.0 + stats.total.ngoTinh * 0.02
+                            if (equippedIds.isNotEmpty()) {
+                                val updatedMap = ownedMartial.toMutableMap()
+                                equippedIds.forEach { artId ->
+                                    val existing = updatedMap[artId] ?: return@forEach
+                                    if (GameFormulas.isMartialMastered(existing.masteryXp)) return@forEach
+                                    val def = GameCatalog.martialArtById(artId) ?: return@forEach
+                                    val xpGain = (12.0 * mindFactor) / def.rarity.masteryXpScale
+                                    val nextXp = min(GameFormulas.MASTERY_MAX_XP, existing.masteryXp + xpGain)
+                                    updatedMap[artId] = existing.copy(masteryXp = nextXp)
+                                    if (GameFormulas.isMartialMastered(nextXp)) {
+                                        jobCompletedText = "${def.name} đã đạt Tầng 10 Viên Mãn! Chỉ số khắc cốt vĩnh viễn."
+                                    }
+                                }
+                                ownedMartial = updatedMap
+                            }
+
+                            if (GameFormulas.isCoreBanMenhActive(current) && !GameFormulas.isMartialMastered(coreMasteryXp)) {
+                                val coreDef = GameCatalog.coreMartialDefForTier(current.coreMartialTier)
+                                val coreGain = (12.0 * mindFactor) / coreDef.rarity.masteryXpScale
+                                val nextCoreXp = min(GameFormulas.MASTERY_MAX_XP, coreMasteryXp + coreGain)
+                                coreMasteryXp = nextCoreXp
+                                if (GameFormulas.isMartialMastered(nextCoreXp)) {
+                                    jobCompletedText = "${coreDef.name} đã đạt Tầng 10 Viên Mãn!"
+                                }
+                            }
+
+                            if (isOnMat) {
+                                // Tiếp tục vòng mới nếu còn Thể Lực; nếu cạn Thể Lực thì tạm nghỉ
+                                if (stamina < stamCost) {
+                                    isCultivating = false
+                                    courtyardActivity = CourtyardActivity.IDLE
+                                    stopActivityReason = "Thể Lực đã cạn — hãy nghỉ trên Giường hoặc dùng Bếp Lửa."
+                                } else {
+                                    isCultivating = true
+                                }
+                            } else {
+                                isCultivating = false
+                            }
                         }
-                        RealmResourceType.INTERNAL_FORCE -> {
-                            cultProgress += 1.0
-                            cycleCompletedGain = "+1 Nội Kình  -99 Sinh Mệnh" to RealmResourceType.INTERNAL_FORCE
-                        }
-                        RealmResourceType.TRANSFORM_FORCE -> {
-                            cultProgress += 1.0
-                            cycleCompletedGain = "+1 Hóa Kình  -99 Sinh Mệnh" to RealmResourceType.TRANSFORM_FORCE
-                        }
-                        RealmResourceType.TRUE_QI -> {
-                            cultProgress += 1.0
-                            cycleCompletedGain = "+1 Chân Khí  -99 Sinh Mệnh" to RealmResourceType.TRUE_QI
-                        }
-                        RealmResourceType.LOCKED -> Unit
                     }
-                    autoSeclusionCooldownSec = 1.0
                 }
             }
 
-            // 2. Farm plots crop growth
+            // 4. Sinh trưởng 10 ô Linh Điền + đếm ngược nước tưới & phân bón
             val updatedPlots = current.plots.map { plot ->
+                val nextWater = (plot.waterRemainingSec - dt).coerceAtLeast(0.0)
+                val nextFert = (plot.fertilizerRemainingSec - dt).coerceAtLeast(0.0)
+                val nextFertId = if (nextFert > 0.0) plot.fertilizerId else null
                 val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
                 if (seed != null && plot.elapsedSeconds < seed.growSeconds) {
-                    val spiritMult = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
-                    val speedBonus = GameCatalog.soilSpeedMultiplier(plot.soilLevel) * spiritMult
-                    plot.copy(elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + dt * speedBonus))
-                } else plot
+                    val speedBonus = GameFormulas.effectivePlotSpeedMultiplier(plot)
+                    plot.copy(
+                        elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + dt * speedBonus),
+                        waterRemainingSec = nextWater,
+                        fertilizerId = nextFertId,
+                        fertilizerRemainingSec = nextFert
+                    )
+                } else {
+                    plot.copy(
+                        waterRemainingSec = nextWater,
+                        fertilizerId = nextFertId,
+                        fertilizerRemainingSec = nextFert
+                    )
+                }
             }
 
-            // 3. Village odd job progress
+            // 5. Làm thuê tại Thôn (nhận tiền + cơ hội tôi cốt + Danh Vọng)
             var activeJob = current.activeJob
             if (activeJob != null) {
                 val jobDef = GameCatalog.jobById(activeJob.jobId)
@@ -404,6 +445,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     val nextElapsed = activeJob.elapsedSeconds + dt
                     if (nextElapsed >= jobDef.durationSeconds) {
                         totalCopper += jobDef.rewardCopper
+                        val repGain = 2 + jobDef.minRealm.order * 3
+                        reputation += repGain
                         val extraLootParts = mutableListOf<String>()
                         val cId = jobDef.rewardConsumableId
                         if (cId != null && jobDef.rewardConsumableQty > 0) {
@@ -434,7 +477,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                                 bonusNote += " • +1 ${jobDef.statFocus}"
                             }
                         }
-                        jobCompletedText = "Hoàn thành ${jobDef.name}: +${GameFormulas.formatCurrencyCompact(jobDef.rewardCopper)}$bonusNote"
+                        jobCompletedText = "Hoàn thành ${jobDef.name}: +${GameFormulas.formatCurrencyCompact(jobDef.rewardCopper)} • +$repGain Danh Vọng$bonusNote"
                         activeJob = null
                     } else {
                         activeJob = activeJob.copy(elapsedSeconds = nextElapsed)
@@ -442,13 +485,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 4. Passive business income
+            // 6. Thu nhập thụ động Sản Nghiệp
             val passiveGain = stats.passiveIncomePerSecCopper * dt
             val pendingBiz = current.pendingBusinessCopper + passiveGain
 
             if (reachedLifespan) {
                 isCultivating = false
-                autoCultivate = false
+                courtyardActivity = CourtyardActivity.IDLE
                 activeJob = null
                 deceasedToast = "Thọ nguyên đã cạn — Nhân vật đã Tọa Hóa."
             }
@@ -462,15 +505,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 maxStamina = stats.maxStamina,
                 satiety = satiety,
                 maxSatiety = stats.maxSatiety,
+                starvingDays = satietyTick.nextStarvingDays,
+                starvingElapsedSec = satietyTick.nextStarvingElapsedSec,
                 totalCopper = totalCopper,
                 cultivationProgress = cultProgress,
                 cultivationMax = GameFormulas.cultivationMaxFor(current.majorRealm, current.subRealm),
+                nutritionEssence = nutritionEssence,
+                compressedQiBloodPeak = compressedPeak,
+                reputation = reputation,
                 baseStats = baseStats,
                 ownedMartialArts = ownedMartial,
                 coreMartialMasteryXp = coreMasteryXp,
                 isCultivating = isCultivating,
-                autoCultivate = autoCultivate,
-                autoCultivateRemainingSec = autoRemaining,
+                courtyardActivity = courtyardActivity,
+                autoCultivate = false,
+                autoCultivateRemainingSec = 0.0,
                 cycleElapsedSec = cycleElapsed,
                 totalCyclesCompleted = totalCycles,
                 hasJoinedSect = hasJoinedSect,
@@ -480,6 +529,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 tuitionMonthsPaid = tuitionMonthsPaid,
                 tuitionCooldownSec = tuitionCd.coerceAtLeast(0.0),
                 tuitionDebtMonths = tuitionDebtMonths,
+                monthlyStipendCooldownSec = monthlyStipendCd.coerceAtLeast(0.0),
+                yearlyStipendDaysAccumulated = yearlyStipendDays.coerceAtLeast(0.0),
                 consumables = consumables,
                 seeds = seeds,
                 plots = updatedPlots,
@@ -493,7 +544,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         cycleCompletedGain?.let { (text, type) -> emitFloatingGain(text, type) }
         jobCompletedText?.let { emitToast(it, isPositive = true) }
-        stopAutoReason?.let { emitToast(it, isPositive = false) }
+        stopActivityReason?.let { emitToast(it, isPositive = false) }
         tuitionToast?.let { (msg, positive) -> emitToast(msg, isPositive = positive) }
         deceasedToast?.let { emitToast(it, isPositive = false) }
     }
@@ -536,10 +587,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openChronicleDialog(show: Boolean) {
         _showChronicleDialog.value = show
-    }
-
-    fun openAutoCultivateDialog(show: Boolean) {
-        _showAutoCultivateDialog.value = show
     }
 
     fun setDarkMode(dark: Boolean) {
@@ -736,198 +783,173 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _showRenameDialog.value = false
     }
 
-    // ==================== CULTIVATION, AUTO (GOLD), & BREAKTHROUGH ====================
-    fun startCultivating() {
+    // ==================== COURTYARD ACTIVITIES, KITCHEN & BREAKTHROUGH ====================
+    fun toggleBedRest() {
         val current = _state.value
         if (current.isDeceased) {
             emitToast("Nhân vật đã Tọa Hóa, hãy khởi đầu hành trình mới.", isPositive = false)
             return
         }
-        if (!current.isQiBloodUnlocked) {
-            val msg = if (!current.hasJoinedSect) {
-                "Chưa nhập môn! Đến Địa Đồ → Võ Quán nộp 10 Bạc và hoàn tất Khai Mạch."
-            } else {
-                "Chưa đả thông Kinh Mạch! Đến Võ Quán hoàn tất Bộ Vật Phẩm Khai Mạch để mở Khí Huyết."
+        val turningOff = current.courtyardActivity == CourtyardActivity.RESTING_ON_BED
+        _state.update { s ->
+            s.copy(
+                courtyardActivity = if (turningOff) CourtyardActivity.IDLE else CourtyardActivity.RESTING_ON_BED,
+                isCultivating = false,
+                cycleElapsedSec = 0.0
+            )
+        }
+        if (turningOff) {
+            emitToast("Đã rời Giường Nghỉ Ngơi.")
+        } else {
+            val mult = GameFormulas.bedRestHpMultiplier(current.estateLevel)
+            emitToast("Đang nghỉ trên Giường (Hồi Sinh Lực/Thể Lực x${GameFormulas.formatDecimal(mult, 2)}).", isPositive = true)
+        }
+        triggerAutoSave()
+    }
+
+    fun toggleMeditationMat() {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa, hãy khởi đầu hành trình mới.", isPositive = false)
+            return
+        }
+        if (!current.hasJoinedSect) {
+            emitToast("Chưa nhập môn Võ Quán! Rèn Ngũ Đại Căn Cốt 10/10 rồi đến Võ Quán nộp 10 Bạc.", isPositive = false)
+            return
+        }
+        val turningOff = current.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT
+        if (turningOff) {
+            _state.update { s ->
+                s.copy(
+                    courtyardActivity = CourtyardActivity.IDLE,
+                    isCultivating = false,
+                    cycleElapsedSec = 0.0
+                )
             }
-            emitToast(msg, isPositive = false)
+            emitToast("Đã ngừng Hành Công trên Bồ Đoàn.")
+            triggerAutoSave()
             return
         }
         val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
         if (current.majorRealm.order > maxSupported.order) {
-            emitToast(
-                "Bí tịch đang gắn tối đa cảnh giới ${maxSupported.displayName}! Hãy đổi Công Pháp / Võ Kỹ phẩm cấp cao hơn.",
-                isPositive = false
-            )
-            return
-        }
-        if (current.isCultivating) {
-            emitToast("Đang hành chu thiên, chờ hoàn tất 9.0 giây.", isPositive = true)
-            return
-        }
-        if (current.majorRealm == MajorRealm.PHAM_TRAN &&
-            current.cultivationProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
-        ) {
-            emitToast("Khí Huyết đạt cực hạn 999! Hãy bấm Đột Phá lên Minh Kình.", isPositive = true)
-            return
-        }
-        if (current.majorRealm == MajorRealm.PHAM_TRAN) {
-            if (current.hp < 99.0) {
-                emitToast(
-                    "Cần tối thiểu 99 Sinh Mệnh để Rèn Luyện! Hãy nghỉ ngơi hoặc dùng đan dược.",
-                    isPositive = false
-                )
-                return
-            }
-            _state.update {
-                it.copy(
-                    isCultivating = true,
-                    cycleElapsedSec = 0.0
-                )
-            }
+            emitToast("Bí tịch đang gắn tối đa ${maxSupported.displayName}! Hãy đổi Công Pháp phẩm cấp cao hơn.", isPositive = false)
             return
         }
         val stats = GameFormulas.computeStats(current)
         if (current.stamina < stats.cycleStaminaCost) {
-            emitToast(
-                "Cần ${GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)} Thể Lực. Ghé Tửu Quán hoặc dùng Hồi Lực Hoàn.",
-                isPositive = false
-            )
+            emitToast("Cần ${GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)} Thể Lực! Hãy dùng Bếp Lửa hoặc Giường Nghỉ.", isPositive = false)
             return
         }
-        _state.update {
-            it.copy(
-                stamina = (it.stamina - stats.cycleStaminaCost).coerceAtLeast(0.0),
+        _state.update { s ->
+            s.copy(
+                courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT,
                 isCultivating = true,
                 cycleElapsedSec = 0.0
             )
         }
-    }
-
-    /**
-     * Tapping [Tự Động]:
-     * - If remaining time > 0: toggles active/paused preserving remaining seconds.
-     * - If remaining time == 0: opens the Gold purchase popup (1 Vàng = 60 giây).
-     */
-    fun onAutoCultivateClick() {
-        val current = _state.value
-        if (current.isDeceased) {
-            emitToast("Nhân vật đã Tọa Hóa, không thể Tự Động tu luyện.", isPositive = false)
-            return
+        val hint = if (current.majorRealm == MajorRealm.PHAM_TRAN && !current.hasCompletedKhaiMach) {
+            "Đang tọa thiền Bồ Đoàn: rèn Bát Đoạn Cẩm hướng tới Tầng 10 Viên Mãn!"
+        } else {
+            "Bắt đầu Hành Công trên Bồ Đoàn (9.0s/Chu Thiên)."
         }
-        if (!current.isQiBloodUnlocked) {
-            val msg = if (!current.hasJoinedSect) {
-                "Cần nhập môn Võ Quán & hoàn tất Khai Mạch trước khi treo máy Tự Động."
-            } else {
-                "Cần hoàn tất Bộ Vật Phẩm Khai Mạch tại Võ Quán trước khi Tự Động."
-            }
-            emitToast(msg, isPositive = false)
-            return
-        }
-        if (current.autoCultivateRemainingSec <= 0.0) {
-            _showAutoCultivateDialog.value = true
-            return
-        }
-        val next = !current.autoCultivate
-        _state.update { it.copy(autoCultivate = next) }
-        emitToast(
-            if (next) "Đã bật Tự Động (còn ${GameFormulas.formatDuration(current.autoCultivateRemainingSec)})."
-            else "Đã tạm dừng Tự Động (bảo lưu ${GameFormulas.formatDuration(current.autoCultivateRemainingSec)})."
-        )
-    }
-
-    fun performSeclusionTraining() {
-        val current = _state.value
-        if (current.isDeceased) {
-            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
-            return
-        }
-        if (!current.isQiBloodUnlocked) {
-            val msg = if (!current.hasJoinedSect) {
-                "Chưa nhập môn! Đến Địa Đồ → Võ Quán nộp 10 Bạc và hoàn tất Khai Mạch."
-            } else {
-                "Chưa đả thông Kinh Mạch! Đến Võ Quán hoàn tất Bộ Vật Phẩm Khai Mạch."
-            }
-            emitToast(msg, isPositive = false)
-            return
-        }
-        val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
-        if (current.majorRealm.order > maxSupported.order) {
-            emitToast(
-                "Bí tịch đang gắn tối đa cảnh giới ${maxSupported.displayName}! Hãy đổi Công Pháp / Võ Kỹ phẩm cấp cao hơn.",
-                isPositive = false
-            )
-            return
-        }
-        if (current.majorRealm == MajorRealm.PHAM_TRAN &&
-            current.cultivationProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
-        ) {
-            emitToast("Khí Huyết đạt cực hạn 999! Hãy bấm Đột Phá lên Minh Kình.", isPositive = true)
-            return
-        }
-        if (current.hp < 99.0) {
-            emitToast("Cần tối thiểu 99 Sinh Mệnh để Bế Quan rèn luyện!", isPositive = false)
-            return
-        }
-
-        var gainText = "+1 Khí Huyết  -99 Sinh Mệnh"
-        val resType = current.activeResourceType
-        _state.update { s ->
-            val nextHp = (s.hp - 99.0).coerceAtLeast(0.0)
-            when (s.activeResourceType) {
-                RealmResourceType.QI_BLOOD -> {
-                    val gain = 1.0 + GameFormulas.voQuanTrainingBuff(s)
-                    val nextQi = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, s.cultivationProgress + gain)
-                    val delta = (nextQi - s.cultivationProgress).coerceAtLeast(0.0)
-                    gainText = "+${GameFormulas.formatDecimal(delta, 0)} Khí Huyết  -99 Sinh Mệnh"
-                    s.copy(
-                        hp = nextHp,
-                        cultivationProgress = nextQi
-                    )
-                }
-                RealmResourceType.INTERNAL_FORCE -> {
-                    gainText = "+1 Nội Kình  -99 Sinh Mệnh"
-                    s.copy(hp = nextHp, cultivationProgress = s.cultivationProgress + 1.0)
-                }
-                RealmResourceType.TRANSFORM_FORCE -> {
-                    gainText = "+1 Hóa Kình  -99 Sinh Mệnh"
-                    s.copy(hp = nextHp, cultivationProgress = s.cultivationProgress + 1.0)
-                }
-                RealmResourceType.TRUE_QI -> {
-                    gainText = "+1 Chân Khí  -99 Sinh Mệnh"
-                    s.copy(hp = nextHp, cultivationProgress = s.cultivationProgress + 1.0)
-                }
-                RealmResourceType.LOCKED -> s
-            }
-        }
-        emitFloatingGain(gainText, resType)
-        emitToast("Bế quan rèn luyện thành công ($gainText)!", isPositive = true)
+        emitToast(hint, isPositive = true)
         triggerAutoSave()
     }
 
-    fun buyAutoCultivatePack(pack: AutoCultivatePack) {
+    fun startCultivating() = toggleMeditationMat()
+
+    fun buyCookingIngredient(ingredientId: String, qty: Int = 1) {
+        val def = GameCatalog.cookingIngredientById(ingredientId) ?: return
         val current = _state.value
         if (current.isDeceased) {
             emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
             return
         }
-        if (!current.isQiBloodUnlocked) {
-            emitToast("Cần nhập môn Võ Quán & hoàn tất Khai Mạch trước khi mua Tự Động.", isPositive = false)
+        val safeQty = qty.coerceAtLeast(1)
+        val cost = def.priceCopper * safeQty
+        if (current.totalCopper < cost) {
+            emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)} để mua ${safeQty}x ${def.name}.", isPositive = false)
             return
         }
-        if (current.totalCopper < pack.copperCost) {
-            emitToast("Không đủ ${pack.goldCost} Vàng để kích hoạt gói ${pack.label}.", isPositive = false)
-            return
-        }
-        autoSeclusionCooldownSec = 0.0
         _state.update { s ->
+            val nextIng = s.rawIngredients.toMutableMap()
+            nextIng[ingredientId] = (nextIng[ingredientId] ?: 0) + safeQty
+            s.copy(totalCopper = s.totalCopper - cost, rawIngredients = nextIng)
+        }
+        emitToast("Đã mua ${safeQty}x ${def.name}.")
+    }
+
+    fun cookRecipe(recipeId: String) {
+        val recipe = GameCatalog.cookingRecipeById(recipeId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        if (current.estateLevel < recipe.minEstateLevel) {
+            emitToast("${recipe.name} yêu cầu Tiểu Viện Cấp ${recipe.minEstateLevel}.", isPositive = false)
+            return
+        }
+        val missing = recipe.ingredients.entries.firstOrNull { (ingId, reqQty) ->
+            (current.rawIngredients[ingId] ?: 0) < reqQty
+        }
+        if (missing != null) {
+            val ingName = GameCatalog.cookingIngredientById(missing.key)?.name ?: missing.key
+            emitToast("Thiếu nguyên liệu: cần ${missing.value}x $ingName (ghé Thương Thị mua).", isPositive = false)
+            return
+        }
+
+        var essenceGained = 0
+        var qiGained = 0
+        _state.update { s ->
+            val stats = GameFormulas.computeStats(s)
+            val nextIng = s.rawIngredients.toMutableMap()
+            recipe.ingredients.forEach { (ingId, reqQty) ->
+                val rem = (nextIng[ingId] ?: 0) - reqQty
+                if (rem <= 0) nextIng.remove(ingId) else nextIng[ingId] = rem
+            }
+            val nextHp = min(stats.maxHp, s.hp + recipe.hpRestore)
+            val nextStam = min(stats.maxStamina, s.stamina + recipe.staminaRestore)
+            val nextSat = min(stats.maxSatiety, s.satiety + recipe.satietyRestore)
+
+            var nextCult = s.cultivationProgress
+            var nextEssence = s.nutritionEssence
+            var nextPeak = s.compressedQiBloodPeak
+            if (s.majorRealm == MajorRealm.PHAM_TRAN && s.isQiBloodUnlocked && recipe.nutritionEssenceGain > 0.0) {
+                val conv = GameFormulas.applyNutritionEssence(
+                    currentQiBlood = s.cultivationProgress,
+                    currentEssence = s.nutritionEssence,
+                    addedEssence = recipe.nutritionEssenceGain,
+                    currentCompressedPeak = s.compressedQiBloodPeak
+                )
+                nextCult = conv.nextQiBlood
+                nextEssence = conv.remainingEssence
+                nextPeak = conv.nextCompressedPeak
+                qiGained = conv.gainedQiBlood
+                essenceGained = recipe.nutritionEssenceGain.toInt()
+            }
             s.copy(
-                totalCopper = s.totalCopper - pack.copperCost,
-                autoCultivateRemainingSec = s.autoCultivateRemainingSec + pack.durationSec,
-                autoCultivate = true
+                rawIngredients = nextIng,
+                hp = nextHp,
+                stamina = nextStam,
+                satiety = nextSat,
+                starvingDays = if (nextSat > 0.0) 0 else s.starvingDays,
+                starvingElapsedSec = if (nextSat > 0.0) 0.0 else s.starvingElapsedSec,
+                cultivationProgress = nextCult,
+                nutritionEssence = nextEssence,
+                compressedQiBloodPeak = nextPeak
             )
         }
-        _showAutoCultivateDialog.value = false
-        emitToast("Đã dùng ${pack.goldCost} Vàng: +${pack.durationSec.toInt()}s Tự Động bế quan!")
+        val parts = mutableListOf("+${recipe.satietyRestore.toInt()} Độ No")
+        if (recipe.hpRestore > 0.0) parts += "+${recipe.hpRestore.toInt()} HP"
+        if (recipe.staminaRestore > 0.0) parts += "+${recipe.staminaRestore.toInt()} TL"
+        if (qiGained > 0) {
+            parts += "+$qiGained Khí Huyết"
+            emitFloatingGain("+$qiGained Khí Huyết", RealmResourceType.QI_BLOOD)
+        } else if (essenceGained > 0) {
+            parts += "+$essenceGained Tinh Chất"
+        }
+        emitToast("Nấu ${recipe.name}: ${parts.joinToString(" • ")}!", isPositive = true)
         triggerAutoSave()
     }
 
@@ -935,77 +957,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _showBreakthroughDialog.value = show
     }
 
-    fun confirmBreakthrough() {
+    fun confirmBreakthrough(targetThapTuyet: Boolean = false) {
         val current = _state.value
         if (current.isDeceased) {
             emitToast("Nhân vật đã Tọa Hóa, không thể đột phá.", isPositive = false)
             return
         }
-        val preview = GameFormulas.breakthroughPreview(current)
-        if (!preview.canBreakthrough) {
-            emitToast("Chưa đủ điều kiện để đột phá.", isPositive = false)
+        val result = GameFormulas.executeBreakthrough(current, targetThapTuyet = targetThapTuyet)
+        if (result == null) {
+            val msg = if (targetThapTuyet) {
+                "Chưa hội đủ 6 điều kiện Cửu Cực - Thập Tuyệt!"
+            } else {
+                "Chưa đủ điều kiện để đột phá."
+            }
+            emitToast(msg, isPositive = false)
             return
         }
-
-        _state.update { s ->
-            val updated = if (s.majorRealm == MajorRealm.PHAM_TRAN) {
-                val lockedPct = GameFormulas.activeQiBloodBonusPercent(s)
-                val convertedInternal = GameFormulas.convertQiBloodToInternalForce(s.cultivationProgress)
-                val cap = MajorRealm.MINH_KINH.baseStatCap
-                s.copy(
-                    majorRealm = MajorRealm.MINH_KINH,
-                    subRealm = SubRealm.HA,
-                    cultivationProgress = convertedInternal,
-                    cultivationMax = GameFormulas.cultivationMaxFor(MajorRealm.MINH_KINH, SubRealm.HA),
-                    lockedQiBloodBonusPct = lockedPct,
-                    isCultivating = false,
-                    cycleElapsedSec = 0.0,
-                    baseStats = addAllStatsCapped(s.baseStats, 2, cap)
-                )
-            } else {
-                val req = GameFormulas.breakthroughRequirement(s.majorRealm, s.subRealm)
-                val nextSub = s.subRealm.next(includeHidden = false)
-                if (nextSub != null) {
-                    val cap = s.majorRealm.baseStatCap
-                    s.copy(
-                        subRealm = nextSub,
-                        cultivationProgress = (s.cultivationProgress - req).coerceAtLeast(0.0),
-                        cultivationMax = GameFormulas.cultivationMaxFor(s.majorRealm, nextSub),
-                        isCultivating = false,
-                        cycleElapsedSec = 0.0,
-                        baseStats = addAllStatsCapped(s.baseStats, 2, cap)
-                    )
-                } else {
-                    val nextMajor = s.majorRealm.next() ?: s.majorRealm
-                    val cap = nextMajor.baseStatCap
-                    val transitionedProgress = if (s.majorRealm.resourceType == nextMajor.resourceType) {
-                        (s.cultivationProgress - req).coerceAtLeast(0.0)
-                    } else {
-                        s.cultivationProgress / 100.0
-                    }
-                    s.copy(
-                        majorRealm = nextMajor,
-                        subRealm = SubRealm.HA,
-                        cultivationProgress = transitionedProgress,
-                        cultivationMax = GameFormulas.cultivationMaxFor(nextMajor, SubRealm.HA),
-                        isCultivating = false,
-                        cycleElapsedSec = 0.0,
-                        baseStats = addAllStatsCapped(s.baseStats, 4, cap)
-                    )
-                }
-            }
-            val newComputed = GameFormulas.computeStats(updated)
-            updated.copy(
-                hp = newComputed.maxHp,
-                maxHp = newComputed.maxHp,
-                stamina = newComputed.maxStamina,
-                maxStamina = newComputed.maxStamina,
-                maxSatiety = newComputed.maxSatiety
-            )
-        }
-
+        val (finalized, message) = result
+        _state.update { finalized.copy(isCultivating = false, courtyardActivity = CourtyardActivity.IDLE, cycleElapsedSec = 0.0) }
         _showBreakthroughDialog.value = false
-        emitToast("Đột phá thành công! Đạt cảnh giới ${_state.value.fullRealmTitle}!", isPositive = true)
+        emitToast(message, isPositive = true)
         triggerAutoSave()
     }
 
@@ -1294,6 +1265,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Cần nhập môn Thanh Vân Võ Quán (10 Bạc) trước khi Khai Mạch.", isPositive = false)
             return
         }
+        if (!GameFormulas.isStarterManualMastered(current)) {
+            emitToast("Cần luyện Bát Đoạn Cẩm đạt Tầng 10 Viên Mãn trước khi kích hoạt Khai Mạch.", isPositive = false)
+            return
+        }
         if (!current.hasFullKhaiMachSet) {
             emitToast(
                 "Cần thu thập đủ ${GameCatalog.khaiMachItems.size} vật phẩm Khai Mạch (${current.ownedKhaiMachItemIds.size}/${GameCatalog.khaiMachItems.size}).",
@@ -1301,10 +1276,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
             return
         }
-        _state.update { s ->
-            s.copy(hasCompletedKhaiMach = true)
+        if (!GameFormulas.canActivateKhaiMach(current)) {
+            emitToast("Chưa đủ điều kiện Khai Mạch.", isPositive = false)
+            return
         }
-        emitToast("Khai Mạch thành công! Đã mở khóa tầng Khí Huyết và Công Pháp Bản Mệnh!", isPositive = true)
+        _state.update { s ->
+            s.copy(
+                hasCompletedKhaiMach = true,
+                ownedKhaiMachItemIds = emptySet()
+            )
+        }
+        emitToast("Khai Mạch thành công! Tiêu hao Bộ Vật Phẩm Khai Mạch và mở khóa Khí Huyết!", isPositive = true)
         triggerAutoSave()
     }
 
@@ -1314,15 +1296,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
             return
         }
-        if (current.estateLevel >= GameCatalog.MAX_ESTATE_LEVEL) {
-            emitToast("Tiểu Viện đã đạt cảnh giới tối thượng Cửu Tiêu Trạch Viện (Cấp 10)!", isPositive = true)
+        val (canUpgrade, reason) = GameFormulas.estateUpgradeCheck(current)
+        if (!canUpgrade) {
+            emitToast(reason, isPositive = current.estateLevel >= GameCatalog.MAX_ESTATE_LEVEL)
             return
         }
         val cost = GameCatalog.estateUpgradeCost(current.estateLevel)
-        if (current.totalCopper < cost) {
-            emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)} để nâng cấp Tiểu Viện.", isPositive = false)
-            return
-        }
         val nextLevel = current.estateLevel + 1
         val nextDef = GameCatalog.estateLevelDef(nextLevel)
         _state.update { s ->
@@ -1355,6 +1334,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     // ==================== CONSUMABLES ====================
     fun useConsumable(consumableId: String) {
+        if (GameCatalog.fertilizerById(consumableId) != null) {
+            emitToast("Phân bón dùng trực tiếp cho từng ô đất tại Linh Điền!", isPositive = false)
+            return
+        }
         val def = GameCatalog.consumableById(consumableId) ?: return
         val current = _state.value
         if (current.isDeceased) {
@@ -1459,13 +1442,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
             val satietyGain = if (def.satietyRestore > 0.0) def.satietyRestore
             else if (def.isPreciousMeat) 45.0 else 0.0
+            val nextSatiety = min(stats.maxSatiety, s.satiety + satietyGain)
+            val nextPeak = if (s.majorRealm == MajorRealm.PHAM_TRAN) {
+                kotlin.math.max(s.compressedQiBloodPeak, cult)
+            } else s.compressedQiBloodPeak
 
             s.copy(
                 consumables = nextConsumables,
                 hp = min(stats.maxHp, s.hp + def.hpRestore),
                 stamina = min(stats.maxStamina, s.stamina + def.staminaRestore),
-                satiety = min(stats.maxSatiety, s.satiety + satietyGain),
+                satiety = nextSatiety,
+                starvingDays = if (nextSatiety > 0.0) 0 else s.starvingDays,
+                starvingElapsedSec = if (nextSatiety > 0.0) 0.0 else s.starvingElapsedSec,
                 cultivationProgress = cult,
+                compressedQiBloodPeak = nextPeak,
                 baseStats = nextBase,
                 ownedMartialArts = nextMartial,
                 coreMartialMasteryXp = nextCoreXp
@@ -1541,14 +1531,135 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitToast("Đã gieo ${seed.name} vào Mẫu ${plotIndex + 1}.")
     }
 
+    fun waterPlot(plotIndex: Int) {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val plot = current.plots.getOrNull(plotIndex) ?: return
+        if (!plot.unlocked) {
+            emitToast("Ô đất chưa khai hoang.", isPositive = false)
+            return
+        }
+        if (current.stamina < GameCatalog.WATER_STAMINA_COST) {
+            emitToast("Cần ${GameCatalog.WATER_STAMINA_COST.toInt()} Thể Lực để tưới nước.", isPositive = false)
+            return
+        }
+        _state.update { s ->
+            s.copy(
+                stamina = (s.stamina - GameCatalog.WATER_STAMINA_COST).coerceAtLeast(0.0),
+                plots = s.plots.map {
+                    if (it.index == plotIndex) it.copy(waterRemainingSec = GameCatalog.WATER_DURATION_SEC) else it
+                }
+            )
+        }
+        val label = if (plot.isSpiritEye) "Linh Nhãn" else "Mẫu ${plotIndex + 1}"
+        emitToast("Đã tưới nước $label (+${GameCatalog.WATER_GROW_SPEED_BONUS_PCT.toInt()}% tốc độ trong 2p)!")
+        triggerAutoSave()
+    }
+
+    fun waterAllPlots() {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val targets = current.plots.filter { it.unlocked && it.waterRemainingSec < GameCatalog.WATER_DURATION_SEC * 0.5 }
+        if (targets.isEmpty()) {
+            emitToast("Tất cả ô đất đã khai hoang đều đang đủ ẩm!", isPositive = true)
+            return
+        }
+        var availStamina = current.stamina
+        var wateredCount = 0
+        val targetIndices = mutableSetOf<Int>()
+        for (p in targets) {
+            if (availStamina < GameCatalog.WATER_STAMINA_COST) break
+            availStamina -= GameCatalog.WATER_STAMINA_COST
+            targetIndices += p.index
+            wateredCount++
+        }
+        if (wateredCount == 0) {
+            emitToast("Không đủ ${GameCatalog.WATER_STAMINA_COST.toInt()} Thể Lực để tưới nước!", isPositive = false)
+            return
+        }
+        _state.update { s ->
+            s.copy(
+                stamina = availStamina.coerceAtLeast(0.0),
+                plots = s.plots.map {
+                    if (it.index in targetIndices) it.copy(waterRemainingSec = GameCatalog.WATER_DURATION_SEC) else it
+                }
+            )
+        }
+        emitToast("Đã tưới nước cho $wateredCount ô Linh Điền!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun fertilizePlot(plotIndex: Int, fertId: String) {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val plot = current.plots.getOrNull(plotIndex) ?: return
+        if (!plot.unlocked) return
+        val fert = GameCatalog.fertilizerById(fertId) ?: return
+        if (current.majorRealm.order < fert.minRealm.order) {
+            emitToast("Cần cảnh giới ${fert.minRealm.displayName} để dùng ${fert.name}.", isPositive = false)
+            return
+        }
+        val owned = current.consumables[fertId] ?: 0
+        if (owned <= 0) {
+            emitToast("Đã hết ${fert.name}. Hãy mua thêm tại Thương Thị.", isPositive = false)
+            return
+        }
+        _state.update { s ->
+            val nextConsumables = s.consumables.toMutableMap().apply {
+                val rem = (this[fertId] ?: 0) - 1
+                if (rem <= 0) remove(fertId) else this[fertId] = rem
+            }
+            s.copy(
+                consumables = nextConsumables,
+                plots = s.plots.map {
+                    if (it.index == plotIndex) {
+                        it.copy(fertilizerId = fertId, fertilizerRemainingSec = fert.durationSec)
+                    } else it
+                }
+            )
+        }
+        val label = if (plot.isSpiritEye) "Linh Nhãn" else "Mẫu ${plotIndex + 1}"
+        emitToast("Bón ${fert.name} cho $label (+${fert.speedBonusPct.toInt()}% tốc độ, +${fert.yieldBonus} sản lượng)!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun buyFertilizer(fertId: String, qty: Int = 1) {
+        val fert = GameCatalog.fertilizerById(fertId) ?: return
+        val current = _state.value
+        if (current.majorRealm.order < fert.minRealm.order) {
+            emitToast("Cần cảnh giới ${fert.minRealm.displayName} để mua ${fert.name}.", isPositive = false)
+            return
+        }
+        val cost = fert.priceCopper * qty
+        if (current.totalCopper < cost) {
+            emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)}.", isPositive = false)
+            return
+        }
+        _state.update { s ->
+            val map = s.consumables.toMutableMap()
+            map[fertId] = (map[fertId] ?: 0) + qty
+            s.copy(totalCopper = s.totalCopper - cost, consumables = map)
+        }
+        emitToast("Đã mua ${qty}x ${fert.name} vào Kho Điền Viên!", isPositive = true)
+        triggerAutoSave()
+    }
+
     fun harvestPlot(plotIndex: Int) {
         val current = _state.value
         val plot = current.plots.getOrNull(plotIndex) ?: return
         val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) } ?: return
         if (plot.elapsedSeconds < seed.growSeconds) return
 
-        val bonusYield = GameCatalog.soilYieldBonus(plot.soilLevel) +
-            if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_EXTRA_YIELD else 0
+        val bonusYield = GameFormulas.effectivePlotHarvestYieldBonus(plot)
         val qty = Random.nextInt(seed.yieldMin, seed.yieldMax + 1) + bonusYield
 
         _state.update { s ->
@@ -1604,8 +1715,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val updatedPlots = current.plots.map { plot ->
             val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
             if (seed != null && plot.elapsedSeconds >= seed.growSeconds) {
-                val bonus = GameCatalog.soilYieldBonus(plot.soilLevel) +
-                    if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_EXTRA_YIELD else 0
+                val bonus = GameFormulas.effectivePlotHarvestYieldBonus(plot)
                 val qty = Random.nextInt(seed.yieldMin, seed.yieldMax + 1) + bonus
                 addedCrops[seed.cropId] = (addedCrops[seed.cropId] ?: 0) + qty
                 harvestedPlots++
@@ -1676,16 +1786,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val nextHp = if (seed.restoreFullVitals) stats.maxHp else min(stats.maxHp, s.hp + seed.hpRestore)
             val nextStam = if (seed.restoreFullVitals) stats.maxStamina else min(stats.maxStamina, s.stamina + seed.staminaRestore)
             val nextSatiety = if (seed.restoreFullVitals) stats.maxSatiety else min(stats.maxSatiety, s.satiety + satGain)
+            val nextPeak = if (s.majorRealm == MajorRealm.PHAM_TRAN) {
+                kotlin.math.max(s.compressedQiBloodPeak, nextCult)
+            } else s.compressedQiBloodPeak
 
             tempState.copy(
                 crops = nextCrops,
                 cultivationProgress = nextCult,
+                compressedQiBloodPeak = nextPeak,
                 hp = nextHp,
                 maxHp = stats.maxHp,
                 stamina = nextStam,
                 maxStamina = stats.maxStamina,
                 satiety = nextSatiety,
-                maxSatiety = stats.maxSatiety
+                maxSatiety = stats.maxSatiety,
+                starvingDays = if (nextSatiety > 0.0) 0 else s.starvingDays,
+                starvingElapsedSec = if (nextSatiety > 0.0) 0.0 else s.starvingElapsedSec
             )
         }
 
@@ -1732,6 +1848,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 stamina = (it.stamina - def.staminaCost).coerceAtLeast(0.0),
+                satiety = (it.satiety - def.satietyCost).coerceAtLeast(0.0),
                 activeJob = ActiveJob(jobId = jobId, elapsedSeconds = 0.0)
             )
         }
@@ -1740,7 +1857,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     // ==================== TOWN (TAB 5 - PHƯỜNG THỊ) ====================
     fun joinMartialHall() {
         val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
         if (current.hasJoinedSect) return
+        if (!GameFormulas.hasAllBaseStatsStage1Max(current)) {
+            emitToast("Cần rèn đủ Ngũ Đại Căn Cốt 10/10 ở Thôn trước khi nhập môn Võ Quán!", isPositive = false)
+            return
+        }
         val fee = GameCatalog.SECT_ENTRY_FEE_COPPER
         if (current.totalCopper < fee) {
             emitToast("Cần đủ 10 Bạc để nộp lễ nhập môn Võ Quán.", isPositive = false)
@@ -1873,12 +1998,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun buyMartialArt(artId: String) {
         val def = GameCatalog.martialArtById(artId) ?: return
         val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
         if (current.ownedMartialArts.containsKey(artId)) {
             emitToast("Bạn đã sở hữu ${def.name}.", isPositive = false)
             return
         }
+        val (floorUnlocked, floorReason) = GameFormulas.canUnlockLibraryFloor(current, def.libraryFloor)
+        if (!floorUnlocked) {
+            emitToast(floorReason, isPositive = false)
+            return
+        }
         if (current.majorRealm.order < def.minRealm.order) {
             emitToast("Cần cảnh giới ${def.minRealm.displayName} để lĩnh hội ${def.name}.", isPositive = false)
+            return
+        }
+        val reqSub = def.requiredSubRealm
+        if (reqSub != null && current.majorRealm == def.minRealm && current.subRealm.order < reqSub.order) {
+            emitToast("Cần đạt ${def.minRealm.displayName} ${reqSub.displayName} để thỉnh ${def.name}.", isPositive = false)
             return
         }
         if (current.totalCopper < def.priceCopper) {
@@ -2001,12 +2140,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 RealmResourceType.LOCKED -> s.cultivationProgress
             }
 
+            val nextSatiety = min(stats.maxSatiety, s.satiety + satGain)
+            val nextPeak = if (s.majorRealm == MajorRealm.PHAM_TRAN) {
+                kotlin.math.max(s.compressedQiBloodPeak, nextCult)
+            } else s.compressedQiBloodPeak
+
             s.copy(
                 foods = nextFoods,
                 hp = min(stats.maxHp, s.hp + def.hpRestore),
                 stamina = min(stats.maxStamina, s.stamina + def.staminaRestore),
-                satiety = min(stats.maxSatiety, s.satiety + satGain),
-                cultivationProgress = nextCult
+                satiety = nextSatiety,
+                starvingDays = if (nextSatiety > 0.0) 0 else s.starvingDays,
+                starvingElapsedSec = if (nextSatiety > 0.0) 0.0 else s.starvingElapsedSec,
+                cultivationProgress = nextCult,
+                compressedQiBloodPeak = nextPeak
             )
         }
         val extraNote = if (def.qiBloodGain > 0.0 && current.isQiBloodUnlocked) {

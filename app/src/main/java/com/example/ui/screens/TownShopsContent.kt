@@ -55,6 +55,8 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 
+import com.example.model.SubRealm
+
 enum class ManualShopFilter(val label: String) {
     ALL("Tất cả Bí Tịch"),
     CONG_PHAP("Công Pháp"),
@@ -64,6 +66,13 @@ enum class ManualShopFilter(val label: String) {
     TRUNG_PHAM("Tứ–Lục Phẩm"),
     CAO_PHAM("Thất–Bát Phẩm"),
     DINH_PHONG("Cửu Phẩm–Thập Tuyệt")
+}
+
+enum class MarketTab(val label: String) {
+    SEEDS("Hạt Giống"),
+    INGREDIENTS("Nguyên Liệu"),
+    FERTILIZERS("Phân Bón"),
+    SELL("Bán")
 }
 
 enum class MarketSeedFilter(val label: String) {
@@ -170,11 +179,12 @@ fun <T> AncientDropdownSelector(
 
 fun LazyListScope.manualShopItems(
     state: GameState,
+    selectedFloor: Int,
     filter: ManualShopFilter,
     onBuyMartialArt: (String) -> Unit
 ) {
-    val list = GameCatalog.martialArts
-        .filter { !it.isSectStarter }
+    val (floorUnlocked, floorReason) = GameFormulas.canUnlockLibraryFloor(state, selectedFloor)
+    val list = GameCatalog.manualsOnLibraryFloor(selectedFloor)
         .filter { def ->
             when (filter) {
                 ManualShopFilter.ALL -> true
@@ -188,14 +198,35 @@ fun LazyListScope.manualShopItems(
             }
         }
 
+    if (list.isEmpty()) {
+        item(key = "manual_empty_floor_$selectedFloor") {
+            val jade = JadeTheme.colors
+            JadeCard(contentPadding = PaddingValues(16.dp)) {
+                Text(
+                    text = if (!floorUnlocked) floorReason else "Không có bí tịch khớp bộ lọc ở Tầng $selectedFloor.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = jade.inkMuted
+                )
+            }
+        }
+        return
+    }
+
     items(list, key = { it.id }) { def ->
         val jade = JadeTheme.colors
         val owned = state.ownedMartialArts.containsKey(def.id)
-        val realmOk = state.majorRealm.order >= def.minRealm.order
+        val reqSub = def.requiredSubRealm
+        val realmOk = state.majorRealm.order > def.minRealm.order ||
+            (state.majorRealm.order == def.minRealm.order && (reqSub == null || state.subRealm.order >= reqSub.order))
+        val canPurchase = floorUnlocked && realmOk
         val canAfford = state.totalCopper >= def.priceCopper
 
         JadeCard(
-            borderColor = def.grade.color.copy(alpha = if (owned) 0.7f else 0.4f),
+            borderColor = if (def.isTuTienManual) {
+                jade.coinGold.copy(alpha = 0.72f)
+            } else {
+                def.grade.color.copy(alpha = if (owned) 0.7f else 0.4f)
+            },
             contentPadding = PaddingValues(13.dp)
         ) {
             Row(
@@ -214,6 +245,20 @@ fun LazyListScope.manualShopItems(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
+                        if (def.isTuTienManual) {
+                            Surface(
+                                color = jade.coinGold.copy(alpha = if (jade.isDark) 0.2f else 0.12f),
+                                shape = RectangleShape,
+                                border = BorderStroke(0.7.dp, jade.coinGold.copy(alpha = 0.75f))
+                            ) {
+                                Text(
+                                    text = "Tu Tiên Nhập Đạo",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.5.sp),
+                                    color = jade.coinGold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(def.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -228,7 +273,7 @@ fun LazyListScope.manualShopItems(
                 } else {
                     Button(
                         onClick = { onBuyMartialArt(def.id) },
-                        enabled = realmOk && canAfford,
+                        enabled = canPurchase && canAfford,
                         shape = RectangleShape,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -239,7 +284,7 @@ fun LazyListScope.manualShopItems(
                         ),
                         modifier = Modifier.testTag("buy_art_${def.id}")
                     ) {
-                        Text("Mua", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(if (canPurchase) "Mua" else "Khóa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -249,6 +294,14 @@ fun LazyListScope.manualShopItems(
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                 color = jade.accentText
             )
+            if (def.description.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = def.description,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -259,10 +312,15 @@ fun LazyListScope.manualShopItems(
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
                     color = if (canAfford || owned) jade.coinGold else jade.statusDanger
                 )
+                val reqLabel = buildString {
+                    append("Mở: ")
+                    append(def.minRealm.displayName)
+                    if (reqSub != null) append(" ${reqSub.displayName}")
+                }
                 Text(
-                    text = "Luyện tối đa: ${def.grade.maxRealm.displayName} • Mở: ${def.minRealm.displayName}",
+                    text = "Luyện tối đa: ${def.grade.maxRealm.displayName} • $reqLabel",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (realmOk) jade.inkMuted else jade.statusDanger
+                    color = if (canPurchase) jade.inkMuted else jade.statusDanger
                 )
             }
         }
@@ -582,3 +640,184 @@ fun LazyListScope.villageJobItems(
         }
     }
 }
+
+fun LazyListScope.marketIngredientsItems(
+    state: GameState,
+    onBuyCookingIngredient: (String, Int) -> Unit
+) {
+    item(key = "hdr_market_ingredients") {
+        SectionHeader(
+            title = "Nguyên Liệu Bếp Lửa",
+            trailing = "${GameCatalog.cookingIngredients.size} loại"
+        )
+    }
+
+    items(GameCatalog.cookingIngredients, key = { "ing_${it.id}" }) { ing ->
+        val jade = JadeTheme.colors
+        val owned = state.rawIngredients[ing.id] ?: 0
+        val can1 = state.totalCopper >= ing.priceCopper
+        val can5 = state.totalCopper >= ing.priceCopper * 5
+
+        JadeCard(
+            borderColor = ing.rarity.color.copy(alpha = 0.45f),
+            contentPadding = PaddingValues(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(ing.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    RarityBadge(ing.rarity)
+                }
+                if (owned > 0) {
+                    Text(
+                        text = "Bếp: $owned",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                        color = jade.accentText
+                    )
+                }
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = ing.description,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = GameFormulas.formatCurrencyCompact(ing.priceCopper),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                    color = jade.coinGold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { onBuyCookingIngredient(ing.id, 5) },
+                        enabled = can5,
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                        border = BorderStroke(0.8.dp, if (can5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f))
+                    ) {
+                        Text("Mua x5", color = if (can5) jade.accentText else jade.inkMuted, fontSize = 11.5.sp)
+                    }
+                    Button(
+                        onClick = { onBuyCookingIngredient(ing.id, 1) },
+                        enabled = can1,
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = jade.glowStart,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = jade.cardElevated,
+                            disabledContentColor = jade.inkMuted
+                        ),
+                        modifier = Modifier.testTag("buy_ing_${ing.id}")
+                    ) {
+                        Text("Mua x1", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun LazyListScope.marketFertilizersItems(
+    state: GameState,
+    onBuyFertilizer: (String, Int) -> Unit
+) {
+    item(key = "hdr_market_fertilizers") {
+        SectionHeader(
+            title = "Phân Bón Linh Điền",
+            trailing = "${GameCatalog.fertilizers.size} loại"
+        )
+    }
+
+    items(GameCatalog.fertilizers, key = { "fert_${it.id}" }) { fert ->
+        val jade = JadeTheme.colors
+        val realmOk = state.majorRealm.order >= fert.minRealm.order
+        val owned = state.consumables[fert.id] ?: 0
+        val can1 = realmOk && state.totalCopper >= fert.priceCopper
+        val can5 = realmOk && state.totalCopper >= fert.priceCopper * 5
+
+        JadeCard(
+            borderColor = fert.rarity.color.copy(alpha = 0.48f),
+            contentPadding = PaddingValues(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(fert.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    RarityBadge(fert.rarity)
+                }
+                if (owned > 0) {
+                    Text(
+                        text = "Kho: $owned",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                        color = jade.accentText
+                    )
+                }
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "+${fert.speedBonusPct.toInt()}% tốc độ lớn • +${fert.yieldBonus} sản lượng • Hiệu lực ${GameFormulas.formatDuration(fert.durationSec)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                color = jade.statusSuccess
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = fert.description,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = GameFormulas.formatCurrencyCompact(fert.priceCopper) +
+                        if (!realmOk) " • Cần ${fert.minRealm.displayName}" else "",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                    color = if (!realmOk) jade.statusDanger else jade.coinGold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { onBuyFertilizer(fert.id, 5) },
+                        enabled = can5,
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                        border = BorderStroke(0.8.dp, if (can5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f))
+                    ) {
+                        Text("x5", color = if (can5) jade.accentText else jade.inkMuted, fontSize = 11.5.sp)
+                    }
+                    Button(
+                        onClick = { onBuyFertilizer(fert.id, 1) },
+                        enabled = can1,
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = jade.glowStart,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = jade.cardElevated,
+                            disabledContentColor = jade.inkMuted
+                        ),
+                        modifier = Modifier.testTag("buy_fert_${fert.id}")
+                    ) {
+                        Text(if (realmOk) "Mua" else "Khóa", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+

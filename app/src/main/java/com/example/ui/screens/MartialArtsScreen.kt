@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Upgrade
 import androidx.compose.material3.Icon
@@ -165,13 +164,9 @@ fun MartialArtsScreen(
                     focusedArtId = focusedArtId,
                     rowHeight = slotRowHeight,
                     compact = isTight,
-                    onSelectFilled = { artId ->
+                    onClickSlot = { artId ->
                         activeTab = InsightTab.CONG_PHAP
-                        focusedArtId = artId
-                    },
-                    onUnequip = onUnequipArt,
-                    onClickEmpty = {
-                        activeTab = InsightTab.CONG_PHAP
+                        if (artId != null) focusedArtId = artId
                         pickingType = MartialType.CONG_PHAP
                     },
                     modifier = Modifier.testTag("slots_cong_phap")
@@ -189,13 +184,9 @@ fun MartialArtsScreen(
                     focusedArtId = focusedArtId,
                     rowHeight = slotRowHeight,
                     compact = isTight,
-                    onSelectFilled = { artId ->
+                    onClickSlot = { artId ->
                         activeTab = InsightTab.VO_KY
-                        focusedArtId = artId
-                    },
-                    onUnequip = onUnequipArt,
-                    onClickEmpty = {
-                        activeTab = InsightTab.VO_KY
+                        if (artId != null) focusedArtId = artId
                         pickingType = MartialType.VO_KY
                     },
                     modifier = Modifier.testTag("slots_vo_ky")
@@ -213,13 +204,9 @@ fun MartialArtsScreen(
                     focusedArtId = focusedArtId,
                     rowHeight = slotRowHeight,
                     compact = isTight,
-                    onSelectFilled = { artId ->
+                    onClickSlot = { artId ->
                         activeTab = InsightTab.BI_THUAT
-                        focusedArtId = artId
-                    },
-                    onUnequip = onUnequipArt,
-                    onClickEmpty = {
-                        activeTab = InsightTab.BI_THUAT
+                        if (artId != null) focusedArtId = artId
                         pickingType = MartialType.BI_THUAT
                     },
                     modifier = Modifier.testTag("slots_bi_thuat")
@@ -283,7 +270,7 @@ fun MartialArtsScreen(
         }
     }
 
-    // Popup chọn bí tịch chủ tu
+    // Popup chọn/tháo bí tịch chủ tu
     pickingType?.let { targetType ->
         MartialSelectionPopup(
             targetType = targetType,
@@ -296,6 +283,13 @@ fun MartialArtsScreen(
                     MartialType.BI_THUAT -> InsightTab.BI_THUAT
                 }
                 focusedArtId = artId
+                pickingType = null
+            },
+            onUnequipManual = { artId ->
+                onUnequipArt(artId)
+                if (focusedArtId == artId) {
+                    focusedArtId = null
+                }
                 pickingType = null
             },
             onGoToShop = {
@@ -540,9 +534,7 @@ private fun CompactSlotGroupRow(
     focusedArtId: String?,
     rowHeight: Dp,
     compact: Boolean,
-    onSelectFilled: (String) -> Unit,
-    onUnequip: (String) -> Unit,
-    onClickEmpty: () -> Unit,
+    onClickSlot: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -585,7 +577,6 @@ private fun CompactSlotGroupRow(
                 val artId = equippedIds.getOrNull(slotIndex)
                 val def = artId?.let { GameCatalog.martialArtById(it) }
                 val owned = artId?.let { ownedMartialArts[it] }
-                val hasEquipped = def != null && owned != null
                 val isFocused = artId != null && artId == focusedArtId
 
                 CompactMartialCell(
@@ -594,16 +585,7 @@ private fun CompactSlotGroupRow(
                     isFocused = isFocused,
                     slotHeight = rowHeight,
                     compact = compact,
-                    onClick = {
-                        if (hasEquipped && artId != null) {
-                            onSelectFilled(artId)
-                        } else {
-                            onClickEmpty()
-                        }
-                    },
-                    onLongOrEmptyAction = {
-                        if (hasEquipped && artId != null) onUnequip(artId) else onClickEmpty()
-                    },
+                    onClick = { onClickSlot(if (def != null && owned != null) artId else null) },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("slot_${martialType.name.lowercase()}_$slotIndex")
@@ -621,7 +603,6 @@ private fun CompactMartialCell(
     slotHeight: Dp,
     compact: Boolean,
     onClick: () -> Unit,
-    onLongOrEmptyAction: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -669,7 +650,7 @@ private fun CompactMartialCell(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(start = 4.dp, end = 2.dp, top = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -685,20 +666,18 @@ private fun CompactMartialCell(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clickable(onClick = onLongOrEmptyAction)
-                            .testTag("unequip_${def.id}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Tháo ${def.name}",
-                            tint = jade.inkMuted,
-                            modifier = Modifier.size(10.dp)
-                        )
-                    }
+                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        text = if (stage.isMastered) "10*" else "T${stage.levelIndex}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 7.8.sp,
+                            lineHeight = 10.sp
+                        ),
+                        color = if (stage.isMastered) jade.coinGold else jade.accentText,
+                        maxLines = 1
+                    )
                 }
                 Box(
                     modifier = Modifier

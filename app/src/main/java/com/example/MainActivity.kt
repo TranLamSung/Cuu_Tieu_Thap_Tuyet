@@ -52,9 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.BottomTab
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
+import com.example.model.MajorRealm
+import com.example.model.SubRealm
 import com.example.model.TownBuilding
 import com.example.ui.components.AppUpdateDialog
-import com.example.ui.components.AutoCultivateDialog
 import com.example.ui.components.BreakthroughDialog
 import com.example.ui.components.FixedGameHeader
 import com.example.ui.components.JadeBottomNavBar
@@ -115,7 +116,6 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     val showRename by viewModel.showRenameDialog.collectAsStateWithLifecycle()
     val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
     val showChronicle by viewModel.showChronicleDialog.collectAsStateWithLifecycle()
-    val showAutoDialog by viewModel.showAutoCultivateDialog.collectAsStateWithLifecycle()
     val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
     val floatingGains by viewModel.floatingGains.collectAsStateWithLifecycle()
@@ -130,6 +130,9 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
         seed != null && plot.elapsedSeconds >= seed.growSeconds
     }
     val preview = GameFormulas.breakthroughPreview(state)
+    val thapTuyetPreview = if (state.majorRealm != MajorRealm.PHAM_TRAN && state.subRealm == SubRealm.DINH_PHONG) {
+        GameFormulas.thapTuyetBreakthroughPreview(state)
+    } else null
     val hasPendingIncome = floor(state.pendingBusinessCopper) >= 1.0
 
     // Responsive 9:16 mobile-first framing: full edge-to-edge on phones, centered vertical frame on wide screens
@@ -212,9 +215,10 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 state = state,
                                 stats = stats,
                                 floatingGains = floatingGains,
-                                onCultivate = viewModel::startCultivating,
-                                onAutoCultivateClick = viewModel::onAutoCultivateClick,
-                                onOpenAutoPackDialog = { viewModel.openAutoCultivateDialog(true) },
+                                onToggleBedRest = viewModel::toggleBedRest,
+                                onToggleMeditationMat = viewModel::toggleMeditationMat,
+                                onCookRecipe = viewModel::cookRecipe,
+                                onGoToMarket = viewModel::jumpToMarket,
                                 onBreakthroughClick = { viewModel.openBreakthroughDialog(true) },
                                 onUpgradeEstate = viewModel::upgradeEstate
                             )
@@ -227,7 +231,12 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onQuickPlantAll = viewModel::quickPlantAll,
                                 onHarvestPlot = viewModel::harvestPlot,
                                 onHarvestAll = viewModel::harvestAllReady,
+                                onWaterPlot = viewModel::waterPlot,
+                                onWaterAllPlots = viewModel::waterAllPlots,
+                                onFertilizePlot = viewModel::fertilizePlot,
                                 onConsumeHerb = viewModel::consumeHerbCrop,
+                                onUseConsumable = viewModel::useConsumable,
+                                onUseFood = viewModel::useFood,
                                 onGoToMarket = viewModel::jumpToMarket
                             )
 
@@ -253,6 +262,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onSellAllSeeds = viewModel::sellAllSeeds,
                                 onSellCrop = viewModel::sellCrop,
                                 onSellAllCrops = viewModel::sellAllCrops,
+                                onBuyCookingIngredient = viewModel::buyCookingIngredient,
+                                onBuyFertilizer = viewModel::buyFertilizer,
                                 onStartJob = viewModel::startVillageJob
                             )
                         }
@@ -264,7 +275,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                     selectedTab = selectedTab,
                     onSelectTab = viewModel::selectTab,
                     readyHarvestCount = readyHarvestCount,
-                    canBreakthrough = preview.canBreakthrough,
+                    canBreakthrough = (!state.isPeakPartOne && preview.canBreakthrough) || (thapTuyetPreview?.canBreakthrough == true),
                     hasPendingIncome = hasPendingIncome
                 )
             }
@@ -342,27 +353,15 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
         )
     }
 
-    if (showAutoDialog) {
-        AutoCultivateDialog(
-            totalCopper = state.totalCopper,
-            remainingSec = state.autoCultivateRemainingSec,
-            hp = state.hp,
-            isQiBloodUnlocked = state.isQiBloodUnlocked,
-            hitQiCap = state.majorRealm == com.example.model.MajorRealm.PHAM_TRAN &&
-                state.cultivationProgress >= com.example.model.GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
-            onSeclusionTrain = viewModel::performSeclusionTraining,
-            onBuyPack = viewModel::buyAutoCultivatePack,
-            onDismiss = { viewModel.openAutoCultivateDialog(false) }
-        )
-    }
-
     if (showBreakthrough) {
         BreakthroughDialog(
             preview = preview,
             hasJoinedSect = state.isQiBloodUnlocked,
             onGoToMartialHall = viewModel::jumpToMartialHall,
             onDismiss = { viewModel.openBreakthroughDialog(false) },
-            onConfirm = viewModel::confirmBreakthrough
+            onConfirm = { viewModel.confirmBreakthrough(targetThapTuyet = false) },
+            thapTuyetPreview = thapTuyetPreview,
+            onConfirmThapTuyet = { viewModel.confirmBreakthrough(targetThapTuyet = true) }
         )
     }
 
