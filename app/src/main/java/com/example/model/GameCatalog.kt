@@ -4,17 +4,15 @@ object GameCatalog {
     const val SECT_ENTRY_FEE_COPPER: Long = 10_000L       // 10 Bạc nhập môn
     const val SECT_MONTHLY_TUITION_BASE: Long = 3_000L    // 3 Bạc / tháng
     const val MAX_TUITION_DEBT_MONTHS: Int = 3            // Nợ quá 3 tháng bị trục xuất
-    const val SECT_MONTH_COOLDOWN_SEC: Double = 60.0      // 60 giây = 1 tháng trong game
+    const val SECT_MONTH_COOLDOWN_SEC: Double = 90.0      // Chu kỳ Học Phí / Phát Đan Dược: 90 giây thực tế
     const val CHU_THIEN_DURATION_SEC: Double = 9.0        // Chu thiên chuẩn 9 giây
     const val BASE_HP_REGEN_PER_SEC: Double = 0.09        // Hồi 0.09 HP/s
     const val BASE_STAMINA_REGEN_PER_SEC: Double = 0.09   // Hồi 0.09 Thể lực/s
-    const val MAX_CONG_PHAP_SLOTS: Int = 3
-    const val MAX_VO_KY_SLOTS: Int = 4
-    const val MAX_BI_THUAT_SLOTS: Int = 2
     const val CORE_MARTIAL_ID: String = "cp_cuu_tieu_thap_tuyet_quyet"
-    const val MAX_CORE_MARTIAL_TIER: Int = 9
+    const val MAX_CORE_MARTIAL_TIER: Int = 10
+    const val MAX_PEDESTAL_LEVEL: Int = 10
+    const val MAX_PEDESTAL_SLOTS: Int = 3
     const val MAX_ESTATE_LEVEL: Int = 10
-    const val THAM_NGO_BASE_XP: Double = 50.0
     const val MAX_SOIL_LEVEL: Int = 10
     const val TOTAL_FARM_PLOTS: Int = 10
     const val SPIRIT_EYE_PLOT_INDEX: Int = 9
@@ -30,12 +28,14 @@ object GameCatalog {
     const val DAYS_PER_YEAR: Int = DAYS_PER_MONTH * MONTHS_PER_YEAR // 360 ngày / năm
     const val STAMINA_MAX: Double = 100.0
     const val SATIETY_MAX: Double = 100.0
-    const val SATIETY_DECAY_PER_GAME_DAY: Double = 10.0   // Hao 10 Độ No / ngày game
-    const val PHAM_TRAN_STAGE1_STAT_CAP: Int = 10          // Chặng 1 Phàm Nhân: rèn Ngũ Đại Căn Cốt tối đa 10/10
-    const val ESSENCE_PER_QI_BLOOD: Double = 99.0          // Chặng 2 Phàm Trần: 99 tinh chất = 1 Khí Huyết
-    const val STARVATION_RECOVERY_MULTIPLIER: Double = 0.2 // Đói (Độ No == 0): giảm 80% tốc độ hồi phục & hành công
-    const val STARVATION_DRAIN_AFTER_DAYS: Int = 1         // Đói kéo dài qua ngày thứ 2 bắt đầu rút nhẹ Máu
-    const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 6.0
+    const val SATIETY_DECAY_PER_GAME_DAY: Double = 10.0     // Mặc định Phàm Trần: -10.0 Độ No / ngày game
+    const val SATIETY_SLOW_THRESHOLD: Double = 85.0         // Dưới 85% bắt đầu làm chậm mọi hoạt động
+    const val SATIETY_LOW_SPEED_MULTIPLIER: Double = 0.75   // Giảm 25% tốc độ khi Độ No < 85% (> 0%)
+    const val PHAM_TRAN_STAGE1_STAT_CAP: Double = 10.0      // Chặng 1 Phàm Nhân: rèn Ngũ Đại Căn Cốt tối đa 10.0
+    const val ESSENCE_PER_QI_BLOOD: Double = 99.0           // Chặng 2 Phàm Trần: 99 tinh chất = 1 Khí Huyết
+    const val STARVATION_RECOVERY_MULTIPLIER: Double = 0.01 // Đói (Độ No == 0): giảm 99% tốc độ mọi hoạt động (chỉ còn 1%)
+    const val STARVATION_DRAIN_AFTER_DAYS: Int = 0          // Chạm 0% là trừ HP theo mỗi ngày game
+    const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 10.0 // Mức nền Phàm Trần: -10 HP/ngày
     const val BED_REST_HP_BASE_MULT: Double = 2.0        // Giường Nghỉ Ngơi: hệ số hồi Sinh Lực cơ bản
     const val BED_REST_HP_PER_ESTATE_LVL: Double = 0.25    // Mỗi cấp Tiểu Viện tăng +25% hiệu suất Giường
     const val BED_REST_STAMINA_BASE_MULT: Double = 2.2
@@ -43,6 +43,40 @@ object GameCatalog {
     const val WATER_DURATION_SEC: Double = 120.0           // Tưới nước duy trì 120s cho mỗi ô Linh Điền
     const val WATER_GROW_SPEED_BONUS_PCT: Double = 25.0    // Ô được tưới tăng +25% tốc độ sinh trưởng
     const val WATER_STAMINA_COST: Double = 2.0
+
+    fun satietyDecayPerGameDay(majorRealm: MajorRealm): Double = when (majorRealm) {
+        MajorRealm.PHAM_TRAN -> 10.0
+        MajorRealm.MINH_KINH -> 9.0
+        MajorRealm.AM_KINH -> 8.0
+        MajorRealm.TONG_SU -> 6.0
+        MajorRealm.DAI_TONG_SU -> 4.0
+        MajorRealm.HAU_THIEN -> 2.0
+        MajorRealm.TIEN_THIEN -> 0.1
+    }
+
+    fun starvationHpDrainPerGameDay(majorRealm: MajorRealm): Double = when (majorRealm) {
+        MajorRealm.PHAM_TRAN -> 10.0
+        MajorRealm.MINH_KINH -> 20.0
+        MajorRealm.AM_KINH -> 40.0
+        MajorRealm.TONG_SU -> 80.0
+        MajorRealm.DAI_TONG_SU -> 150.0
+        MajorRealm.HAU_THIEN -> 300.0
+        MajorRealm.TIEN_THIEN -> 600.0
+    }
+
+    private fun StatBlock(
+        lucDao: Int = 0,
+        thanPhap: Int = 0,
+        thePhach: Int = 0,
+        ngoTinh: Int = 0,
+        canCo: Int = 0
+    ): com.example.model.StatBlock = com.example.model.StatBlock(
+        lucDao = lucDao.toDouble(),
+        thanPhap = thanPhap.toDouble(),
+        thePhach = thePhach.toDouble(),
+        ngoTinh = ngoTinh.toDouble(),
+        canCo = canCo.toDouble()
+    )
 
     // Gói thời gian Tự Động Vận Công (tiêu tốn Vàng: 1 Vàng = 60 giây)
     val autoCultivatePacks: List<AutoCultivatePack> = listOf(
@@ -53,11 +87,12 @@ object GameCatalog {
 
     // ==================== VÕ QUÁN: 10 CẤP BẬC TỪ KÝ DANH ĐẾN QUÁN CHỦ ====================
     const val MAX_SECT_RANK: Int = 10
-    const val SECT_CAREER_CONTRIB_PER_CYCLE: Double = 15.0
-    const val SECT_CAREER_CONTRIB_PER_MONTH: Double = 45.0
-    const val SECT_PRACTICE_CONTRIB_GAIN: Double = 30.0
-    const val SECT_PRACTICE_STAMINA_COST: Double = 10.0
-    const val SECT_PRACTICE_COST_COPPER: Long = 9_000L   // 9 Bạc / lần Khảo Hạch
+    const val SECT_PRACTICE_CONTRIB_GAIN: Double = 10.0   // Khảo hạch: thưởng duy nhất +10 Cống Hiến
+    const val SECT_PRACTICE_STAMINA_COST: Double = 30.0   // Khảo hạch: tiêu hao 30 Thể Lực
+    const val SECT_PRACTICE_COST_COPPER: Long = 9_000L    // Khảo hạch: 9 Bạc / lần
+    const val SECT_EXAM_DURATION_SEC: Double = 10.0       // Thời gian hoàn thành 1 lần Khảo Hạch (giây)
+    const val PROFESSION_MAX_TIER: Int = 7
+    const val PROFESSION_MAX_LEVEL: Int = 10
 
     val sectRanks: List<SectRankDef> = listOf(
         SectRankDef(
@@ -65,75 +100,75 @@ object GameCatalog {
             title = "Ký Danh Đệ Tử",
             requiredContribution = 0.0,
             monthlyTuitionCopper = 3_000L, // 3 Bạc
-            rewardConsumableIds = listOf("pill_khi_huyet_so" to 3),
-            summaryNote = "Đóng 3 Bạc/tháng • +3 Khí Huyết Đan"
+            rewardConsumableIds = listOf("pill_khi_huyet_so" to 1),
+            summaryNote = "Đóng 3 Bạc/90s • +1 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 2,
             title = "Ngoại Môn Đệ Tử",
             requiredContribution = 60.0,
             monthlyTuitionCopper = 5_000L, // 5 Bạc
-            rewardConsumableIds = listOf("pill_khi_huyet_so" to 4),
-            summaryNote = "Đóng 5 Bạc/tháng • +4 Khí Huyết Đan"
+            rewardConsumableIds = listOf("pill_khi_huyet_so" to 2),
+            summaryNote = "Đóng 5 Bạc/90s • +2 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 3,
             title = "Nội Môn Đệ Tử",
             requiredContribution = 140.0,
             monthlyTuitionCopper = 8_000L, // 8 Bạc
-            rewardConsumableIds = listOf("pill_khi_huyet_so" to 5),
-            summaryNote = "Đóng 8 Bạc/tháng • +5 Khí Huyết Đan"
+            rewardConsumableIds = listOf("pill_khi_huyet_so" to 3),
+            summaryNote = "Đóng 8 Bạc/90s • +3 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 4,
             title = "Chân Truyền Đệ Tử",
             requiredContribution = 260.0,
             monthlyTuitionCopper = 12_000L, // 12 Bạc
-            rewardConsumableIds = listOf("pill_khi_huyet_so" to 6),
-            summaryNote = "Đóng 12 Bạc/tháng • +6 Khí Huyết Đan"
+            rewardConsumableIds = listOf("pill_long_huyet" to 1),
+            summaryNote = "Đóng 12 Bạc/90s • +1 Xích Huyết Ngưng Tủy Đan"
         ),
         SectRankDef(
             rank = 5,
             title = "Chấp Sự",
             requiredContribution = 420.0,
             monthlyTuitionCopper = 18_000L, // 18 Bạc
-            rewardConsumableIds = listOf("pill_tu_kinh" to 2),
-            summaryNote = "Đóng 18 Bạc/tháng • +2 Tụ Kình Đan"
+            rewardConsumableIds = listOf("pill_tu_kinh" to 1),
+            summaryNote = "Đóng 18 Bạc/90s • +1 Tụ Kình Đan"
         ),
         SectRankDef(
             rank = 6,
             title = "Giáo Tập",
             requiredContribution = 650.0,
             monthlyTuitionCopper = 26_000L, // 26 Bạc
-            rewardConsumableIds = listOf("pill_tu_kinh" to 3),
-            summaryNote = "Đóng 26 Bạc/tháng • +3 Tụ Kình Đan"
+            rewardConsumableIds = listOf("pill_tu_kinh" to 2),
+            summaryNote = "Đóng 26 Bạc/90s • +2 Tụ Kình Đan"
         ),
         SectRankDef(
             rank = 7,
             title = "Đường Chủ",
             requiredContribution = 950.0,
             monthlyTuitionCopper = 0L,
-            monthlyStipendCopper = 18_000L, // Bổng lộc 18 Bạc/tháng
-            rewardConsumableIds = listOf("pill_tu_kinh" to 2, "meat_ho_cot" to 1),
-            summaryNote = "Miễn học phí • Bổng lộc 18 Bạc + 2 Tụ Kình Đan + 1 Thịt Hổ Cốt Quý"
+            monthlyStipendCopper = 18_000L, // Bổng lộc 18 Bạc/90s
+            rewardConsumableIds = listOf("pill_tu_kinh" to 3, "meat_ho_cot" to 1),
+            summaryNote = "Miễn học phí • Bổng lộc 18 Bạc + 3 Tụ Kình Đan + 1 Thịt Hổ Cốt Quý"
         ),
         SectRankDef(
             rank = 8,
             title = "Trưởng Lão",
             requiredContribution = 1_350.0,
             monthlyTuitionCopper = 0L,
-            monthlyStipendCopper = 55_000L, // Bổng lộc 55 Bạc/tháng
-            rewardConsumableIds = listOf("pill_hoa_kinh" to 2, "meat_huyen_giao" to 2),
-            summaryNote = "Miễn học phí • Bổng lộc 55 Bạc + 2 Hóa Kình Đan + 2 Thịt Huyền Giao Long"
+            monthlyStipendCopper = 55_000L, // Bổng lộc 55 Bạc/90s
+            rewardConsumableIds = listOf("pill_hoa_kinh" to 2, "meat_huyen_giao" to 1),
+            summaryNote = "Miễn học phí • Bổng lộc 55 Bạc + 2 Ngọc Lộ Hóa Kình Đan + 1 Thịt Huyền Giao Long"
         ),
         SectRankDef(
             rank = 9,
             title = "Phó Quán Chủ",
             requiredContribution = 1_900.0,
             monthlyTuitionCopper = 0L,
-            monthlyStipendCopper = 140_000L, // Bổng lộc 140 Bạc/tháng
-            rewardConsumableIds = listOf("pill_chan_khi" to 2, "meat_ky_lan" to 2),
-            summaryNote = "Miễn học phí • Bổng lộc 140 Bạc + 2 Chân Khí Đan + 2 Thịt Kỳ Lân"
+            monthlyStipendCopper = 140_000L, // Bổng lộc 140 Bạc/90s
+            rewardConsumableIds = listOf("pill_chan_khi" to 2, "meat_ky_lan" to 1),
+            summaryNote = "Miễn học phí • Bổng lộc 140 Bạc + 2 Cửu Chuyển Chân Khí Đan + 1 Thịt Kỳ Lân"
         ),
         SectRankDef(
             rank = 10,
@@ -342,88 +377,88 @@ object GameCatalog {
         LibraryFloorDef(1, "Tầng 1 • Nhập Môn Phàm Tục", "Công pháp & quyền cước Nhất Phẩm", MajorRealm.PHAM_TRAN, requiredReputation = 0, allowedRarities = setOf(ItemRarity.NHAT_PHAM), description = "Lưu giữ các bí tịch căn bản cho võ giả sơ nhập."),
         LibraryFloorDef(2, "Tầng 2 • Khai Mạch Tráng Cốt", "Bí tịch Nhị Phẩm", MajorRealm.PHAM_TRAN, requiredReputation = 0, allowedRarities = setOf(ItemRarity.NHI_PHAM), description = "Bí tịch Nhị Phẩm giúp Phàm Nhân đặt nền đột phá Minh Kình."),
         LibraryFloorDef(3, "Tầng 3 • Minh Kình Ngoại Lộ", "Bí tịch Tam Phẩm", MajorRealm.MINH_KINH, requiredReputation = 40, allowedRarities = setOf(ItemRarity.TAM_PHAM), description = "Mở khóa khi bước vào Minh Kình và có tối thiểu 40 Danh Vọng."),
-        LibraryFloorDef(4, "Tầng 4 • Ám Kình Ẩn Tàng", "Bí tịch Tứ Phẩm", MajorRealm.MINH_KINH, minSubRealm = SubRealm.DINH_PHONG, requiredReputation = 120, allowedRarities = setOf(ItemRarity.TU_PHAM), description = "Bí tịch Tứ Phẩm chuyên luyện Ám Kình thâm hậu."),
+        LibraryFloorDef(4, "Tầng 4 • Ám Kình Ẩn Tàng", "Bí tịch Tứ Phẩm", MajorRealm.MINH_KINH, minSubRealm = SubRealm.TRONG_9, requiredReputation = 120, allowedRarities = setOf(ItemRarity.TU_PHAM), description = "Bí tịch Tứ Phẩm chuyên luyện Ám Kình thâm hậu."),
         LibraryFloorDef(5, "Tầng 5 • Tông Sư Hóa Kình", "Bí tịch Ngũ Phẩm", MajorRealm.AM_KINH, requiredReputation = 250, allowedRarities = setOf(ItemRarity.NGU_PHAM), description = "Công pháp chuyển hóa nội kình thành Hóa Kình tùy tâm."),
         LibraryFloorDef(6, "Tầng 6 • Đại Tông Sư Điện", "Bí tịch Lục Phẩm", MajorRealm.TONG_SU, requiredReputation = 450, allowedRarities = setOf(ItemRarity.LUC_PHAM), description = "Tuyệt học Lục Phẩm trấn giữ danh tiếng Tông Sư."),
         LibraryFloorDef(7, "Tầng 7 • Thiên Cương Hộ Thể", "Bí tịch Thất Phẩm", MajorRealm.DAI_TONG_SU, requiredReputation = 750, allowedRarities = setOf(ItemRarity.THAT_PHAM), description = "Công pháp tiến vào cảnh giới Hậu Thiên Chân Khí."),
         LibraryFloorDef(8, "Tầng 8 • Thái Cổ Huyền Đàn", "Bí tịch Bát Phẩm", MajorRealm.HAU_THIEN, requiredReputation = 1_100, allowedRarities = setOf(ItemRarity.BAT_PHAM), description = "Cổ kinh Bát Phẩm ít người chạm tới trong võ lâm."),
-        LibraryFloorDef(9, "Tầng 9 • Tiên Thiên Đạo Các", "Bí tịch Cửu Phẩm & Thập Tuyệt", MajorRealm.HAU_THIEN, minSubRealm = SubRealm.DINH_PHONG, requiredReputation = 1_600, allowedRarities = setOf(ItemRarity.CUU_PHAM, ItemRarity.THAP_TUYET), description = "Kỳ thư Cửu Phẩm & Thập Tuyệt đặt nền Tiên Thiên cực cảnh."),
-        LibraryFloorDef(10, "Tầng 10 • Cấm Địa Truyền Thừa", "Công pháp Tu Tiên Nhập Đạo", MajorRealm.TIEN_THIEN, minSubRealm = SubRealm.DINH_PHONG, requiredReputation = 2_400, allowedRarities = setOf(ItemRarity.THAP_TUYET), isForbiddenTuTienFloor = true, description = "Cấm địa tuyệt mật chỉ mở cho bậc Tiên Thiên Đỉnh Phong / Thập Tuyệt tìm đường Tu Tiên.")
+        LibraryFloorDef(9, "Tầng 9 • Tiên Thiên Đạo Các", "Bí tịch Cửu Phẩm & Thập Tuyệt", MajorRealm.HAU_THIEN, minSubRealm = SubRealm.TRONG_9, requiredReputation = 1_600, allowedRarities = setOf(ItemRarity.CUU_PHAM, ItemRarity.THAP_TUYET), description = "Kỳ thư Cửu Phẩm & Thập Tuyệt đặt nền Tiên Thiên cực cảnh."),
+        LibraryFloorDef(10, "Tầng 10 • Cấm Địa Truyền Thừa", "Công pháp Tu Tiên Nhập Đạo", MajorRealm.TIEN_THIEN, minSubRealm = SubRealm.TRONG_9, requiredReputation = 2_400, allowedRarities = setOf(ItemRarity.THAP_TUYET), isForbiddenTuTienFloor = true, description = "Cấm địa tuyệt mật chỉ mở cho bậc Tiên Thiên Cửu Trọng / Thập Tuyệt tìm đường Tu Tiên.")
     )
 
-    // ==================== ĐỘT PHÁ CỬU CỰC - THẬP TUYỆT TẠI ĐỈNH PHONG ====================
+    // ==================== ĐỘT PHÁ CỬU CỰC - THẬP TUYỆT (TRỌNG 9 -> TRỌNG 10) ====================
     val thapTuyetRequirements: List<ThapTuyetRequirementDef> = listOf(
         ThapTuyetRequirementDef(
             majorRealm = MajorRealm.MINH_KINH,
-            requiredMinBaseStat = 20,
+            requiredMinBaseStat = 135.0,
             requiredManualGrade = MartialGrade.TAM_PHAM,
             requiredMasteredManualsCount = 2,
             requiredCoreMartialTier = 2,
             requiredPillId = "pill_ngung_am_pha_canh",
             requiredPillCount = 1,
             requiredKhaiMachCompressedQi = 150.0,
-            bonusStatReward = 4,
-            description = "Phá hạn Minh Kình Thập Tuyệt: Ngũ Đại Căn Cốt 20+, 2 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 2+, 1 Ngưng Ám Phá Cảnh Đan."
+            bonusStatReward = 30.0,
+            description = "Phá hạn Minh Kình Thập Tuyệt: Ngũ Đại Căn Cốt 135+, 2 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 2+, 1 Ngưng Ám Phá Cảnh Đan."
         ),
         ThapTuyetRequirementDef(
             majorRealm = MajorRealm.AM_KINH,
-            requiredMinBaseStat = 30,
+            requiredMinBaseStat = 4_455.0,
             requiredManualGrade = MartialGrade.TU_PHAM,
             requiredMasteredManualsCount = 4,
             requiredCoreMartialTier = 4,
             requiredPillId = "pill_tay_tuy_kim",
             requiredPillCount = 1,
             requiredKhaiMachCompressedQi = 300.0,
-            bonusStatReward = 5,
-            description = "Phá hạn Ám Kình Thập Tuyệt: Ngũ Đại Căn Cốt 30+, 4 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 4+, 1 Tẩy Tủy Kim Đan."
+            bonusStatReward = 990.0,
+            description = "Phá hạn Ám Kình Thập Tuyệt: Ngũ Đại Căn Cốt 4.455+, 4 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 4+, 1 Tẩy Tủy Kim Đan."
         ),
         ThapTuyetRequirementDef(
             majorRealm = MajorRealm.TONG_SU,
-            requiredMinBaseStat = 40,
+            requiredMinBaseStat = 147_015.0,
             requiredManualGrade = MartialGrade.NGU_PHAM,
             requiredMasteredManualsCount = 6,
             requiredCoreMartialTier = 5,
             requiredPillId = "pill_tong_su_pha_canh",
             requiredPillCount = 1,
             requiredKhaiMachCompressedQi = 500.0,
-            bonusStatReward = 6,
-            description = "Phá hạn Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 40+, 6 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 5+, 1 Long Hổ Phá Cảnh Đan."
+            bonusStatReward = 32_670.0,
+            description = "Phá hạn Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 147.015+, 6 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 5+, 1 Long Hổ Phá Cảnh Đan."
         ),
         ThapTuyetRequirementDef(
             majorRealm = MajorRealm.DAI_TONG_SU,
-            requiredMinBaseStat = 50,
+            requiredMinBaseStat = 4_851_495.0,
             requiredManualGrade = MartialGrade.LUC_PHAM,
             requiredMasteredManualsCount = 8,
             requiredCoreMartialTier = 6,
             requiredPillId = "pill_thien_dia_tay_tuy",
             requiredPillCount = 1,
             requiredKhaiMachCompressedQi = 700.0,
-            bonusStatReward = 8,
-            description = "Phá hạn Đại Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 50+, 8 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 6+, 1 Thiên Địa Tạo Hóa Tẩy Tủy Đan."
+            bonusStatReward = 1_078_110.0,
+            description = "Phá hạn Đại Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 4,85 Tr+, 8 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 6+, 1 Thiên Địa Tạo Hóa Tẩy Tủy Đan."
         ),
         ThapTuyetRequirementDef(
             majorRealm = MajorRealm.HAU_THIEN,
-            requiredMinBaseStat = 60,
+            requiredMinBaseStat = 160_099_335.0,
             requiredManualGrade = MartialGrade.BAT_PHAM,
             requiredMasteredManualsCount = 10,
             requiredCoreMartialTier = 8,
             requiredPillId = "pill_cuu_tieu_can_cot",
             requiredPillCount = 1,
             requiredKhaiMachCompressedQi = 850.0,
-            bonusStatReward = 10,
-            description = "Phá hạn Hậu Thiên Thập Tuyệt: Ngũ Đại Căn Cốt 60+, 10 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 8+, 1 Cửu Tiêu Căn Cốt Thần Đan."
+            bonusStatReward = 35_577_630.0,
+            description = "Phá hạn Hậu Thiên Thập Tuyệt: Ngũ Đại Căn Cốt 160,10 Tr+, 10 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 8+, 1 Cửu Tiêu Căn Cốt Thần Đan."
         ),
         ThapTuyetRequirementDef(
             majorRealm = MajorRealm.TIEN_THIEN,
-            requiredMinBaseStat = 70,
+            requiredMinBaseStat = 5_283_278_055.0,
             requiredManualGrade = MartialGrade.THAP_TUYET,
             requiredMasteredManualsCount = 12,
             requiredCoreMartialTier = 9,
             requiredPillId = "pill_thai_at_chan_khi",
             requiredPillCount = 2,
             requiredKhaiMachCompressedQi = 999.0,
-            bonusStatReward = 15,
-            description = "Cửu Cực Tiên Thiên Thập Tuyệt: Nén Khí Huyết cực hạn 999, Căn Cốt 70+, 12 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 9, 2 Thái Ất Quy Chân Đan."
+            bonusStatReward = 1_174_061_790.0,
+            description = "Cửu Cực Tiên Thiên Thập Tuyệt: Nén Khí Huyết cực hạn 999, Căn Cốt 5,28 Tỷ+, 12 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 9, 2 Thái Ất Quy Chân Đan."
         )
     )
 
@@ -435,7 +470,30 @@ object GameCatalog {
         return estateLevels.find { it.level == currentLevel + 1 }?.upgradeCostCopper ?: 0L
     }
 
-    // ==================== CÔNG PHÁP BẢN MỆNH: CỬU TIÊU THẬP TUYỆT QUYẾT ====================
+    // ==================== ĐÀI TỰ ĐỘNG TREO (CẤP 1 -> CẤP 10) ====================
+    // Cấp 1–3: 1 ô treo | Cấp 4–7: 2 ô treo | Cấp 8–10: 3 ô treo
+    val pedestalLevels: List<PedestalLevelDef> = listOf(
+        PedestalLevelDef(1, "Đài Treo Mộc Đàn", 1, 25.0, 10.0, 0L, MajorRealm.PHAM_TRAN, "Đài tự động sơ cấp treo 1 bí tịch, hao 10 Đồng/s mỗi quyển."),
+        PedestalLevelDef(2, "Đài Treo Thanh Thạch", 1, 250.0, 50.0, 8_000L, MajorRealm.PHAM_TRAN, "Khắc thạch tụ tâm, tăng tốc cày EXP lên 250/s."),
+        PedestalLevelDef(3, "Đài Treo Minh Kình Trận", 1, 2_500.0, 250.0, 35_000L, MajorRealm.MINH_KINH, "Tụ Minh Kình dẫn ngộ, đạt 2.500 EXP/s."),
+        PedestalLevelDef(4, "Đài Treo Song Mạch", 2, 25_000.0, 1_500.0, 120_000L, MajorRealm.MINH_KINH, "Mở khóa ô treo thứ 2, đồng thời lĩnh ngộ 2 bí tịch."),
+        PedestalLevelDef(5, "Đài Treo Ám Kình Đàn", 2, 250_000.0, 10_000.0, 450_000L, MajorRealm.AM_KINH, "Ám kình thẩm thấu cổ tịch, 250K EXP/s mỗi ô."),
+        PedestalLevelDef(6, "Đài Treo Tông Sư Các", 2, 2_500_000.0, 60_000.0, 1_500_000L, MajorRealm.TONG_SU, "Hóa kình diễn đạo, tốc độ lĩnh ngộ 2,5 Triệu EXP/s."),
+        PedestalLevelDef(7, "Đài Treo Huyền Ngọc Đài", 2, 25_000_000.0, 350_000.0, 4_500_000L, MajorRealm.DAI_TONG_SU, "Huyền ngọc tự vận chu thiên, 25 Triệu EXP/s mỗi ô."),
+        PedestalLevelDef(8, "Đài Treo Tam Tài Đạo Đàn", 3, 250_000_000.0, 2_000_000.0, 12_000_000L, MajorRealm.HAU_THIEN, "Mở khóa ô treo thứ 3, tam tài hợp nhất 250 Triệu EXP/s."),
+        PedestalLevelDef(9, "Đài Treo Cửu Tiêu Trận", 3, 2_000_000_000.0, 12_000_000.0, 25_000_000L, MajorRealm.HAU_THIEN, "Trận văn Cửu Tiêu vận chuyển 2 Tỷ EXP/s mỗi ô."),
+        PedestalLevelDef(10, "Đài Treo Thập Tuyệt Tiên Đàn", 3, 10_000_000_000.0, 60_000_000.0, 50_000_000L, MajorRealm.TIEN_THIEN, "Đỉnh cao Đài Tự Động Treo: 3 ô song hành 10 Tỷ EXP/s.")
+    )
+
+    fun pedestalLevelDef(level: Int): PedestalLevelDef =
+        pedestalLevels.find { it.level == level.coerceIn(1, MAX_PEDESTAL_LEVEL) } ?: pedestalLevels.first()
+
+    fun pedestalUpgradeCost(currentLevel: Int): Long {
+        if (currentLevel >= MAX_PEDESTAL_LEVEL) return 0L
+        return pedestalLevels.find { it.level == currentLevel + 1 }?.upgradeCostCopper ?: 0L
+    }
+
+    // ==================== CÔNG PHÁP BẢN MỆNH: CỬU TIÊU THẬP TUYỆT QUYẾT (10 BẬC) ====================
     fun coreMartialDefForTier(tier: Int): MartialArtDef {
         val safeTier = tier.coerceIn(1, MAX_CORE_MARTIAL_TIER)
         val rarity = ItemRarity.fromTier(safeTier)
@@ -457,23 +515,80 @@ object GameCatalog {
             ),
             hpRegenBonus = 0.03 * safeTier,
             staminaRegenBonus = 0.03 * safeTier,
-            description = "Công pháp bản mệnh xuyên suốt Cửu Tiêu (Bậc $safeTier/9 — ${rarity.displayName}).",
+            description = "Công pháp bản mệnh xuyên suốt Cửu Tiêu (Bậc $safeTier/10 — ${rarity.displayName}).",
             grade = MartialGrade.fromRarity(rarity),
             isCoreBanMenh = true
         )
     }
 
-    fun coreMartialUpgradeCost(currentTier: Int): Long = when (currentTier) {
-        1 -> 5_000L       // lên Nhị Phẩm: 5 Bạc
-        2 -> 25_000L      // lên Tam Phẩm: 25 Bạc
-        3 -> 90_000L      // lên Tứ Phẩm: 90 Bạc
-        4 -> 280_000L     // lên Ngũ Phẩm: 280 Bạc
-        5 -> 850_000L     // lên Lục Phẩm: 850 Bạc
-        6 -> 2_400_000L   // lên Thất Phẩm: 2 Vàng 400 Bạc
-        7 -> 6_500_000L   // lên Bát Phẩm: 6 Vàng 500 Bạc
-        8 -> 18_000_000L  // lên Cửu Phẩm: 18 Vàng
-        else -> 0L
-    }
+    val coreMartialEvolutionReqs: List<CoreMartialEvolutionReq> = listOf(
+        CoreMartialEvolutionReq(
+            fromTier = 1, toTier = 2,
+            requiredMajorRealm = MajorRealm.MINH_KINH, requiredSubRealm = SubRealm.TRONG_1,
+            requiredMasteredManualsCount = 1, requiredMinBaseStat = 10.0,
+            requiredItemId = "pill_long_huyet", requiredItemCount = 1, copperCost = 5_000L,
+            description = "Minh Kình Trọng 1 • 1 Bí Tịch Viên Mãn • Căn Cốt 10+ • 1 Xích Huyết Ngưng Tủy Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 2, toTier = 3,
+            requiredMajorRealm = MajorRealm.MINH_KINH, requiredSubRealm = SubRealm.TRONG_5,
+            requiredMasteredManualsCount = 2, requiredMinBaseStat = 45.0,
+            requiredItemId = "pill_tu_kinh", requiredItemCount = 1, copperCost = 25_000L,
+            description = "Minh Kình Trọng 5 • 2 Bí Tịch Viên Mãn • Căn Cốt 45+ • 1 Tụ Kình Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 3, toTier = 4,
+            requiredMajorRealm = MajorRealm.AM_KINH, requiredSubRealm = SubRealm.TRONG_1,
+            requiredMasteredManualsCount = 3, requiredMinBaseStat = 165.0,
+            requiredItemId = "pill_ngung_am_pha_canh", requiredItemCount = 1, copperCost = 90_000L,
+            description = "Ám Kình Trọng 1 • 3 Bí Tịch Viên Mãn • Căn Cốt 165+ • 1 Ngưng Ám Phá Cảnh Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 4, toTier = 5,
+            requiredMajorRealm = MajorRealm.AM_KINH, requiredSubRealm = SubRealm.TRONG_5,
+            requiredMasteredManualsCount = 5, requiredMinBaseStat = 1_485.0,
+            requiredItemId = "pill_tay_tuy_kim", requiredItemCount = 1, copperCost = 280_000L,
+            description = "Ám Kình Trọng 5 • 5 Bí Tịch Viên Mãn • Căn Cốt 1.485+ • 1 Tẩy Tủy Kim Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 5, toTier = 6,
+            requiredMajorRealm = MajorRealm.TONG_SU, requiredSubRealm = SubRealm.TRONG_1,
+            requiredMasteredManualsCount = 7, requiredMinBaseStat = 5_445.0,
+            requiredItemId = "pill_tong_su_pha_canh", requiredItemCount = 1, copperCost = 850_000L,
+            description = "Tông Sư Trọng 1 • 7 Bí Tịch Viên Mãn • Căn Cốt 5.445+ • 1 Long Hổ Phá Cảnh Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 6, toTier = 7,
+            requiredMajorRealm = MajorRealm.DAI_TONG_SU, requiredSubRealm = SubRealm.TRONG_1,
+            requiredMasteredManualsCount = 9, requiredMinBaseStat = 179_685.0,
+            requiredItemId = "pill_thien_dia_tay_tuy", requiredItemCount = 1, copperCost = 2_400_000L,
+            description = "Đại Tông Sư Trọng 1 • 9 Bí Tịch Viên Mãn • Căn Cốt 179,7K+ • 1 Thiên Địa Tẩy Tủy Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 7, toTier = 8,
+            requiredMajorRealm = MajorRealm.HAU_THIEN, requiredSubRealm = SubRealm.TRONG_1,
+            requiredMasteredManualsCount = 12, requiredMinBaseStat = 5_929_605.0,
+            requiredItemId = "pill_cuu_tieu_can_cot", requiredItemCount = 1, copperCost = 6_500_000L,
+            description = "Hậu Thiên Trọng 1 • 12 Bí Tịch Viên Mãn • Căn Cốt 5,93 Tr+ • 1 Cửu Tiêu Căn Cốt Thần Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 8, toTier = 9,
+            requiredMajorRealm = MajorRealm.TIEN_THIEN, requiredSubRealm = SubRealm.TRONG_1,
+            requiredMasteredManualsCount = 15, requiredMinBaseStat = 195_676_965.0,
+            requiredItemId = "pill_cuu_tieu_can_cot", requiredItemCount = 2, copperCost = 18_000_000L,
+            description = "Tiên Thiên Trọng 1 • 15 Bí Tịch Viên Mãn • Căn Cốt 195,7 Tr+ • 2 Cửu Tiêu Căn Cốt Thần Đan"
+        ),
+        CoreMartialEvolutionReq(
+            fromTier = 9, toTier = 10,
+            requiredMajorRealm = MajorRealm.TIEN_THIEN, requiredSubRealm = SubRealm.TRONG_9,
+            requiredMasteredManualsCount = 18, requiredMinBaseStat = 5_283_278_055.0,
+            requiredItemId = "pill_thai_at_chan_khi", requiredItemCount = 3, copperCost = 50_000_000L,
+            description = "Tiên Thiên Trọng 9 • 18 Bí Tịch Viên Mãn • Căn Cốt 5,28 Tỷ+ • 3 Thái Ất Quy Chân Đan"
+        )
+    )
+
+    fun coreMartialEvolutionReqFor(currentTier: Int): CoreMartialEvolutionReq? =
+        coreMartialEvolutionReqs.find { it.fromTier == currentTier }
 
     fun soilUpgradeCost(currentLevel: Int): Long = when (currentLevel) {
         1 -> 4_500L       // 4 Bạc 500 Đồng -> Cấp 2
@@ -503,8 +618,9 @@ object GameCatalog {
         seeds.find { it.requiredSoilLevel == soilLevel }
 
     // ==================== CÔNG PHÁP, VÕ KỸ & BÍ THUẬT (10 PHẨM CHẤT) ====================
+    // Phân dòng chỉ số theo 10 Phẩm: 1-3 Phẩm (1 dòng), 4-6 Phẩm (2 dòng), 7-9 Phẩm (3 dòng), 10 Phẩm (4-5 dòng)
     val martialArts: List<MartialArtDef> = listOf(
-        // Nhất Phẩm (giới hạn Phàm Nhân)
+        // Nhất Phẩm (1 dòng chỉ số)
         MartialArtDef(
             id = "vk_bat_doan_cam",
             name = "Bát Đoạn Cẩm",
@@ -513,7 +629,7 @@ object GameCatalog {
             priceCopper = 0L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 2.0,
-            statBonus = StatBlock(lucDao = 1, thePhach = 2),
+            statBonus = StatBlock(thePhach = 3),
             hpRegenBonus = 0.02,
             description = "Tâm pháp nhập môn Thanh Vân Võ Quán (Nhất Phẩm), điều hòa gân cốt và khai mở tầng Khí Huyết.",
             isSectStarter = true
@@ -526,7 +642,7 @@ object GameCatalog {
             priceCopper = 600L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 3.8,
-            statBonus = StatBlock(thePhach = 1, canCo = 2),
+            statBonus = StatBlock(canCo = 3),
             staminaRegenBonus = 0.02,
             description = "Công pháp nhập môn sơ cấp giúp ổn định nhịp thở và tụ Khí Huyết."
         ),
@@ -538,7 +654,7 @@ object GameCatalog {
             priceCopper = 1_100L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 4.4,
-            statBonus = StatBlock(thePhach = 2, canCo = 2),
+            statBonus = StatBlock(thePhach = 4),
             hpRegenBonus = 0.02,
             description = "Tâm pháp Nhất Phẩm giữ tâm tĩnh lặng, tăng lượng Khí Huyết hấp thu mỗi chu thiên."
         ),
@@ -550,10 +666,10 @@ object GameCatalog {
             priceCopper = 850L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 2.4,
-            statBonus = StatBlock(lucDao = 2, thanPhap = 1),
+            statBonus = StatBlock(lucDao = 3),
             description = "Quyền pháp dân gian đánh chắc từng bộ vị, rèn gân cốt Phàm Nhân."
         ),
-        // Nhị Phẩm (hỗ trợ đột phá & tu luyện tới Minh Kình)
+        // Nhị Phẩm (1 dòng chỉ số)
         MartialArtDef(
             id = "cp_duong_sinh_quyet",
             name = "Thanh Phong Thổ Nạp Quyết",
@@ -562,7 +678,7 @@ object GameCatalog {
             priceCopper = 2_000L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 5.5,
-            statBonus = StatBlock(thePhach = 2, canCo = 2),
+            statBonus = StatBlock(canCo = 4),
             staminaRegenBonus = 0.03,
             description = "Tâm pháp hít thở cơ bản giúp tụ khí huyết và đột phá lên Minh Kình."
         ),
@@ -574,7 +690,7 @@ object GameCatalog {
             priceCopper = 3_200L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 6.2,
-            statBonus = StatBlock(thePhach = 5, canCo = 2),
+            statBonus = StatBlock(thePhach = 7),
             hpRegenBonus = 0.03,
             description = "Luyện hóa khí huyết tuần hoàn tứ chi, trợ lực tiến nhập Minh Kình."
         ),
@@ -586,8 +702,8 @@ object GameCatalog {
             priceCopper = 3_500L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 3.2,
-            statBonus = StatBlock(lucDao = 3, thanPhap = 2),
-            description = "Quyền pháp cương mãnh lưu truyền rộng rãi, tăng mạnh sức mạnh và nén huyết."
+            statBonus = StatBlock(lucDao = 5),
+            description = "Quyền pháp cương mãnh lưu truyền rộng rãi, tăng mạnh Lực Đạo và nén huyết."
         ),
         MartialArtDef(
             id = "vk_thanh_phong_cuoc",
@@ -599,9 +715,9 @@ object GameCatalog {
             baseCycleYield = 3.5,
             statBonus = StatBlock(thanPhap = 6),
             staminaRegenBonus = 0.02,
-            description = "Cước pháp linh hoạt nhanh nhẹn, chuyên cường hóa thân pháp."
+            description = "Cước pháp linh hoạt nhanh nhẹn, chuyên cường hóa Thân Pháp."
         ),
-        // Tam Phẩm (hỗ trợ tối đa Minh Kình)
+        // Tam Phẩm (1 dòng chỉ số)
         MartialArtDef(
             id = "cp_cuong_thach_cong",
             name = "Cương Thạch Luyện Kình Công",
@@ -610,9 +726,9 @@ object GameCatalog {
             priceCopper = 6_500L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 7.4,
-            statBonus = StatBlock(lucDao = 4, thePhach = 5),
+            statBonus = StatBlock(thePhach = 9),
             hpRegenBonus = 0.04,
-            description = "Công pháp Tam Phẩm chuyên rèn gân cốt đả thông Minh Kình."
+            description = "Công pháp Tam Phẩm chuyên rèn Thể Phách đả thông Minh Kình."
         ),
         MartialArtDef(
             id = "cp_bach_luyen_kinh",
@@ -622,10 +738,10 @@ object GameCatalog {
             priceCopper = 8_200L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 8.4,
-            statBonus = StatBlock(thePhach = 6, canCo = 5),
+            statBonus = StatBlock(canCo = 11),
             hpRegenBonus = 0.04,
             staminaRegenBonus = 0.04,
-            description = "Tôi luyện thể phách và nội tức, tụ Nội Kình nhanh chóng."
+            description = "Tôi luyện Căn Cơ và nội tức, tụ Nội Kình nhanh chóng."
         ),
         MartialArtDef(
             id = "vk_toai_thach_chuong",
@@ -646,10 +762,10 @@ object GameCatalog {
             priceCopper = 9_500L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 4.8,
-            statBonus = StatBlock(lucDao = 6, thePhach = 4),
+            statBonus = StatBlock(lucDao = 10),
             description = "Quyền thế như hổ xuống núi, chấn động kình lực ngoại da."
         ),
-        // Tứ Phẩm (hỗ trợ tối đa Ám Kình)
+        // Tứ Phẩm (2 dòng chỉ số)
         MartialArtDef(
             id = "cp_huyen_ngoc_cong",
             name = "Huyền Ngọc Dưỡng Khí Công",
@@ -707,9 +823,9 @@ object GameCatalog {
             priceCopper = 22_000L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 4.6,
-            statBonus = StatBlock(thePhach = 12),
+            statBonus = StatBlock(thePhach = 9, canCo = 4),
             hpRegenBonus = 0.08,
-            description = "Hoành luyện ngoại công hộ thể, chuyên cường hóa Thể Phách và hồi phục."
+            description = "Hoành luyện ngoại công hộ thể, cường hóa Thể Phách & Căn Cơ."
         ),
         MartialArtDef(
             id = "vk_toai_phong_kiem",
@@ -722,7 +838,7 @@ object GameCatalog {
             statBonus = StatBlock(lucDao = 11, thanPhap = 11),
             description = "Kiếm ảnh phân tách kình phong, phát huy Lực Đạo & Thân Pháp ở Ám Kình."
         ),
-        // Ngũ Phẩm (hỗ trợ tối đa Tông Sư)
+        // Ngũ Phẩm (2 dòng chỉ số)
         MartialArtDef(
             id = "cp_bich_hai_trieu_sinh",
             name = "Bích Hải Triều Sinh Quyết",
@@ -770,9 +886,9 @@ object GameCatalog {
             priceCopper = 58_000L,
             minRealm = MajorRealm.AM_KINH,
             baseCycleYield = 9.5,
-            statBonus = StatBlock(thanPhap = 22),
+            statBonus = StatBlock(thanPhap = 16, ngoTinh = 7),
             staminaRegenBonus = 0.12,
-            description = "Thân pháp khinh công thượng thừa, tập trung tuyệt đối vào Thân Pháp."
+            description = "Thân pháp khinh công thượng thừa, cường hóa Thân Pháp & Ngộ Tính."
         ),
         MartialArtDef(
             id = "vk_huyen_am_chi",
@@ -797,7 +913,7 @@ object GameCatalog {
             hpRegenBonus = 0.10,
             description = "Thương pháp xoay chuyển bát phương, kết hợp Lực Đạo & Thể Phách."
         ),
-        // Lục Phẩm (hỗ trợ tối đa Đại Tông Sư)
+        // Lục Phẩm (2 dòng chỉ số)
         MartialArtDef(
             id = "cp_thai_cuc_hoa_kinh",
             name = "Thái Cực Hóa Kình Kinh",
@@ -832,8 +948,8 @@ object GameCatalog {
             priceCopper = 220_000L,
             minRealm = MajorRealm.TONG_SU,
             baseCycleYield = 18.0,
-            statBonus = StatBlock(lucDao = 54),
-            description = "Chưởng phong chấn nát không trung, dồn toàn lực vào Lực Đạo."
+            statBonus = StatBlock(lucDao = 38, thePhach = 18),
+            description = "Chưởng phong chấn nát không trung, dồn Lực Đạo & Thể Phách."
         ),
         MartialArtDef(
             id = "vk_thap_phuong_tram",
@@ -846,7 +962,7 @@ object GameCatalog {
             statBonus = StatBlock(lucDao = 44, thanPhap = 32),
             description = "Đao khí hoành tảo thiên quân, sắc bén về Lực Đạo & Thân Pháp."
         ),
-        // Thất Phẩm (hỗ trợ tối đa Hậu Thiên)
+        // Thất Phẩm (3 dòng chỉ số)
         MartialArtDef(
             id = "cp_thien_canh_dia_sat",
             name = "Thiên Cương Địa Sát Quyết",
@@ -855,10 +971,10 @@ object GameCatalog {
             priceCopper = 580_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 56.0,
-            statBonus = StatBlock(lucDao = 62, thePhach = 64),
+            statBonus = StatBlock(lucDao = 45, thePhach = 48, canCo = 38),
             hpRegenBonus = 0.46,
             staminaRegenBonus = 0.42,
-            description = "Hợp nhất thiên cương địa sát, đẩy Lực Đạo & Thể Phách lên đỉnh Hậu Thiên."
+            description = "Hợp nhất thiên cương địa sát, đẩy Lực Đạo, Thể Phách & Căn Cơ lên đỉnh Hậu Thiên."
         ),
         MartialArtDef(
             id = "vk_dia_long_chuan_quyen",
@@ -868,11 +984,11 @@ object GameCatalog {
             priceCopper = 490_000L,
             minRealm = MajorRealm.HAU_THIEN,
             baseCycleYield = 30.0,
-            statBonus = StatBlock(lucDao = 48, thePhach = 42),
+            statBonus = StatBlock(lucDao = 36, thePhach = 32, thanPhap = 24),
             hpRegenBonus = 0.25,
             description = "Quyền kình chấn động sơn xuyên, chuyên dùng ở cảnh giới Hậu Thiên."
         ),
-        // Bát Phẩm (hỗ trợ tối đa Hậu Thiên Đỉnh Phong)
+        // Bát Phẩm (3 dòng chỉ số)
         MartialArtDef(
             id = "cp_thai_co_hon_don",
             name = "Thái Cổ Hỗn Độn Kinh",
@@ -881,10 +997,10 @@ object GameCatalog {
             priceCopper = 920_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 68.0,
-            statBonus = StatBlock(canCo = 88, ngoTinh = 78),
+            statBonus = StatBlock(canCo = 64, ngoTinh = 58, thePhach = 48),
             hpRegenBonus = 0.62,
             staminaRegenBonus = 0.62,
-            description = "Thần công thượng cổ Bát Phẩm khai mở cực hạn Căn Cơ & Ngộ Tính tới Hậu Thiên."
+            description = "Thần công thượng cổ Bát Phẩm khai mở Căn Cơ, Ngộ Tính & Thể Phách tới Hậu Thiên."
         ),
         MartialArtDef(
             id = "vk_thien_ngoai_phi_tien",
@@ -894,10 +1010,10 @@ object GameCatalog {
             priceCopper = 950_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 40.0,
-            statBonus = StatBlock(thanPhap = 78, ngoTinh = 58),
-            description = "Nhất kiếm xé mây xanh, chuyên luyện Thân Pháp và Ngộ Tính cực hạn."
+            statBonus = StatBlock(thanPhap = 58, ngoTinh = 44, lucDao = 38),
+            description = "Nhất kiếm xé mây xanh, chuyên luyện Thân Pháp, Ngộ Tính & Lực Đạo cực hạn."
         ),
-        // Cửu Phẩm (hỗ trợ tối đa Tiên Thiên)
+        // Cửu Phẩm (3 dòng chỉ số)
         MartialArtDef(
             id = "cp_cuu_tieu_thap_tuyet",
             name = "Cửu Tiêu Thập Tuyệt Chân Kinh",
@@ -906,10 +1022,10 @@ object GameCatalog {
             priceCopper = 1_200_000L, // 1 Vàng 200 Bạc
             minRealm = MajorRealm.HAU_THIEN,
             baseCycleYield = 82.0,
-            statBonus = StatBlock(canCo = 104, ngoTinh = 98),
+            statBonus = StatBlock(canCo = 78, ngoTinh = 72, thePhach = 56),
             hpRegenBonus = 0.75,
             staminaRegenBonus = 0.75,
-            description = "Trấn thế kỳ thư Cửu Phẩm tụ Chân Khí Tiên Thiên, tăng mạnh Căn Cơ & Ngộ Tính."
+            description = "Trấn thế kỳ thư Cửu Phẩm tụ Chân Khí Tiên Thiên, tăng mạnh Căn Cơ, Ngộ Tính & Thể Phách."
         ),
         MartialArtDef(
             id = "cp_van_co_thanh_thanh",
@@ -919,7 +1035,7 @@ object GameCatalog {
             priceCopper = 1_650_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             baseCycleYield = 98.0,
-            statBonus = StatBlock(thePhach = 128, canCo = 110),
+            statBonus = StatBlock(thePhach = 92, canCo = 82, ngoTinh = 68),
             hpRegenBonus = 0.95,
             staminaRegenBonus = 0.95,
             description = "Đạo quyết Cửu Phẩm bồi dưỡng Thể Phách trường sinh và Chân Khí vô tận."
@@ -932,11 +1048,11 @@ object GameCatalog {
             priceCopper = 1_500_000L,
             minRealm = MajorRealm.HAU_THIEN,
             baseCycleYield = 52.0,
-            statBonus = StatBlock(lucDao = 88, thanPhap = 80),
+            statBonus = StatBlock(lucDao = 66, thanPhap = 60, ngoTinh = 46),
             hpRegenBonus = 0.45,
-            description = "Thập thức kiếm ý vô song bậc Cửu Phẩm, tập trung Lực Đạo & Thân Pháp đỉnh cao."
+            description = "Thập thức kiếm ý vô song bậc Cửu Phẩm, hội tụ Lực Đạo, Thân Pháp & Ngộ Tính."
         ),
-        // Thập Tuyệt (bậc 10 tối thượng)
+        // Thập Tuyệt (4–5 dòng chỉ số)
         MartialArtDef(
             id = "vk_thien_loi_cuu_phap",
             name = "Cửu Tiêu Thần Lôi Chỉ",
@@ -945,11 +1061,11 @@ object GameCatalog {
             priceCopper = 1_850_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             baseCycleYield = 62.0,
-            statBonus = StatBlock(lucDao = 104, thanPhap = 94),
+            statBonus = StatBlock(lucDao = 68, thanPhap = 62, thePhach = 44, ngoTinh = 36),
             staminaRegenBonus = 0.55,
             description = "Dẫn cửu thiên thần lôi tụ nơi đầu ngón tay, tuyệt kỹ Thập Tuyệt đỉnh cao Tiên Thiên."
         ),
-        // ==================== BÍ THUẬT (2 Ô HỖ TRỢ ĐẶC BIỆT) ====================
+        // ==================== BÍ THUẬT (1–10 PHẨM) ====================
         MartialArtDef(
             id = "bt_tuc_tinh_phap",
             name = "Tức Tĩnh Quy Nguyên Bí Thuật",
@@ -958,7 +1074,7 @@ object GameCatalog {
             priceCopper = 3_800L,
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 2.6,
-            statBonus = StatBlock(canCo = 3, ngoTinh = 2),
+            statBonus = StatBlock(canCo = 5),
             hpRegenBonus = 0.04,
             staminaRegenBonus = 0.04,
             description = "Bí thuật điều tức hộ tâm giúp ổn định nhịp thở và hồi phục gân cốt."
@@ -995,9 +1111,9 @@ object GameCatalog {
             priceCopper = 640_000L,
             minRealm = MajorRealm.HAU_THIEN,
             baseCycleYield = 38.0,
-            statBonus = StatBlock(thanPhap = 46, ngoTinh = 44),
+            statBonus = StatBlock(thanPhap = 34, ngoTinh = 32, canCo = 28),
             staminaRegenBonus = 0.45,
-            description = "Bí thuật ẩn tàng khí tức đạt cảnh giới thân pháp quỷ mị."
+            description = "Bí thuật ẩn tàng khí tức đạt cảnh giới Thân Pháp, Ngộ Tính & Căn Cơ quỷ mị."
         ),
         MartialArtDef(
             id = "bt_thap_tuyet_vo_hinh",
@@ -1007,7 +1123,7 @@ object GameCatalog {
             priceCopper = 2_200_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             baseCycleYield = 85.0,
-            statBonus = StatBlock(ngoTinh = 95, canCo = 95),
+            statBonus = StatBlock(lucDao = 38, thanPhap = 44, thePhach = 40, ngoTinh = 52, canCo = 52),
             hpRegenBonus = 0.85,
             staminaRegenBonus = 0.85,
             description = "Bí thuật tối thượng bậc Thập Tuyệt, dung hợp vạn pháp quy nhất.",
@@ -1022,13 +1138,13 @@ object GameCatalog {
             priceCopper = 8_500_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             baseCycleYield = 145.0,
-            statBonus = StatBlock(canCo = 140, ngoTinh = 135),
+            statBonus = StatBlock(lucDao = 54, thanPhap = 52, thePhach = 64, ngoTinh = 74, canCo = 78),
             hpRegenBonus = 1.25,
             staminaRegenBonus = 1.25,
             description = "Tiên kinh tầng 10 Cấm Địa: chuyển hóa Chân Khí Tiên Thiên thành Linh Lực Luyện Khí.",
             libraryFloor = 10,
             isTuTienManual = true,
-            requiredSubRealm = SubRealm.DINH_PHONG
+            requiredSubRealm = SubRealm.TRONG_9
         ),
         MartialArtDef(
             id = "cp_tu_tien_truc_co",
@@ -1038,13 +1154,13 @@ object GameCatalog {
             priceCopper = 18_000_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             baseCycleYield = 210.0,
-            statBonus = StatBlock(thePhach = 175, canCo = 175),
+            statBonus = StatBlock(lucDao = 66, thanPhap = 64, thePhach = 88, ngoTinh = 76, canCo = 90),
             hpRegenBonus = 1.85,
             staminaRegenBonus = 1.65,
             description = "Truyền thừa Cấm Địa đúc Đạo Cơ bất hủ, đặt nền móng bước vào Trúc Cơ Tiên Đồ.",
             libraryFloor = 10,
             isTuTienManual = true,
-            requiredSubRealm = SubRealm.THAP_TUYET
+            requiredSubRealm = SubRealm.TRONG_10
         ),
         MartialArtDef(
             id = "bt_tu_tien_linh_hai",
@@ -1054,13 +1170,13 @@ object GameCatalog {
             priceCopper = 12_000_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             baseCycleYield = 160.0,
-            statBonus = StatBlock(thanPhap = 150, ngoTinh = 150),
+            statBonus = StatBlock(thanPhap = 78, thePhach = 62, ngoTinh = 84, canCo = 80),
             hpRegenBonus = 1.40,
             staminaRegenBonus = 1.55,
             description = "Bí thuật Tu Tiên sơ cấp dẫn thiên địa linh khí tụ về thức hải.",
             libraryFloor = 10,
             isTuTienManual = true,
-            requiredSubRealm = SubRealm.DINH_PHONG
+            requiredSubRealm = SubRealm.TRONG_9
         )
     )
 
@@ -1172,19 +1288,6 @@ object GameCatalog {
         )
     )
 
-    fun thamNgoCost(rarity: ItemRarity): Long = when (rarity) {
-        ItemRarity.NHAT_PHAM -> 500L
-        ItemRarity.NHI_PHAM -> 1_100L
-        ItemRarity.TAM_PHAM -> 2_200L
-        ItemRarity.TU_PHAM -> 4_500L
-        ItemRarity.NGU_PHAM -> 8_800L
-        ItemRarity.LUC_PHAM -> 16_000L
-        ItemRarity.THAT_PHAM -> 28_000L
-        ItemRarity.BAT_PHAM -> 46_000L
-        ItemRarity.CUU_PHAM -> 72_000L
-        ItemRarity.THAP_TUYET -> 120_000L
-    }
-
     // ==================== ĐAN DƯỢC & THUỐC (ĐỦ MỌI CẤP CẢNH GIỚI) ====================
     val consumables: List<ConsumableDef> = listOf(
         // Hồi phục Sinh Lực / Thể Lực các bậc
@@ -1237,15 +1340,15 @@ object GameCatalog {
             minRealm = MajorRealm.HAU_THIEN
         ),
 
-        // Đan Khí Huyết & Phá Cảnh (Phàm Nhân -> Minh Kình)
+        // Đan Khí Huyết & Phá Cảnh (tăng lượng tu vi ít theo GDD v2.0)
         ConsumableDef(
             id = "pill_khi_huyet_so",
             name = "Tráng Cốt Khí Huyết Đan",
             rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_800L,
             targetResource = RealmResourceType.QI_BLOOD,
-            resourceGain = 45.0,
-            description = "Nén thêm +45 Khí Huyết (hiệu lực đến cực hạn 999 cho Phàm Nhân).",
+            resourceGain = 12.0,
+            description = "Bổ sung nhẹ +12 Khí Huyết (tối đa 999 cho Phàm Trần).",
             minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
@@ -1254,9 +1357,9 @@ object GameCatalog {
             rarity = ItemRarity.NHI_PHAM,
             priceCopper = 7_200L,
             targetResource = RealmResourceType.QI_BLOOD,
-            resourceGain = 180.0,
+            resourceGain = 35.0,
             hpRestore = 60.0,
-            description = "Linh đan thượng hạng nén +180 Khí Huyết một lần dùng.",
+            description = "Linh đan Nhị Phẩm bổ sung +35 Khí Huyết và hồi 60 Sinh Lực.",
             minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
@@ -1265,10 +1368,10 @@ object GameCatalog {
             rarity = ItemRarity.TAM_PHAM,
             priceCopper = 14_000L,
             targetResource = RealmResourceType.QI_BLOOD,
-            resourceGain = 400.0,
+            resourceGain = 80.0,
             hpRestore = 100.0,
             staminaRestore = 80.0,
-            description = "Phá Cảnh Đan sơ cấp giúp Phàm Nhân nhanh chóng đạt 999 Khí Huyết tiến vào Minh Kình.",
+            description = "Linh đan Tam Phẩm bổ trợ +80 Khí Huyết và hồi phục kinh mạch.",
             minRealm = MajorRealm.PHAM_TRAN
         ),
 
@@ -1279,8 +1382,8 @@ object GameCatalog {
             rarity = ItemRarity.NHI_PHAM,
             priceCopper = 6_500L,
             targetResource = RealmResourceType.INTERNAL_FORCE,
-            resourceGain = 32.0,
-            description = "Bồi bổ +32 Nội Kình cho võ giả Minh Kình và Ám Kình.",
+            resourceGain = 10.0,
+            description = "Bồi bổ nhẹ +10 Nội Kình cho võ giả Minh Kình và Ám Kình.",
             minRealm = MajorRealm.MINH_KINH
         ),
         ConsumableDef(
@@ -1289,10 +1392,10 @@ object GameCatalog {
             rarity = ItemRarity.TU_PHAM,
             priceCopper = 22_000L,
             targetResource = RealmResourceType.INTERNAL_FORCE,
-            resourceGain = 140.0,
+            resourceGain = 45.0,
             hpRestore = 250.0,
             staminaRestore = 150.0,
-            description = "Phá Cảnh Đan chuyên dụng tăng +140 Nội Kình, trợ lực đột phá qua Ám Kình.",
+            description = "Phá Cảnh Đan hộ tâm (tăng +45 Nội Kình), điều kiện phá hạn Minh Kình Thập Tuyệt.",
             minRealm = MajorRealm.AM_KINH
         ),
 
@@ -1303,8 +1406,8 @@ object GameCatalog {
             rarity = ItemRarity.TU_PHAM,
             priceCopper = 35_000L,
             targetResource = RealmResourceType.TRANSFORM_FORCE,
-            resourceGain = 140.0,
-            description = "Ngưng tụ +140 Hóa Kình cho Tông Sư và Đại Tông Sư.",
+            resourceGain = 45.0,
+            description = "Ngưng tụ nhẹ +45 Hóa Kình cho Tông Sư và Đại Tông Sư.",
             minRealm = MajorRealm.TONG_SU
         ),
         ConsumableDef(
@@ -1313,10 +1416,10 @@ object GameCatalog {
             rarity = ItemRarity.LUC_PHAM,
             priceCopper = 95_000L,
             targetResource = RealmResourceType.TRANSFORM_FORCE,
-            resourceGain = 480.0,
+            resourceGain = 140.0,
             hpRestore = 600.0,
             staminaRestore = 250.0,
-            description = "Phá Cảnh Đan cao cấp tăng +480 Hóa Kình, đột phá bình cảnh Đại Tông Sư.",
+            description = "Phá Cảnh Đan hộ tâm (tăng +140 Hóa Kình), điều kiện phá hạn Tông Sư Thập Tuyệt.",
             minRealm = MajorRealm.DAI_TONG_SU
         ),
 
@@ -1327,10 +1430,10 @@ object GameCatalog {
             rarity = ItemRarity.THAT_PHAM,
             priceCopper = 160_000L,
             targetResource = RealmResourceType.TRUE_QI,
-            resourceGain = 420.0,
+            resourceGain = 120.0,
             hpRestore = 800.0,
             staminaRestore = 300.0,
-            description = "Kỳ đan chứa thiên địa tinh hoa, tăng +420 Chân Khí.",
+            description = "Kỳ đan chứa thiên địa tinh hoa, bồi bổ nhẹ +120 Chân Khí.",
             minRealm = MajorRealm.HAU_THIEN
         ),
         ConsumableDef(
@@ -1339,10 +1442,10 @@ object GameCatalog {
             rarity = ItemRarity.CUU_PHAM,
             priceCopper = 420_000L,
             targetResource = RealmResourceType.TRUE_QI,
-            resourceGain = 1_350.0,
+            resourceGain = 400.0,
             hpRestore = 2_200.0,
             staminaRestore = 650.0,
-            description = "Thần đan Cửu Phẩm tăng +1350 Chân Khí, hộ tâm đột phá Tiên Thiên Viên Mãn.",
+            description = "Thần đan Cửu Phẩm bồi bổ +400 Chân Khí, hộ tâm phá hạn Tiên Thiên Thập Tuyệt.",
             minRealm = MajorRealm.TIEN_THIEN
         ),
 
@@ -1352,8 +1455,8 @@ object GameCatalog {
             name = "Dịch Cân Tẩy Tủy Tán",
             rarity = ItemRarity.NHI_PHAM,
             priceCopper = 3_200L,
-            statTemperAll = 1,
-            description = "Tăng +1 vĩnh viễn Ngũ Đại Căn Cốt (không vượt trần cảnh giới hiện tại).",
+            statTemperAll = 1.0,
+            description = "Tăng +1.0 vĩnh viễn Ngũ Đại Căn Cốt (không vượt trần cảnh giới hiện tại).",
             minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
@@ -1361,9 +1464,9 @@ object GameCatalog {
             name = "Tẩy Tủy Kim Đan",
             rarity = ItemRarity.NGU_PHAM,
             priceCopper = 18_000L,
-            statTemperAll = 3,
+            statTemperAll = 3.0,
             hpRestore = 200.0,
-            description = "Tẩy tủy phạt mao, tăng +3 vĩnh viễn toàn bộ 5 chỉ số căn cốt.",
+            description = "Tẩy tủy phạt mao, tăng +3.0 vĩnh viễn toàn bộ 5 chỉ số căn cốt.",
             minRealm = MajorRealm.AM_KINH
         ),
         ConsumableDef(
@@ -1371,10 +1474,10 @@ object GameCatalog {
             name = "Thiên Địa Tạo Hóa Tẩy Tủy Đan",
             rarity = ItemRarity.LUC_PHAM,
             priceCopper = 75_000L,
-            statTemperAll = 6,
+            statTemperAll = 6.0,
             hpRestore = 600.0,
             staminaRestore = 250.0,
-            description = "Linh đan Lục Phẩm tăng +6 vĩnh viễn Ngũ Đại Căn Cốt.",
+            description = "Linh đan Lục Phẩm tăng +6.0 vĩnh viễn Ngũ Đại Căn Cốt.",
             minRealm = MajorRealm.DAI_TONG_SU
         ),
         ConsumableDef(
@@ -1382,10 +1485,10 @@ object GameCatalog {
             name = "Cửu Tiêu Căn Cốt Thần Đan",
             rarity = ItemRarity.CUU_PHAM,
             priceCopper = 240_000L,
-            statTemperAll = 12,
+            statTemperAll = 12.0,
             hpRestore = 1_500.0,
             staminaRestore = 500.0,
-            description = "Thần đan Tiên Thiên tăng +12 vĩnh viễn Ngũ Đại Căn Cốt.",
+            description = "Thần đan Tiên Thiên tăng +12.0 vĩnh viễn Ngũ Đại Căn Cốt.",
             minRealm = MajorRealm.HAU_THIEN
         ),
         ConsumableDef(
@@ -1393,9 +1496,9 @@ object GameCatalog {
             name = "Thanh Tâm Ngộ Võ Trà",
             rarity = ItemRarity.TU_PHAM,
             priceCopper = 9_000L,
-            masteryXpBoost = 95.0,
+            masteryXpBoost = 1_000.0,
             staminaRestore = 40.0,
-            description = "Tăng +95 độ thuần thục cho tất cả Công Pháp, Võ Kỹ & Bí Thuật đang gắn.",
+            description = "Tăng +1.000 EXP thuần thục cho bí tịch đang treo trên Đài Tự Động.",
             minRealm = MajorRealm.MINH_KINH
         ),
         ConsumableDef(
@@ -1403,9 +1506,9 @@ object GameCatalog {
             name = "Hỗn Nguyên Ngộ Đạo Đan",
             rarity = ItemRarity.BAT_PHAM,
             priceCopper = 85_000L,
-            masteryXpBoost = 320.0,
+            masteryXpBoost = 5_000_000.0,
             staminaRestore = 200.0,
-            description = "Tăng +320 độ thuần thục cho bí tịch đang gắn, tăng tốc đạt Viên Mãn.",
+            description = "Tăng +5.000.000 EXP thuần thục cho bí tịch đang treo trên Đài Tự Động.",
             minRealm = MajorRealm.TONG_SU
         ),
 
@@ -2762,245 +2865,58 @@ object GameCatalog {
         )
     )
 
-    // ==================== NHIỆM VỤ THÔN & GIANG HỒ (ĐỦ 7 CẢNH GIỚI) ====================
+    // ==================== HỆ THỐNG 5 NGHỀ TẠI THÔN (1-1 VỚI NGŨ ĐẠI CĂN CỐT) ====================
+    // Chỉ thưởng duy nhất 3 thứ: Tiền công + Điểm Căn Cốt tương ứng + EXP nghề (không rơi vật phẩm/hạt giống/danh vọng)
     val villageJobs: List<VillageJobDef> = listOf(
-        // 1. Phàm Nhân
         VillageJobDef(
-            id = "job_water",
-            name = "Dẫn Thủy Nhập Thôn",
+            id = "job_luc_dao",
+            name = "Đốn Củi Rèn Cánh Tay",
+            statType = RootStatType.LUC_DAO,
             durationSeconds = 5.0,
-            staminaCost = 6.0,
-            rewardCopper = 120L,
-            minRealm = MajorRealm.PHAM_TRAN,
-            statFocus = "Thể Phách",
-            temperChance = 0.16,
-            description = "Gánh nước giếng Thanh Khê cho các hộ quanh thôn, công nhọc rèn sức bền."
+            staminaCost = 8.0,
+            rewardCopper = 180L,
+            description = "Bổ củi khô và vác gỗ cho lò rèn Thanh Khê, chuyên rèn Lực Đạo và kiếm tiền công.",
+            satietyCost = 1.5
         ),
         VillageJobDef(
-            id = "job_wood",
-            name = "Phá Sài Rèn Lực",
+            id = "job_than_phap",
+            name = "Truyền Tin & Tuần Đêm",
+            statType = RootStatType.THAN_PHAP,
+            durationSeconds = 5.0,
+            staminaCost = 8.0,
+            rewardCopper = 190L,
+            description = "Chạy tin gấp qua đèo núi và tuần đêm quanh thôn, chuyên rèn Thân Pháp.",
+            satietyCost = 1.5
+        ),
+        VillageJobDef(
+            id = "job_the_phach",
+            name = "Gánh Nước & Đắp Đê",
+            statType = RootStatType.THE_PHACH,
+            durationSeconds = 6.0,
+            staminaCost = 9.0,
+            rewardCopper = 210L,
+            description = "Gánh nước giếng và khuân đá đắp đê đầu thôn, chuyên rèn Thể Phách bền bỉ.",
+            satietyCost = 1.8
+        ),
+        VillageJobDef(
+            id = "job_ngo_tinh",
+            name = "Chép Kinh & Biện Dược",
+            statType = RootStatType.NGO_TINH,
+            durationSeconds = 6.0,
+            staminaCost = 8.0,
+            rewardCopper = 220L,
+            description = "Sao chép cổ tịch và phân loại dược thảo cho thư phòng thôn, chuyên rèn Ngộ Tính.",
+            satietyCost = 1.5
+        ),
+        VillageJobDef(
+            id = "job_can_co",
+            name = "Thủ Lò & Điều Tức",
+            statType = RootStatType.CAN_CO,
             durationSeconds = 7.0,
             staminaCost = 10.0,
-            rewardCopper = 280L,
-            minRealm = MajorRealm.PHAM_TRAN,
-            statFocus = "Lực Đạo",
-            temperChance = 0.22,
-            description = "Bổ củi khô cho lò rèn thôn, rèn lực cổ tay vững chãi."
-        ),
-        VillageJobDef(
-            id = "job_grain",
-            name = "Vận Lương Nhập Thương",
-            durationSeconds = 11.0,
-            staminaCost = 14.0,
-            rewardCopper = 650L,
-            minRealm = MajorRealm.PHAM_TRAN,
-            statFocus = "Lực Đạo",
-            temperChance = 0.26,
-            description = "Khuân thóc lúa lên xe ngựa vào kho huyện, tiền công ổn định.",
-            rewardConsumableId = "pill_kim_sang",
-            rewardConsumableQty = 1
-        ),
-        VillageJobDef(
-            id = "job_herbs",
-            name = "Thái Dược Thanh Sơn",
-            durationSeconds = 15.0,
-            staminaCost = 18.0,
-            rewardCopper = 1_300L,
-            minRealm = MajorRealm.PHAM_TRAN,
-            statFocus = "Ngộ Tính",
-            temperChance = 0.30,
-            description = "Lên sườn núi hái thảo dược hoang giao cho dược đường huyện trấn.",
-            rewardSeedId = "seed_blood_grass",
-            rewardSeedQty = 1
-        ),
-        VillageJobDef(
-            id = "job_patrol",
-            name = "Tuần Đêm Bảo Thôn",
-            durationSeconds = 19.0,
-            staminaCost = 24.0,
-            rewardCopper = 2_600L,
-            minRealm = MajorRealm.PHAM_TRAN,
-            statFocus = "Thân Pháp",
-            temperChance = 0.35,
-            description = "Canh gác cổng thôn ban đêm, xua đuổi sơn tặc lẻ tẻ.",
-            rewardConsumableId = "pill_hoi_luc",
-            rewardConsumableQty = 1
-        ),
-        // 2. Minh Kình
-        VillageJobDef(
-            id = "job_escort",
-            name = "Hộ Tống Thương Đội",
-            durationSeconds = 20.0,
-            staminaCost = 28.0,
-            rewardCopper = 12_000L,
-            minRealm = MajorRealm.MINH_KINH,
-            statFocus = "Căn Cơ",
-            temperChance = 0.45,
-            description = "Bảo kê xe hàng vượt đèo sang phủ kế bên, thù lao hậu hĩnh.",
-            rewardConsumableId = "pill_khi_huyet_so",
-            rewardConsumableQty = 1
-        ),
-        VillageJobDef(
-            id = "job_bandit_camp",
-            name = "Tiễu Phỉ Thanh Sơn Trại",
-            durationSeconds = 24.0,
-            staminaCost = 34.0,
-            rewardCopper = 22_000L,
-            minRealm = MajorRealm.MINH_KINH,
-            statFocus = "Lực Đạo",
-            temperChance = 0.48,
-            description = "Phối hợp quan phủ dẹp loạn thảo khấu Thanh Sơn, thưởng bạc và linh đan.",
-            rewardConsumableId = "pill_tieu_hoan_dan",
-            rewardConsumableQty = 1,
-            rewardSeedId = "seed_jade_tea",
-            rewardSeedQty = 1
-        ),
-        // 3. Ám Kình
-        VillageJobDef(
-            id = "job_beast_forest",
-            name = "Tiễu Trừ Yêu Thú Hắc Lâm",
-            durationSeconds = 28.0,
-            staminaCost = 42.0,
-            rewardCopper = 48_000L,
-            minRealm = MajorRealm.AM_KINH,
-            statFocus = "Thân Pháp",
-            temperChance = 0.52,
-            description = "Săn giết dã thú nhiễm yêu khí quấy phá vùng phụ cận Thanh Khê.",
-            rewardConsumableId = "pill_tu_kinh",
-            rewardConsumableQty = 2
-        ),
-        VillageJobDef(
-            id = "job_secret_courier",
-            name = "Áp Giải Mật Hàm Phủ Thành",
-            durationSeconds = 32.0,
-            staminaCost = 48.0,
-            rewardCopper = 75_000L,
-            minRealm = MajorRealm.AM_KINH,
-            statFocus = "Ngộ Tính",
-            temperChance = 0.55,
-            description = "Hộ tống mật thư của tổng đà giữa vòng vây thích khách.",
-            rewardConsumableId = "pill_tay_tuy",
-            rewardConsumableQty = 1,
-            rewardSeedId = "seed_lingzhi",
-            rewardSeedQty = 1
-        ),
-        // 4. Tông Sư
-        VillageJobDef(
-            id = "job_demon_cave",
-            name = "Thanh Tẩy Hang Yêu Lang",
-            durationSeconds = 36.0,
-            staminaCost = 58.0,
-            rewardCopper = 150_000L,
-            minRealm = MajorRealm.TONG_SU,
-            statFocus = "Lực Đạo",
-            temperChance = 0.60,
-            description = "Dẫn đầu võ giả tiêu diệt đàn yêu lang thành tinh trong hẻm núi.",
-            rewardConsumableId = "pill_hoa_kinh",
-            rewardConsumableQty = 1
-        ),
-        VillageJobDef(
-            id = "job_sect_envoy",
-            name = "Hộ Pháp Thương Hội Liên Châu",
-            durationSeconds = 40.0,
-            staminaCost = 66.0,
-            rewardCopper = 220_000L,
-            minRealm = MajorRealm.TONG_SU,
-            statFocus = "Thể Phách",
-            temperChance = 0.62,
-            description = "Tọa trấn bảo tiêu cho chuyến hàng trân bảo liên châu.",
-            rewardConsumableId = "pill_ngo_dao",
-            rewardConsumableQty = 1,
-            rewardSeedId = "seed_chu_qua",
-            rewardSeedQty = 1
-        ),
-        // 5. Đại Tông Sư
-        VillageJobDef(
-            id = "job_ancient_tomb",
-            name = "Thám Hiểm Cổ Mộ Kiếm Trủng",
-            durationSeconds = 45.0,
-            staminaCost = 82.0,
-            rewardCopper = 420_000L,
-            minRealm = MajorRealm.DAI_TONG_SU,
-            statFocus = "Ngộ Tính",
-            temperChance = 0.68,
-            description = "Phá giải kiếm trận cổ xưa để thu hồi di vật và đan dược tiền nhân.",
-            rewardConsumableId = "pill_thien_dia_tay_tuy",
-            rewardConsumableQty = 1
-        ),
-        VillageJobDef(
-            id = "job_highland_beast",
-            name = "Truy Sát Yêu Vương Tuyết Sơn",
-            durationSeconds = 50.0,
-            staminaCost = 92.0,
-            rewardCopper = 620_000L,
-            minRealm = MajorRealm.DAI_TONG_SU,
-            statFocus = "Căn Cơ",
-            temperChance = 0.72,
-            description = "Đánh bại yêu thú cấp vương tọa trấn đỉnh tuyết sơn.",
-            rewardConsumableId = "pill_tong_su_pha_canh",
-            rewardConsumableQty = 1,
-            rewardSeedId = "seed_snow_lotus",
-            rewardSeedQty = 1
-        ),
-        // 6. Hậu Thiên
-        VillageJobDef(
-            id = "job_secret_realm_hau",
-            name = "Thám Hiểm Bí Cảnh Huyền Minh",
-            durationSeconds = 55.0,
-            staminaCost = 72.0,
-            rewardCopper = 1_250_000L,
-            minRealm = MajorRealm.HAU_THIEN,
-            statFocus = "Căn Cơ",
-            temperChance = 0.78,
-            description = "Tiến vào bí cảnh cổ đại thu thập thiên tài địa bảo và Chân Khí đan.",
-            rewardConsumableId = "pill_chan_khi",
-            rewardConsumableQty = 1,
-            rewardSeedId = "seed_sky_fruit",
-            rewardSeedQty = 1
-        ),
-        VillageJobDef(
-            id = "job_dragon_escort",
-            name = "Hộ Tống Linh Mạch Thương Thuyền",
-            durationSeconds = 60.0,
-            staminaCost = 78.0,
-            rewardCopper = 1_850_000L,
-            minRealm = MajorRealm.HAU_THIEN,
-            statFocus = "Thể Phách",
-            temperChance = 0.80,
-            description = "Bảo vệ thuyền vận chuyển linh thạch qua vực xoáy hiểm trở.",
-            rewardConsumableId = "pill_sinh_sinh_tao_hoa",
-            rewardConsumableQty = 1
-        ),
-        // 7. Tiên Thiên
-        VillageJobDef(
-            id = "job_nine_heavens_trial",
-            name = "Trấn Áp Thú Triều Cửu Tiêu",
-            durationSeconds = 68.0,
-            staminaCost = 86.0,
-            rewardCopper = 3_600_000L,
-            minRealm = MajorRealm.TIEN_THIEN,
-            statFocus = "Lực Đạo",
-            temperChance = 0.88,
-            description = "Ra tay chấn nhiếp vạn thú triều tụ hội nơi chân núi Cửu Tiêu.",
-            rewardConsumableId = "pill_thai_at_chan_khi",
-            rewardConsumableQty = 1,
-            rewardSeedId = "seed_tu_kim_lien",
-            rewardSeedQty = 1
-        ),
-        VillageJobDef(
-            id = "job_immortal_ruin",
-            name = "Khám Phá Di Tích Thượng Cổ",
-            durationSeconds = 75.0,
-            staminaCost = 94.0,
-            rewardCopper = 5_500_000L,
-            minRealm = MajorRealm.TIEN_THIEN,
-            statFocus = "Ngộ Tính",
-            temperChance = 0.92,
-            description = "Tìm kiếm truyền thừa cổ tiên trong động phủ vùi lấp ngàn năm.",
-            rewardConsumableId = "pill_hon_nguyen_ngo_dao",
-            rewardConsumableQty = 1,
-            rewardSeedId = "seed_cuu_tieu_than_moc",
-            rewardSeedQty = 1
+            rewardCopper = 250L,
+            description = "Giữ lửa đều đặn và cảm nhận linh khí thảo mộc, chuyên bồi dưỡng Căn Cơ.",
+            satietyCost = 1.8
         )
     )
 

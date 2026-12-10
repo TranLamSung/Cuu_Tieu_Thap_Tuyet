@@ -93,31 +93,31 @@ internal data class StatRowData(
     val type: StatType,
     val name: String,
     val hint: String,
-    val base: Int,
-    val bonus: Int,
+    val base: Double,
+    val bonus: Double,
     val icon: ImageVector,
     val color: Color
 )
 
 internal data class StatSourceBreakdown(
-    val base: Int,
-    val rawBase: Int,
-    val statCap: Int,
-    val fromMartialActive: Int,
-    val fromMartialPermanent: Int,
-    val fromEquipment: Int,
-    val fromEquipmentSet: Int,
-    val fromQiBlood: Int,
+    val base: Double,
+    val rawBase: Double,
+    val statCap: Double,
+    val fromMartialActive: Double,
+    val fromMartialPermanent: Double,
+    val fromEquipment: Double,
+    val fromEquipmentSet: Double,
+    val fromQiBlood: Double,
     val qiBloodPercentBonus: Double
 ) {
-    val totalBonus: Int
+    val totalBonus: Double
         get() = fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromQiBlood
 
-    val total: Int
+    val total: Double
         get() = base + totalBonus
 }
 
-private fun StatBlock.valueOf(type: StatType): Int = when (type) {
+private fun StatBlock.valueOf(type: StatType): Double = when (type) {
     StatType.LUC_DAO -> lucDao
     StatType.THAN_PHAP -> thanPhap
     StatType.THE_PHACH -> thePhach
@@ -134,11 +134,11 @@ internal fun computeStatSourceBreakdown(
     stats: ComputedStats,
     statType: StatType
 ): StatSourceBreakdown {
-    val cap = state.majorRealm.baseStatCap
+    val cap = stats.statCap
     val rawBase = state.baseStats.valueOf(statType)
     val clampedBase = min(rawBase, cap)
 
-    var fromEquipment = 0
+    var fromEquipment = 0.0
     val eqCountBySet = mutableMapOf<String, Int>()
     state.equippedBySlot.values.forEach { eqId ->
         GameCatalog.equipmentById(eqId)?.let { eq ->
@@ -149,7 +149,7 @@ internal fun computeStatSourceBreakdown(
         }
     }
 
-    var fromEquipmentSet = 0
+    var fromEquipmentSet = 0.0
     GameCatalog.equipmentSets.forEach { setDef ->
         val count = eqCountBySet[setDef.id] ?: 0
         if (count > 0) {
@@ -164,25 +164,24 @@ internal fun computeStatSourceBreakdown(
     val permMastery = stats.permanentMasterySummary
     val fromMartialPermanent = permMastery.statBonus.valueOf(statType)
 
-    var fromMartialActive = 0
-    val equippedMartialIds = state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-        state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
-        state.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
-    equippedMartialIds.forEach { artId ->
+    var fromMartialActive = 0.0
+    val hungMartialIds = GameFormulas.normalizedHungManualIds(state)
+    hungMartialIds.forEach { artId ->
+        if (artId == GameCatalog.CORE_MARTIAL_ID) return@forEach
         if (artId in permMastery.masteredArtIds) return@forEach
         val def = GameCatalog.martialArtById(artId) ?: return@forEach
         val owned = state.ownedMartialArts[artId] ?: return@forEach
         val stageMult = GameFormulas.masteryStage(owned.masteryXp).multiplier
-        fromMartialActive += (def.statBonus.valueOf(statType) * (0.8 + 0.2 * stageMult)).roundToInt()
+        fromMartialActive += def.statBonus.valueOf(statType) * (0.8 + 0.2 * stageMult)
     }
     if (GameFormulas.isCoreBanMenhActive(state) && GameCatalog.CORE_MARTIAL_ID !in permMastery.masteredArtIds) {
         val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
         val coreMult = GameFormulas.masteryStage(state.coreMartialMasteryXp).multiplier
-        fromMartialActive += (coreDef.statBonus.valueOf(statType) * (0.8 + 0.2 * coreMult)).roundToInt()
+        fromMartialActive += coreDef.statBonus.valueOf(statType) * (0.8 + 0.2 * coreMult)
     }
 
     val qiPct = stats.qiBloodPercentBonus
-    val fromQiBlood = floor(clampedBase * (qiPct / 100.0)).toInt()
+    val fromQiBlood = clampedBase * (qiPct / 100.0)
 
     return StatSourceBreakdown(
         base = clampedBase,
@@ -221,11 +220,11 @@ internal fun buildActiveEquipmentSetBadges(activeSets: List<ActiveEquipmentSetIn
     }
 
     val badges = mutableListOf<String>()
-    if (statSum.lucDao > 0) badges += "LĐ +${statSum.lucDao}"
-    if (statSum.thePhach > 0) badges += "TPh +${statSum.thePhach}"
-    if (statSum.thanPhap > 0) badges += "TP +${statSum.thanPhap}"
-    if (statSum.canCo > 0) badges += "CC +${statSum.canCo}"
-    if (statSum.ngoTinh > 0) badges += "NT +${statSum.ngoTinh}"
+    if (statSum.lucDao > 0.0) badges += "LĐ +${GameFormulas.formatStatValue(statSum.lucDao)}"
+    if (statSum.thePhach > 0.0) badges += "TPh +${GameFormulas.formatStatValue(statSum.thePhach)}"
+    if (statSum.thanPhap > 0.0) badges += "TP +${GameFormulas.formatStatValue(statSum.thanPhap)}"
+    if (statSum.canCo > 0.0) badges += "CC +${GameFormulas.formatStatValue(statSum.canCo)}"
+    if (statSum.ngoTinh > 0.0) badges += "NT +${GameFormulas.formatStatValue(statSum.ngoTinh)}"
     if (maxHp > 0.0) badges += "HP +${maxHp.toInt()}"
     if (maxStam > 0.0) badges += "TL +${maxStam.toInt()}"
     if (hpRegen > 0.0) badges += "Hồi HP +${GameFormulas.formatDecimal(hpRegen, 2)}/s"
@@ -334,7 +333,7 @@ internal fun StatSourceDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StatSourceRow(
-                                label = "Chỉ số gốc (Trần ${breakdown.statCap})",
+                                label = "Chỉ số gốc (Trần ${GameFormulas.formatStatValue(breakdown.statCap)})",
                                 value = breakdown.base,
                                 isPrefixPlus = false,
                                 accent = MaterialTheme.colorScheme.onSurface
@@ -381,10 +380,10 @@ internal fun StatSourceDialog(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (breakdown.totalBonus > 0) {
-                                        "${breakdown.total}  (${breakdown.base} +${breakdown.totalBonus})"
+                                    text = if (breakdown.totalBonus > 0.0) {
+                                        "${GameFormulas.formatStatValue(breakdown.total)}  (${GameFormulas.formatStatValue(breakdown.base)} +${GameFormulas.formatStatValue(breakdown.totalBonus)})"
                                     } else {
-                                        "${breakdown.total}"
+                                        GameFormulas.formatStatValue(breakdown.total)
                                     },
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = WuxiaMonoFamily,
@@ -399,7 +398,7 @@ internal fun StatSourceDialog(
 
                     if (breakdown.rawBase > breakdown.statCap) {
                         Text(
-                            text = "* Gốc tích lũy ${breakdown.rawBase} đang bị khóa ở trần ${breakdown.statCap}. Đột phá Đại Cảnh Giới để giải phong.",
+                            text = "* Gốc tích lũy ${GameFormulas.formatStatValue(breakdown.rawBase)} đang bị khóa ở trần ${GameFormulas.formatStatValue(breakdown.statCap)}. Đột phá để giải phong.",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 14.sp),
                             color = jade.coinGold
                         )
@@ -413,12 +412,13 @@ internal fun StatSourceDialog(
 @Composable
 private fun StatSourceRow(
     label: String,
-    value: Int,
+    value: Double,
     isPrefixPlus: Boolean,
     accent: Color
 ) {
     val jade = JadeTheme.colors
-    val valueText = if (isPrefixPlus) "+$value" else "$value"
+    val formatted = GameFormulas.formatStatValue(value)
+    val valueText = if (isPrefixPlus) "+$formatted" else formatted
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -440,7 +440,7 @@ private fun StatSourceRow(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum"
             ),
-            color = if (value > 0 || !isPrefixPlus) accent else jade.inkMuted
+            color = if (value > 0.0 || !isPrefixPlus) accent else jade.inkMuted
         )
     }
 }

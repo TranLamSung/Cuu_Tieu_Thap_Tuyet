@@ -132,7 +132,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
         seed != null && plot.elapsedSeconds >= seed.growSeconds
     }
     val preview = GameFormulas.breakthroughPreview(state)
-    val thapTuyetPreview = if (state.majorRealm != MajorRealm.PHAM_TRAN && state.subRealm == SubRealm.DINH_PHONG) {
+    val thapTuyetPreview = if (state.majorRealm != MajorRealm.PHAM_TRAN && state.subRealm == SubRealm.TRONG_9) {
         GameFormulas.thapTuyetBreakthroughPreview(state)
     } else null
     val hasPendingIncome = floor(state.pendingBusinessCopper) >= 1.0
@@ -191,10 +191,12 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                             BottomTab.MARTIAL -> MartialArtsScreen(
                                 state = state,
                                 stats = stats,
-                                onEquipSlot = viewModel::equipMartialSlot,
-                                onUnequipArt = viewModel::unequipMartialArt,
+                                onMountPedestalManual = viewModel::mountManualOnPedestal,
+                                onUnmountPedestalManual = viewModel::unmountManualFromPedestal,
+                                onDepositPedestalFund = viewModel::depositPedestalFund,
+                                onWithdrawPedestalFund = viewModel::withdrawPedestalFund,
+                                onUpgradePedestal = viewModel::upgradePedestal,
                                 onUpgradeCoreMartial = viewModel::upgradeCoreMartialArt,
-                                onThamNgo = viewModel::thamNgoMartialArt,
                                 onGoToManualShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
                                     viewModel.openTownBuilding(TownBuilding.MANUAL_SHOP)
@@ -266,7 +268,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onSellAllCrops = viewModel::sellAllCrops,
                                 onBuyCookingIngredient = viewModel::buyCookingIngredient,
                                 onBuyFertilizer = viewModel::buyFertilizer,
-                                onStartJob = viewModel::startVillageJob
+                                onStartJob = viewModel::startVillageJob,
+                                onEvolveProfession = viewModel::evolveVillageProfession
                             )
                         }
                     }
@@ -355,7 +358,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
             onFillCurrentCultivation = viewModel::debugFillCurrentCultivation,
             onSetRealm = viewModel::debugSetRealm,
             onGrantAllItemsPlus10 = viewModel::debugGrantAllItemsPlus10,
-            onMasterEquippedMartialArts = viewModel::debugMasterEquippedMartialArts,
+            onMasterHungMartialArts = viewModel::debugMasterHungMartialArts,
             onResetAllData = viewModel::debugResetAllGameData,
             onDismiss = { viewModel.openDebugDialog(false) }
         )

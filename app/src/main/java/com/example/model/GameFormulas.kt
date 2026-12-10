@@ -2,9 +2,12 @@ package com.example.model
 
 import java.util.Locale
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 object GameFormulas {
     private const val COPPER_PER_SILVER = 1_000L
@@ -36,6 +39,175 @@ object GameFormulas {
 
     fun formatDecimal(value: Double, decimals: Int = 1): String {
         return String.format(Locale.US, "%.${decimals}f", value)
+    }
+
+    fun formatStatValue(value: Double): String = when {
+        value >= 1_000_000_000.0 -> "${formatDecimal(value / 1_000_000_000.0, 2)} Tỷ"
+        value >= 1_000_000.0 -> "${formatDecimal(value / 1_000_000.0, 2)} Tr"
+        value >= 100_000.0 -> "${formatDecimal(value / 1_000.0, 1)}K"
+        else -> formatDecimal(value, 1)
+    }
+
+    fun statCapFor(major: MajorRealm, sub: SubRealm): Double {
+        val base = RealmRegistry.fromMajorRealm(major).baseStatCap
+        return if (major.hasSubRealms) base * sub.capMultiplier else base
+    }
+
+    fun satietyDecayPerGameDay(majorRealm: MajorRealm): Double =
+        GameCatalog.satietyDecayPerGameDay(majorRealm)
+
+    fun starvationHpDrainPerGameDay(majorRealm: MajorRealm): Double =
+        GameCatalog.starvationHpDrainPerGameDay(majorRealm)
+
+    fun formatProfessionStatGain(gain: Double): String =
+        if (gain >= 1.0) formatStatValue(gain) else formatDecimal(gain, 2)
+
+    fun professionTierMultiplier(tier: Int): Double =
+        10.0.pow(tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER) - 1)
+
+    fun professionRequiredXp(tier: Int, level: Int): Double =
+        10.0 * level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL) * professionTierMultiplier(tier)
+
+    fun professionXpGain(tier: Int): Double =
+        professionTierMultiplier(tier)
+
+    fun professionStatGain(tier: Int, level: Int): Double {
+        val safeTier = tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER)
+        val safeLevel = level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
+        val tierRealm = MajorRealm.entries.getOrNull(safeTier - 1) ?: MajorRealm.PHAM_TRAN
+        val realmPeakCap = statCapFor(tierRealm, SubRealm.TRONG_10)
+        return (realmPeakCap / 1000.0) * safeLevel
+    }
+
+    fun professionRewardCopper(job: VillageJobDef, tier: Int, level: Int): Long {
+        val safeTier = tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER)
+        val safeLevel = level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
+        val tierMult = when (safeTier) {
+            1 -> 1.0
+            2 -> 25.0
+            3 -> 300.0
+            4 -> 3_000.0
+            5 -> 30_000.0
+            6 -> 250_000.0
+            else -> 2_000_000.0
+        }
+        val levelMult = 1.0 + (safeLevel - 1) * 0.35
+        return (job.rewardCopper * tierMult * levelMult).roundToLong()
+    }
+
+    fun canEvolveProfession(progress: ProfessionProgress, majorRealm: MajorRealm): Boolean =
+        progress.tier < GameCatalog.PROFESSION_MAX_TIER &&
+            progress.level >= GameCatalog.PROFESSION_MAX_LEVEL &&
+            majorRealm.order >= progress.tier
+
+    fun evolveEligibleProfessions(
+        professions: Map<String, ProfessionProgress>,
+        majorRealm: MajorRealm
+    ): Pair<Map<String, ProfessionProgress>, Int> {
+        if (professions.isEmpty()) return professions to 0
+        val out = professions.toMutableMap()
+        var evolvedCount = 0
+        professions.forEach { (id, prog) ->
+            var cur = prog
+            var evolvedThis = false
+            while (canEvolveProfession(cur, majorRealm)) {
+                cur = ProfessionProgress(tier = cur.tier + 1, level = 1, xp = 0.0)
+                evolvedThis = true
+            }
+            if (evolvedThis) {
+                out[id] = cur
+                evolvedCount++
+            }
+        }
+        return out to evolvedCount
+    }
+
+    data class ProfessionCompletionResult(
+        val nextBaseStats: StatBlock,
+        val nextProfessions: Map<String, ProfessionProgress>,
+        val earnedCopper: Long,
+        val addedStat: Double,
+        val xpGain: Double,
+        val leveledUp: Boolean,
+        val newLevel: Int,
+        val evolvedToTier: Int?
+    )
+
+    fun applyProfessionCompletion(state: GameState, job: VillageJobDef): ProfessionCompletionResult {
+        val curProg = state.professions[job.id] ?: ProfessionProgress()
+        val safeTier = curProg.tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER)
+        val safeLevel = curProg.level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
+
+        val earnedCopper = professionRewardCopper(job, safeTier, safeLevel)
+        val statCap = statCapFor(state.majorRealm, state.subRealm)
+        val rawGain = professionStatGain(safeTier, safeLevel)
+
+        val (nextStats, addedStat) = when (job.statType) {
+            RootStatType.LUC_DAO -> {
+                val nextVal = min(statCap, max(state.baseStats.lucDao, state.baseStats.lucDao + rawGain))
+                state.baseStats.copy(lucDao = nextVal) to (nextVal - state.baseStats.lucDao).coerceAtLeast(0.0)
+            }
+            RootStatType.THAN_PHAP -> {
+                val nextVal = min(statCap, max(state.baseStats.thanPhap, state.baseStats.thanPhap + rawGain))
+                state.baseStats.copy(thanPhap = nextVal) to (nextVal - state.baseStats.thanPhap).coerceAtLeast(0.0)
+            }
+            RootStatType.THE_PHACH -> {
+                val nextVal = min(statCap, max(state.baseStats.thePhach, state.baseStats.thePhach + rawGain))
+                state.baseStats.copy(thePhach = nextVal) to (nextVal - state.baseStats.thePhach).coerceAtLeast(0.0)
+            }
+            RootStatType.NGO_TINH -> {
+                val nextVal = min(statCap, max(state.baseStats.ngoTinh, state.baseStats.ngoTinh + rawGain))
+                state.baseStats.copy(ngoTinh = nextVal) to (nextVal - state.baseStats.ngoTinh).coerceAtLeast(0.0)
+            }
+            RootStatType.CAN_CO -> {
+                val nextVal = min(statCap, max(state.baseStats.canCo, state.baseStats.canCo + rawGain))
+                state.baseStats.copy(canCo = nextVal) to (nextVal - state.baseStats.canCo).coerceAtLeast(0.0)
+            }
+        }
+
+        val xpGain = professionXpGain(safeTier)
+        var tier = safeTier
+        var level = safeLevel
+        var xp = curProg.xp.coerceAtLeast(0.0) + xpGain
+        var leveledUp = false
+
+        while (level < GameCatalog.PROFESSION_MAX_LEVEL) {
+            val req = professionRequiredXp(tier, level)
+            if (xp >= req) {
+                xp -= req
+                level += 1
+                leveledUp = true
+            } else {
+                break
+            }
+        }
+
+        if (level >= GameCatalog.PROFESSION_MAX_LEVEL) {
+            val maxXpAtLv10 = professionRequiredXp(tier, GameCatalog.PROFESSION_MAX_LEVEL)
+            xp = min(xp, maxXpAtLv10)
+        }
+
+        var nextProg = ProfessionProgress(tier = tier, level = level, xp = xp)
+        var evolvedToTier: Int? = null
+        while (canEvolveProfession(nextProg, state.majorRealm)) {
+            nextProg = ProfessionProgress(tier = nextProg.tier + 1, level = 1, xp = 0.0)
+            evolvedToTier = nextProg.tier
+        }
+
+        val nextProfessions = state.professions.toMutableMap().apply {
+            this[job.id] = nextProg
+        }
+
+        return ProfessionCompletionResult(
+            nextBaseStats = nextStats,
+            nextProfessions = nextProfessions,
+            earnedCopper = earnedCopper,
+            addedStat = addedStat,
+            xpGain = xpGain,
+            leveledUp = leveledUp,
+            newLevel = nextProg.level,
+            evolvedToTier = evolvedToTier
+        )
     }
 
     fun formatResourceAmount(type: RealmResourceType, amount: Double): String = when (type) {
@@ -91,23 +263,25 @@ object GameFormulas {
             hasAllBaseStatsStage1Max(state) &&
             state.totalCopper >= GameCatalog.SECT_ENTRY_FEE_COPPER
 
+    const val KHAI_MACH_STARTER_XP_REQ: Double = 1_000.0 // Cấp 2 Thuần Thục Bát Đoạn Cẩm
+
     /**
-     * Công pháp nhập môn (Bát Đoạn Cẩm) đã đạt thành thục (Tầng 10 Viên Mãn) chưa.
+     * Công pháp nhập môn (Bát Đoạn Cẩm) đã đạt Cấp 2 Thuần Thục (1.000 EXP) để mở Khai Mạch chưa.
      */
-    fun isStarterManualMastered(state: GameState): Boolean {
+    fun isStarterManualKhaiMachReady(state: GameState): Boolean {
         val starterXp = state.ownedMartialArts["vk_bat_doan_cam"]?.masteryXp ?: 0.0
-        return isMartialMastered(starterXp)
+        return starterXp >= KHAI_MACH_STARTER_XP_REQ
     }
 
     /**
      * Điều kiện khai mở thanh Tu Vi (Khí Huyết) Phàm Trần Chặng 2:
-     * Đã nhập môn Võ Quán, công pháp nhập môn thành thục, và sở hữu đủ Bộ Vật Phẩm Khai Mạch.
+     * Đã nhập môn Võ Quán, công pháp nhập môn đạt Cấp 2 Thuần Thục (1.000 EXP), và sở hữu đủ Bộ Vật Phẩm Khai Mạch.
      */
     fun canActivateKhaiMach(state: GameState): Boolean =
         !state.isDeceased &&
             state.hasJoinedSect &&
             !state.hasCompletedKhaiMach &&
-            isStarterManualMastered(state) &&
+            isStarterManualKhaiMachReady(state) &&
             state.hasFullKhaiMachSet
 
     data class QiBloodEssenceResult(
@@ -172,46 +346,76 @@ object GameFormulas {
     fun breakthroughRequirement(major: MajorRealm, sub: SubRealm): Double = when (major) {
         MajorRealm.PHAM_TRAN -> GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN // 100 (có thể nén tối đa 999)
         MajorRealm.MINH_KINH -> when (sub) {
-            SubRealm.HA -> 36.0
-            SubRealm.TRUNG -> 88.0
-            SubRealm.HAU -> 175.0
-            SubRealm.DINH_PHONG -> 320.0
-            SubRealm.THAP_TUYET -> 420.0
+            SubRealm.TRONG_1 -> 36.0
+            SubRealm.TRONG_2 -> 60.0
+            SubRealm.TRONG_3 -> 88.0
+            SubRealm.TRONG_4 -> 125.0
+            SubRealm.TRONG_5 -> 175.0
+            SubRealm.TRONG_6 -> 235.0
+            SubRealm.TRONG_7 -> 300.0
+            SubRealm.TRONG_8 -> 360.0
+            SubRealm.TRONG_9 -> 420.0
+            SubRealm.TRONG_10 -> 500.0
         }
         MajorRealm.AM_KINH -> when (sub) {
-            SubRealm.HA -> 520.0
-            SubRealm.TRUNG -> 820.0
-            SubRealm.HAU -> 1_220.0
-            SubRealm.DINH_PHONG -> 1_780.0
-            SubRealm.THAP_TUYET -> 2_100.0
+            SubRealm.TRONG_1 -> 520.0
+            SubRealm.TRONG_2 -> 660.0
+            SubRealm.TRONG_3 -> 820.0
+            SubRealm.TRONG_4 -> 1_010.0
+            SubRealm.TRONG_5 -> 1_220.0
+            SubRealm.TRONG_6 -> 1_480.0
+            SubRealm.TRONG_7 -> 1_780.0
+            SubRealm.TRONG_8 -> 1_940.0
+            SubRealm.TRONG_9 -> 2_100.0
+            SubRealm.TRONG_10 -> 2_500.0
         }
         MajorRealm.TONG_SU -> when (sub) {
-            SubRealm.HA -> 240.0
-            SubRealm.TRUNG -> 510.0
-            SubRealm.HAU -> 880.0
-            SubRealm.DINH_PHONG -> 1_420.0
-            SubRealm.THAP_TUYET -> 1_750.0
+            SubRealm.TRONG_1 -> 240.0
+            SubRealm.TRONG_2 -> 360.0
+            SubRealm.TRONG_3 -> 510.0
+            SubRealm.TRONG_4 -> 680.0
+            SubRealm.TRONG_5 -> 880.0
+            SubRealm.TRONG_6 -> 1_120.0
+            SubRealm.TRONG_7 -> 1_420.0
+            SubRealm.TRONG_8 -> 1_580.0
+            SubRealm.TRONG_9 -> 1_750.0
+            SubRealm.TRONG_10 -> 2_100.0
         }
         MajorRealm.DAI_TONG_SU -> when (sub) {
-            SubRealm.HA -> 2_100.0
-            SubRealm.TRUNG -> 3_050.0
-            SubRealm.HAU -> 4_250.0
-            SubRealm.DINH_PHONG -> 5_650.0
-            SubRealm.THAP_TUYET -> 6_800.0
+            SubRealm.TRONG_1 -> 2_100.0
+            SubRealm.TRONG_2 -> 2_550.0
+            SubRealm.TRONG_3 -> 3_050.0
+            SubRealm.TRONG_4 -> 3_620.0
+            SubRealm.TRONG_5 -> 4_250.0
+            SubRealm.TRONG_6 -> 4_920.0
+            SubRealm.TRONG_7 -> 5_650.0
+            SubRealm.TRONG_8 -> 6_220.0
+            SubRealm.TRONG_9 -> 6_800.0
+            SubRealm.TRONG_10 -> 7_800.0
         }
         MajorRealm.HAU_THIEN -> when (sub) {
-            SubRealm.HA -> 480.0
-            SubRealm.TRUNG -> 1_050.0
-            SubRealm.HAU -> 1_880.0
-            SubRealm.DINH_PHONG -> 3_050.0
-            SubRealm.THAP_TUYET -> 3_800.0
+            SubRealm.TRONG_1 -> 480.0
+            SubRealm.TRONG_2 -> 740.0
+            SubRealm.TRONG_3 -> 1_050.0
+            SubRealm.TRONG_4 -> 1_440.0
+            SubRealm.TRONG_5 -> 1_880.0
+            SubRealm.TRONG_6 -> 2_420.0
+            SubRealm.TRONG_7 -> 3_050.0
+            SubRealm.TRONG_8 -> 3_420.0
+            SubRealm.TRONG_9 -> 3_800.0
+            SubRealm.TRONG_10 -> 4_600.0
         }
         MajorRealm.TIEN_THIEN -> when (sub) {
-            SubRealm.HA -> 4_500.0
-            SubRealm.TRUNG -> 6_600.0
-            SubRealm.HAU -> 9_400.0
-            SubRealm.DINH_PHONG -> 15_000.0
-            SubRealm.THAP_TUYET -> 22_000.0
+            SubRealm.TRONG_1 -> 4_500.0
+            SubRealm.TRONG_2 -> 5_500.0
+            SubRealm.TRONG_3 -> 6_600.0
+            SubRealm.TRONG_4 -> 7_900.0
+            SubRealm.TRONG_5 -> 9_400.0
+            SubRealm.TRONG_6 -> 12_000.0
+            SubRealm.TRONG_7 -> 15_000.0
+            SubRealm.TRONG_8 -> 18_500.0
+            SubRealm.TRONG_9 -> 22_000.0
+            SubRealm.TRONG_10 -> 28_000.0
         }
     }
 
@@ -220,12 +424,34 @@ object GameFormulas {
         else breakthroughRequirement(major, sub)
 
     /**
-     * Mastery stage for an owned Công Pháp / Võ Kỹ (0..1000 XP).
-     * 1000 XP (100%) = Viên Mãn -> permanently unlocks full attributes & contributes to Set Bonus.
+     * Mastery stage for an owned Bí Tịch (10 cấp thuần thục, mỗi cấp x10 từ 100 đến 100 Tỷ).
+     * 100_000_000_000.0 XP = Cấp 10 Viên Mãn -> permanently engraves full attributes & contributes to Set Bonus.
      */
-    const val MASTERY_MAX_XP: Double = 1000.0
+    val MASTERY_STAGE_THRESHOLDS: DoubleArray = doubleArrayOf(
+        100.0,
+        1_000.0,
+        10_000.0,
+        100_000.0,
+        1_000_000.0,
+        10_000_000.0,
+        100_000_000.0,
+        1_000_000_000.0,
+        10_000_000_000.0,
+        100_000_000_000.0
+    )
+    const val MASTERY_MAX_XP: Double = 100_000_000_000.0
 
     fun isMartialMastered(xp: Double): Boolean = xp >= MASTERY_MAX_XP
+
+    fun formatXpValue(xp: Double): String {
+        val safe = max(0.0, xp)
+        return when {
+            safe >= 1_000_000_000.0 -> "${formatDecimal(safe / 1_000_000_000.0, if (safe >= 10_000_000_000.0) 1 else 2)} Tỷ"
+            safe >= 1_000_000.0 -> "${formatDecimal(safe / 1_000_000.0, if (safe >= 10_000_000.0) 1 else 2)} Tr"
+            safe >= 1_000.0 -> "${formatDecimal(safe / 1_000.0, if (safe >= 10_000.0) 1 else 2)}K"
+            else -> formatDecimal(safe, 0)
+        }
+    }
 
     data class MasteryStage(
         val label: String,
@@ -240,92 +466,9 @@ object GameFormulas {
 
     fun masteryStage(xp: Double): MasteryStage {
         val clamped = xp.coerceIn(0.0, MASTERY_MAX_XP)
-        val isMastered = clamped >= MASTERY_MAX_XP
-        val pct = if (isMastered) 100 else floor(clamped / 10.0).toInt().coerceIn(0, 99)
-        return when {
-            clamped < 100.0 -> MasteryStage(
-                label = "Tầng 1",
-                levelIndex = 1,
-                progressInTier = (clamped / 100.0).toFloat(),
-                multiplier = 1.0,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 2",
-                nextThresholdXp = 100.0
-            )
-            clamped < 200.0 -> MasteryStage(
-                label = "Tầng 2",
-                levelIndex = 2,
-                progressInTier = ((clamped - 100.0) / 100.0).toFloat(),
-                multiplier = 1.15,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 3",
-                nextThresholdXp = 200.0
-            )
-            clamped < 300.0 -> MasteryStage(
-                label = "Tầng 3",
-                levelIndex = 3,
-                progressInTier = ((clamped - 200.0) / 100.0).toFloat(),
-                multiplier = 1.30,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 4",
-                nextThresholdXp = 300.0
-            )
-            clamped < 400.0 -> MasteryStage(
-                label = "Tầng 4",
-                levelIndex = 4,
-                progressInTier = ((clamped - 300.0) / 100.0).toFloat(),
-                multiplier = 1.45,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 5",
-                nextThresholdXp = 400.0
-            )
-            clamped < 500.0 -> MasteryStage(
-                label = "Tầng 5",
-                levelIndex = 5,
-                progressInTier = ((clamped - 400.0) / 100.0).toFloat(),
-                multiplier = 1.60,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 6",
-                nextThresholdXp = 500.0
-            )
-            clamped < 600.0 -> MasteryStage(
-                label = "Tầng 6",
-                levelIndex = 6,
-                progressInTier = ((clamped - 500.0) / 100.0).toFloat(),
-                multiplier = 1.75,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 7",
-                nextThresholdXp = 600.0
-            )
-            clamped < 700.0 -> MasteryStage(
-                label = "Tầng 7",
-                levelIndex = 7,
-                progressInTier = ((clamped - 600.0) / 100.0).toFloat(),
-                multiplier = 1.90,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 8",
-                nextThresholdXp = 700.0
-            )
-            clamped < 850.0 -> MasteryStage(
-                label = "Tầng 8",
-                levelIndex = 8,
-                progressInTier = ((clamped - 700.0) / 150.0).toFloat(),
-                multiplier = 2.10,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 9",
-                nextThresholdXp = 850.0
-            )
-            clamped < MASTERY_MAX_XP -> MasteryStage(
-                label = "Tầng 9",
-                levelIndex = 9,
-                progressInTier = ((clamped - 850.0) / 150.0).toFloat(),
-                multiplier = 2.30,
-                percentTotal = pct,
-                nextStageLabel = "Tầng 10 • Viên Mãn",
-                nextThresholdXp = MASTERY_MAX_XP
-            )
-            else -> MasteryStage(
-                label = "Tầng 10 • Viên Mãn",
+        if (clamped >= MASTERY_MAX_XP) {
+            return MasteryStage(
+                label = "Cấp 10 • Viên Mãn",
                 levelIndex = 10,
                 progressInTier = 1f,
                 multiplier = 2.5,
@@ -335,6 +478,237 @@ object GameFormulas {
                 isMastered = true
             )
         }
+        var tierIdx = 0
+        for (i in MASTERY_STAGE_THRESHOLDS.indices) {
+            if (clamped < MASTERY_STAGE_THRESHOLDS[i]) {
+                tierIdx = i
+                break
+            }
+        }
+        val prevThreshold = if (tierIdx == 0) 0.0 else MASTERY_STAGE_THRESHOLDS[tierIdx - 1]
+        val nextThreshold = MASTERY_STAGE_THRESHOLDS[tierIdx]
+        val span = (nextThreshold - prevThreshold).coerceAtLeast(1.0)
+        val progress = ((clamped - prevThreshold) / span).toFloat().coerceIn(0f, 1f)
+        val levelIndex = tierIdx + 1
+        val nextStageLabel = if (levelIndex < 10) "Cấp ${levelIndex + 1}" else "Cấp 10 • Viên Mãn"
+        val pct = (tierIdx * 10 + floor(progress * 10f).toInt()).coerceIn(0, 99)
+        return MasteryStage(
+            label = "Cấp $levelIndex",
+            levelIndex = levelIndex,
+            progressInTier = progress,
+            multiplier = 1.0 + (levelIndex - 1) * 0.15,
+            percentTotal = pct,
+            nextStageLabel = nextStageLabel,
+            nextThresholdXp = nextThreshold,
+            isMastered = false
+        )
+    }
+
+    fun pedestalMaxSlotsFor(pedestalLevel: Int): Int =
+        GameCatalog.pedestalLevelDef(pedestalLevel).maxSlots
+
+    fun normalizedHungManualIds(state: GameState): List<String> {
+        val maxSlots = pedestalMaxSlotsFor(state.pedestalLevel)
+        return state.pedestalHungManualIds
+            .distinct()
+            .filter { id ->
+                if (id == GameCatalog.CORE_MARTIAL_ID) {
+                    isCoreBanMenhActive(state) && !isMartialMastered(state.coreMartialMasteryXp)
+                } else {
+                    val owned = state.ownedMartialArts[id]
+                    owned != null && GameCatalog.martialArtById(id) != null && !isMartialMastered(owned.masteryXp)
+                }
+            }
+            .take(maxSlots)
+    }
+
+    fun pedestalUpgradeCheck(state: GameState): Pair<Boolean, String> {
+        if (state.pedestalLevel >= GameCatalog.MAX_PEDESTAL_LEVEL) {
+            return false to "Đài Tự Động Treo đã đạt cấp tối đa ${GameCatalog.MAX_PEDESTAL_LEVEL}."
+        }
+        val nextDef = GameCatalog.pedestalLevelDef(state.pedestalLevel + 1)
+        if (state.majorRealm.order < nextDef.requiredRealm.order) {
+            return false to "Cần đạt cảnh giới ${nextDef.requiredRealm.displayName} để nâng cấp ${nextDef.name}."
+        }
+        if (state.totalCopper < nextDef.upgradeCostCopper) {
+            return false to "Cần ${formatCurrencyCompact(nextDef.upgradeCostCopper)} để nâng cấp ${nextDef.name}."
+        }
+        return true to "Đủ điều kiện nâng cấp lên ${nextDef.name}."
+    }
+
+    fun pedestalExpPerSecForManual(
+        pedestalLevel: Int,
+        rarity: ItemRarity,
+        totalStats: StatBlock
+    ): Double {
+        val def = GameCatalog.pedestalLevelDef(pedestalLevel)
+        val mindFactor = 1.0 + ln(1.0 + max(0.0, totalStats.ngoTinh)) * 0.25
+        return (def.expPerSec * mindFactor) / rarity.masteryXpScale
+    }
+
+    fun advancePedestal(
+        state: GameState,
+        effectiveActivitySec: Double,
+        totalStats: StatBlock
+    ): PedestalTickResult {
+        val cleanHung = normalizedHungManualIds(state)
+        if (cleanHung.isEmpty() || effectiveActivitySec <= 0.0) {
+            val synced = if (cleanHung != state.pedestalHungManualIds) {
+                state.copy(pedestalHungManualIds = cleanHung)
+            } else state
+            return PedestalTickResult(nextState = synced)
+        }
+
+        val def = GameCatalog.pedestalLevelDef(state.pedestalLevel)
+        val costPerSecTotal = cleanHung.size * def.costPerSecCopper
+        if (state.pedestalFundCopper <= 0.0 && costPerSecTotal > 0.0) {
+            val synced = if (cleanHung != state.pedestalHungManualIds) {
+                state.copy(pedestalHungManualIds = cleanHung)
+            } else state
+            return PedestalTickResult(nextState = synced, ranOutOfFund = false)
+        }
+
+        val maxFundedSec = if (costPerSecTotal > 0.0) {
+            min(effectiveActivitySec, state.pedestalFundCopper / costPerSecTotal)
+        } else {
+            effectiveActivitySec
+        }
+        if (maxFundedSec <= 0.0) {
+            return PedestalTickResult(nextState = state)
+        }
+
+        val beforePerm = computePermanentMastery(state)
+        val updatedOwned = state.ownedMartialArts.toMutableMap()
+        var nextCoreXp = state.coreMartialMasteryXp
+        var gainedXpTotal = 0.0
+        val newlyMasteredIds = mutableListOf<String>()
+        val newlyMasteredNames = mutableListOf<String>()
+
+        cleanHung.forEach { artId ->
+            if (artId == GameCatalog.CORE_MARTIAL_ID) {
+                val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
+                val rate = pedestalExpPerSecForManual(state.pedestalLevel, coreDef.rarity, totalStats)
+                val prevXp = nextCoreXp
+                val newXp = min(MASTERY_MAX_XP, prevXp + rate * maxFundedSec)
+                gainedXpTotal += (newXp - prevXp).coerceAtLeast(0.0)
+                nextCoreXp = newXp
+                if (!isMartialMastered(prevXp) && isMartialMastered(newXp)) {
+                    newlyMasteredIds += artId
+                    newlyMasteredNames += coreDef.name
+                }
+            } else {
+                val existing = updatedOwned[artId] ?: return@forEach
+                val artDef = GameCatalog.martialArtById(artId) ?: return@forEach
+                val rate = pedestalExpPerSecForManual(state.pedestalLevel, artDef.rarity, totalStats)
+                val prevXp = existing.masteryXp
+                val newXp = min(MASTERY_MAX_XP, prevXp + rate * maxFundedSec)
+                gainedXpTotal += (newXp - prevXp).coerceAtLeast(0.0)
+                updatedOwned[artId] = existing.copy(masteryXp = newXp)
+                if (!isMartialMastered(prevXp) && isMartialMastered(newXp)) {
+                    newlyMasteredIds += artId
+                    newlyMasteredNames += artDef.name
+                }
+            }
+        }
+
+        val spentCopper = costPerSecTotal * maxFundedSec
+        val remainingFund = (state.pedestalFundCopper - spentCopper).let { if (it < 1e-6) 0.0 else it }
+        val remainingHung = cleanHung.filterNot { it in newlyMasteredIds }
+        val nextState = state.copy(
+            ownedMartialArts = updatedOwned,
+            coreMartialMasteryXp = nextCoreXp,
+            pedestalFundCopper = remainingFund,
+            pedestalHungManualIds = remainingHung
+        )
+
+        val afterPerm = computePermanentMastery(nextState)
+        val newSets = (afterPerm.completedSetIds - beforePerm.completedSetIds)
+            .mapNotNull { GameCatalog.martialSetById(it)?.name }
+
+        return PedestalTickResult(
+            nextState = nextState,
+            spentCopper = spentCopper,
+            gainedXpTotal = gainedXpTotal,
+            newlyMasteredNames = newlyMasteredNames,
+            newlyCompletedSetNames = newSets,
+            ranOutOfFund = state.pedestalFundCopper > 0.0 && remainingFund <= 0.0
+        )
+    }
+
+    fun coreMartialUpgradePreview(state: GameState): CoreMartialUpgradePreview {
+        if (state.coreMartialTier >= GameCatalog.MAX_CORE_MARTIAL_TIER) {
+            return CoreMartialUpgradePreview(
+                canUpgrade = false,
+                isMaxTier = true,
+                currentTier = state.coreMartialTier,
+                nextTier = state.coreMartialTier,
+                requiredItemName = "",
+                requiredItemCount = 0,
+                ownedItemCount = 0,
+                copperCost = 0L
+            )
+        }
+        val req = GameCatalog.coreMartialEvolutionReqFor(state.coreMartialTier)
+            ?: return CoreMartialUpgradePreview(
+                canUpgrade = false,
+                isMaxTier = true,
+                currentTier = state.coreMartialTier,
+                nextTier = state.coreMartialTier,
+                requiredItemName = "",
+                requiredItemCount = 0,
+                ownedItemCount = 0,
+                copperCost = 0L
+            )
+        val permMasteredCount = computePermanentMastery(state).masteredArtIds.size
+        val minStat = state.baseStats.minStat()
+        val ownedItemCount = state.consumables[req.requiredItemId] ?: 0
+        val itemName = GameCatalog.consumableById(req.requiredItemId)?.name ?: req.requiredItemId
+
+        val realmMet = state.majorRealm.order > req.requiredMajorRealm.order ||
+            (state.majorRealm == req.requiredMajorRealm && state.subRealm.order >= req.requiredSubRealm.order)
+        val manualsMet = permMasteredCount >= req.requiredMasteredManualsCount
+        val statMet = minStat >= req.requiredMinBaseStat
+        val resourceMet = ownedItemCount >= req.requiredItemCount && state.totalCopper >= req.copperCost
+
+        val reqRealmText = if (req.requiredMajorRealm.hasSubRealms) {
+            "${req.requiredMajorRealm.displayName} ${req.requiredSubRealm.displayName}"
+        } else {
+            req.requiredMajorRealm.displayName
+        }
+        val conditions = listOf(
+            BreakthroughCondition(
+                label = "Cảnh giới đạt $reqRealmText trở lên",
+                detail = "Hiện tại: ${state.fullRealmTitle}",
+                met = realmMet
+            ),
+            BreakthroughCondition(
+                label = "Bí Tịch Viên Mãn (Cấp 10): ${req.requiredMasteredManualsCount} môn",
+                detail = "Hiện có: $permMasteredCount / ${req.requiredMasteredManualsCount} môn Viên Mãn",
+                met = manualsMet
+            ),
+            BreakthroughCondition(
+                label = "Ngũ Đại Căn Cốt tối thiểu ${formatStatValue(req.requiredMinBaseStat)}",
+                detail = "Thấp nhất hiện tại: ${formatStatValue(minStat)} / ${formatStatValue(req.requiredMinBaseStat)}",
+                met = statMet
+            ),
+            BreakthroughCondition(
+                label = "Tài nguyên: ${req.requiredItemCount}x $itemName & ${formatCurrencyCompact(req.copperCost)}",
+                detail = "Trong túi: $ownedItemCount/${req.requiredItemCount} • Ngân lượng: ${formatCurrencyCompact(state.totalCopper)}",
+                met = resourceMet
+            )
+        )
+
+        return CoreMartialUpgradePreview(
+            canUpgrade = conditions.all { it.met },
+            isMaxTier = false,
+            currentTier = state.coreMartialTier,
+            nextTier = req.toTier,
+            requiredItemName = itemName,
+            requiredItemCount = req.requiredItemCount,
+            ownedItemCount = ownedItemCount,
+            copperCost = req.copperCost,
+            conditions = conditions
+        )
     }
 
     fun isCoreBanMenhActive(state: GameState): Boolean =
@@ -404,10 +778,7 @@ object GameFormulas {
 
     fun computeStats(state: GameState): ComputedStats {
         val realmDef = RealmRegistry.fromMajorRealm(state.majorRealm)
-        val thapTuyetBonusCap = if (state.subRealm == SubRealm.THAP_TUYET) {
-            GameCatalog.thapTuyetRequirementFor(state.majorRealm)?.bonusStatReward ?: 0
-        } else 0
-        val cap = realmDef.baseStatCap + thapTuyetBonusCap
+        val cap = statCapFor(state.majorRealm, state.subRealm)
         val clampedBase = StatBlock(
             lucDao = min(state.baseStats.lucDao, cap),
             thanPhap = min(state.baseStats.thanPhap, cap),
@@ -456,23 +827,23 @@ object GameFormulas {
         val permMastery = computePermanentMastery(state)
         flatBonus += permMastery.statBonus
 
-        // 2. Active equipped Công Pháp (3), Võ Kỹ (4), Bí Thuật (2) — skip if already Viên Mãn
+        // 2. Active manuals currently hung on Đài Tự Động Treo — skip Viên Mãn & Bản Mệnh (handled below)
         var activeMartialHpRegen = 0.0
         var activeMartialStamRegen = 0.0
-        val equippedMartialIds = state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-            state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
-            state.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
-        equippedMartialIds.forEach { artId ->
+        val hungManualIds = normalizedHungManualIds(state)
+        hungManualIds.forEach { artId ->
+            if (artId == GameCatalog.CORE_MARTIAL_ID) return@forEach
             if (artId in permMastery.masteredArtIds) return@forEach
             val def = GameCatalog.martialArtById(artId) ?: return@forEach
             val owned = state.ownedMartialArts[artId] ?: return@forEach
             val stageMult = masteryStage(owned.masteryXp).multiplier
+            val scale = 0.8 + 0.2 * stageMult
             flatBonus += StatBlock(
-                lucDao = (def.statBonus.lucDao * (0.8 + 0.2 * stageMult)).roundToInt(),
-                thanPhap = (def.statBonus.thanPhap * (0.8 + 0.2 * stageMult)).roundToInt(),
-                thePhach = (def.statBonus.thePhach * (0.8 + 0.2 * stageMult)).roundToInt(),
-                ngoTinh = (def.statBonus.ngoTinh * (0.8 + 0.2 * stageMult)).roundToInt(),
-                canCo = (def.statBonus.canCo * (0.8 + 0.2 * stageMult)).roundToInt()
+                lucDao = def.statBonus.lucDao * scale,
+                thanPhap = def.statBonus.thanPhap * scale,
+                thePhach = def.statBonus.thePhach * scale,
+                ngoTinh = def.statBonus.ngoTinh * scale,
+                canCo = def.statBonus.canCo * scale
             )
             activeMartialHpRegen += def.hpRegenBonus
             activeMartialStamRegen += def.staminaRegenBonus
@@ -482,12 +853,13 @@ object GameFormulas {
         if (isCoreBanMenhActive(state) && GameCatalog.CORE_MARTIAL_ID !in permMastery.masteredArtIds) {
             val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
             val stageMult = masteryStage(state.coreMartialMasteryXp).multiplier
+            val scale = 0.8 + 0.2 * stageMult
             flatBonus += StatBlock(
-                lucDao = (coreDef.statBonus.lucDao * (0.8 + 0.2 * stageMult)).roundToInt(),
-                thanPhap = (coreDef.statBonus.thanPhap * (0.8 + 0.2 * stageMult)).roundToInt(),
-                thePhach = (coreDef.statBonus.thePhach * (0.8 + 0.2 * stageMult)).roundToInt(),
-                ngoTinh = (coreDef.statBonus.ngoTinh * (0.8 + 0.2 * stageMult)).roundToInt(),
-                canCo = (coreDef.statBonus.canCo * (0.8 + 0.2 * stageMult)).roundToInt()
+                lucDao = coreDef.statBonus.lucDao * scale,
+                thanPhap = coreDef.statBonus.thanPhap * scale,
+                thePhach = coreDef.statBonus.thePhach * scale,
+                ngoTinh = coreDef.statBonus.ngoTinh * scale,
+                canCo = coreDef.statBonus.canCo * scale
             )
             activeMartialHpRegen += coreDef.hpRegenBonus
             activeMartialStamRegen += coreDef.staminaRegenBonus
@@ -497,22 +869,22 @@ object GameFormulas {
         val qiPct = activeQiBloodBonusPercent(state)
         val pctFactor = qiPct / 100.0
         val qiStatBonus = StatBlock(
-            lucDao = floor(clampedBase.lucDao * pctFactor).toInt(),
-            thanPhap = floor(clampedBase.thanPhap * pctFactor).toInt(),
-            thePhach = floor(clampedBase.thePhach * pctFactor).toInt(),
-            ngoTinh = floor(clampedBase.ngoTinh * pctFactor).toInt(),
-            canCo = floor(clampedBase.canCo * pctFactor).toInt()
+            lucDao = clampedBase.lucDao * pctFactor,
+            thanPhap = clampedBase.thanPhap * pctFactor,
+            thePhach = clampedBase.thePhach * pctFactor,
+            ngoTinh = clampedBase.ngoTinh * pctFactor,
+            canCo = clampedBase.canCo * pctFactor
         )
 
         val totalBonus = flatBonus + qiStatBonus
         val total = clampedBase + totalBonus
 
         val subRealmBonusScale = if (realmDef.hasSubRealms) {
-            1.0 + state.subRealm.order * 0.14
+            1.0 + state.subRealm.order * 0.08
         } else 1.0
 
-        val baseMaxHp = (realmDef.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.thePhach - 1).coerceAtLeast(0) * 6.0
-        val thapTuyetHpScale = if (state.subRealm == SubRealm.THAP_TUYET) 1.20 else 1.0
+        val baseMaxHp = (realmDef.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.thePhach - 1.0).coerceAtLeast(0.0) * 6.0
+        val thapTuyetHpScale = if (state.subRealm == SubRealm.TRONG_10) 1.20 else 1.0
         val maxHp = baseMaxHp * (1.0 + permMastery.maxHpBonusPct / 100.0) * thapTuyetHpScale
         // Thể Lực (0..100) và Độ No (0..100) chuẩn hóa theo đặc tả 4 thanh chỉ số độc lập
         val maxStamina = GameCatalog.STAMINA_MAX
@@ -527,7 +899,7 @@ object GameFormulas {
             fromMartialPermanent = permMastery.hpRegenBonus,
             fromEquipment = eqHpRegen,
             fromEquipmentSet = eqSetHpRegen,
-            fromRealm = (total.thePhach - 1).coerceAtLeast(0) * 0.004,
+            fromRealm = (total.thePhach - 1.0).coerceAtLeast(0.0) * 0.004,
             fromEstate = estate.hpRegenBonus
         )
         val staminaRegenBreakdown = RegenBreakdown(
@@ -536,7 +908,7 @@ object GameFormulas {
             fromMartialPermanent = permMastery.staminaRegenBonus,
             fromEquipment = eqStamRegen,
             fromEquipmentSet = eqSetStamRegen,
-            fromRealm = (total.thanPhap - 1).coerceAtLeast(0) * 0.005,
+            fromRealm = (total.thanPhap - 1.0).coerceAtLeast(0.0) * 0.005,
             fromEstate = estate.staminaRegenBonus
         )
         val hpRegen = hpRegenBreakdown.total
@@ -558,6 +930,9 @@ object GameFormulas {
             def.incomePerMinuteCopper * level
         }
         val passiveIncomePerSec = passiveIncome / 60L
+
+        val pedestalDef = GameCatalog.pedestalLevelDef(state.pedestalLevel)
+        val pedestalRateBase = pedestalExpPerSecForManual(state.pedestalLevel, ItemRarity.NHAT_PHAM, total)
 
         return ComputedStats(
             base = clampedBase,
@@ -581,6 +956,9 @@ object GameFormulas {
             satietyDecayMultiplier = satietyDecayMult,
             estateLevel = estate.level,
             coreMartialTier = state.coreMartialTier,
+            pedestalMaxSlots = pedestalDef.maxSlots,
+            pedestalExpPerSec = pedestalRateBase,
+            pedestalCostPerSec = pedestalDef.costPerSecCopper,
             permanentMasterySummary = permMastery,
             hpRegenBreakdown = hpRegenBreakdown,
             staminaRegenBreakdown = staminaRegenBreakdown,
@@ -596,8 +974,51 @@ object GameFormulas {
     )
 
     /**
-     * Giảm Độ No theo ngày trong game; khi Độ No == 0 sẽ tích lũy ngày đói
-     * và rút nhẹ Sinh Mệnh nếu để đói kéo dài.
+     * Tính tổng thời gian hiệu lực tương đương khi tích phân Độ No giảm dần qua các ngưỡng:
+     * >= 85%: 1.0x | (0%, 85%): 0.75x | == 0%: 0.01x (-99%).
+     */
+    fun effectiveActivitySeconds(
+        satiety: Double,
+        majorRealm: MajorRealm,
+        satietyDecayMultiplier: Double,
+        elapsedSec: Double
+    ): Double {
+        if (elapsedSec <= 0.0) return 0.0
+        val decayPerSec = (satietyDecayPerGameDay(majorRealm) * satietyDecayMultiplier) /
+            GameCatalog.REAL_SECONDS_PER_GAME_DAY
+        if (decayPerSec <= 0.0) {
+            val mult = when {
+                satiety <= 0.0 -> GameCatalog.STARVATION_RECOVERY_MULTIPLIER
+                satiety < GameCatalog.SATIETY_SLOW_THRESHOLD -> GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
+                else -> 1.0
+            }
+            return elapsedSec * mult
+        }
+
+        var remaining = elapsedSec
+        var curSat = satiety.coerceIn(0.0, GameCatalog.SATIETY_MAX)
+        var weighted = 0.0
+
+        if (curSat > GameCatalog.SATIETY_SLOW_THRESHOLD) {
+            val timeFull = min(remaining, (curSat - GameCatalog.SATIETY_SLOW_THRESHOLD) / decayPerSec)
+            weighted += timeFull
+            remaining -= timeFull
+            curSat -= timeFull * decayPerSec
+        }
+        if (remaining > 0.0 && curSat > 0.0) {
+            val timeSlow = min(remaining, curSat / decayPerSec)
+            weighted += timeSlow * GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
+            remaining -= timeSlow
+        }
+        if (remaining > 0.0) {
+            weighted += remaining * GameCatalog.STARVATION_RECOVERY_MULTIPLIER
+        }
+        return weighted
+    }
+
+    /**
+     * Giảm Độ No theo ngày trong game (giảm dần từ -10 ở Phàm Trần xuống -0.1 ở Tiên Thiên);
+     * khi Độ No == 0 sẽ tích lũy ngày đói và rút Sinh Lực theo từng ngày game (giữ tối thiểu 1.0 HP).
      */
     fun advanceSatietyAndStarvation(
         satiety: Double,
@@ -605,12 +1026,13 @@ object GameFormulas {
         starvingDays: Int,
         starvingElapsedSec: Double,
         elapsedSec: Double,
-        satietyDecayMultiplier: Double
+        satietyDecayMultiplier: Double,
+        majorRealm: MajorRealm = MajorRealm.PHAM_TRAN
     ): SatietyTickResult {
         if (elapsedSec <= 0.0) {
             return SatietyTickResult(satiety, hp, starvingDays, starvingElapsedSec)
         }
-        val decayPerSec = (GameCatalog.SATIETY_DECAY_PER_GAME_DAY * satietyDecayMultiplier) /
+        val decayPerSec = (satietyDecayPerGameDay(majorRealm) * satietyDecayMultiplier) /
             GameCatalog.REAL_SECONDS_PER_GAME_DAY
         val totalDecay = decayPerSec * elapsedSec
 
@@ -632,9 +1054,9 @@ object GameFormulas {
         val nextStarveDays = starvingDays + gainedStarveDays
 
         var nextHp = hp
-        if (nextStarveDays > GameCatalog.STARVATION_DRAIN_AFTER_DAYS && starvedSec > 0.0) {
+        if (starvedSec > 0.0 && hp > 1.0) {
             val drainDays = starvedSec / GameCatalog.REAL_SECONDS_PER_GAME_DAY
-            val drain = drainDays * GameCatalog.STARVATION_HP_DRAIN_PER_GAME_DAY
+            val drain = drainDays * starvationHpDrainPerGameDay(majorRealm)
             nextHp = max(1.0, hp - drain)
         }
 
@@ -647,10 +1069,16 @@ object GameFormulas {
     }
 
     /**
-     * Hệ số hiệu suất khi đói (satiety == 0 -> giảm 80% tốc độ hồi phục & hành công).
+     * Hệ số hiệu suất theo Độ No:
+     * - 0%: Đói (-99% tốc độ mọi hoạt động -> 0.01x)
+     * - Dưới 85%: Làm chậm mọi hoạt động (0.75x)
+     * - Từ 85% trở lên: Bình thường (1.0x)
      */
-    fun effectiveRecoveryMultiplier(state: GameState): Double =
-        if (state.isStarving) GameCatalog.STARVATION_RECOVERY_MULTIPLIER else 1.0
+    fun effectiveRecoveryMultiplier(state: GameState): Double = when {
+        state.isStarving -> GameCatalog.STARVATION_RECOVERY_MULTIPLIER
+        state.isLowSatiety -> GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
+        else -> 1.0
+    }
 
     fun bedRestHpMultiplier(estateLevel: Int): Double =
         GameCatalog.BED_REST_HP_BASE_MULT + (estateLevel.coerceIn(1, GameCatalog.MAX_ESTATE_LEVEL) - 1) * GameCatalog.BED_REST_HP_PER_ESTATE_LVL
@@ -729,7 +1157,7 @@ object GameFormulas {
 
     fun voQuanTrainingBuff(state: GameState): Double =
         if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_TRAN) {
-            state.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK).toDouble()
+            0.4 * state.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK)
         } else {
             0.0
         }
@@ -742,13 +1170,16 @@ object GameFormulas {
         // Phàm Trần Rèn Luyện 9s -> +1 Khí Huyết + buff Võ Quán theo cấp bậc
         if (state.majorRealm == MajorRealm.PHAM_TRAN) return 1.0 + voQuanTrainingBuff(state)
 
-        var congPhapPower = 0.0
-        state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS).forEach { id ->
-            val def = GameCatalog.martialArtById(id) ?: return@forEach
-            val owned = state.ownedMartialArts[id] ?: return@forEach
-            val masteryMult = masteryStage(owned.masteryXp).multiplier
-            congPhapPower += def.baseCycleYield * def.rarity.multiplier * masteryMult
-        }
+        val hungSet = normalizedHungManualIds(state).toSet()
+        val candidateIds = (hungSet + state.ownedMartialArts.filterValues { isMartialMastered(it.masteryXp) }.keys)
+            .filterNot { it == GameCatalog.CORE_MARTIAL_ID }
+
+        var congPhapPower = candidateIds.mapNotNull { id ->
+            val def = GameCatalog.martialArtById(id) ?: return@mapNotNull null
+            if (def.type != MartialType.CONG_PHAP) return@mapNotNull null
+            val xp = state.ownedMartialArts[id]?.masteryXp ?: 0.0
+            def.baseCycleYield * def.rarity.multiplier * masteryStage(xp).multiplier
+        }.sortedDescending().take(3).sum()
 
         if (isCoreBanMenhActive(state)) {
             val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
@@ -756,21 +1187,19 @@ object GameFormulas {
             congPhapPower += coreDef.baseCycleYield * coreDef.rarity.multiplier * coreMult
         }
 
-        var voKyPower = 0.0
-        state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS).forEach { id ->
-            val def = GameCatalog.martialArtById(id) ?: return@forEach
-            val owned = state.ownedMartialArts[id] ?: return@forEach
-            val masteryMult = masteryStage(owned.masteryXp).multiplier
-            voKyPower += def.baseCycleYield * (0.45 + 0.15 * def.rarity.multiplier) * masteryMult * 0.6
-        }
+        val voKyPower = candidateIds.mapNotNull { id ->
+            val def = GameCatalog.martialArtById(id) ?: return@mapNotNull null
+            if (def.type != MartialType.VO_KY) return@mapNotNull null
+            val xp = state.ownedMartialArts[id]?.masteryXp ?: 0.0
+            def.baseCycleYield * (0.45 + 0.15 * def.rarity.multiplier) * masteryStage(xp).multiplier * 0.6
+        }.sortedDescending().take(4).sum()
 
-        var biThuatPower = 0.0
-        state.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS).forEach { id ->
-            val def = GameCatalog.martialArtById(id) ?: return@forEach
-            val owned = state.ownedMartialArts[id] ?: return@forEach
-            val masteryMult = masteryStage(owned.masteryXp).multiplier
-            biThuatPower += def.baseCycleYield * (0.50 + 0.12 * def.rarity.multiplier) * masteryMult * 0.55
-        }
+        val biThuatPower = candidateIds.mapNotNull { id ->
+            val def = GameCatalog.martialArtById(id) ?: return@mapNotNull null
+            if (def.type != MartialType.BI_THUAT) return@mapNotNull null
+            val xp = state.ownedMartialArts[id]?.masteryXp ?: 0.0
+            def.baseCycleYield * (0.50 + 0.12 * def.rarity.multiplier) * masteryStage(xp).multiplier * 0.55
+        }.sortedDescending().take(2).sum()
 
         val rawBase = max(2.0, congPhapPower + voKyPower + biThuatPower)
 
@@ -789,12 +1218,12 @@ object GameFormulas {
     }
 
     /**
-     * Highest MajorRealm supported by currently equipped Công Pháp / Võ Kỹ / Bí Thuật / Bản Mệnh.
-     * Falls back to PHAM_TRAN if nothing is equipped.
+     * Highest MajorRealm supported by owned Công Pháp / Võ Kỹ / Bí Thuật / Bản Mệnh.
+     * Falls back to PHAM_TRAN if nothing is owned.
      */
-    fun maxSupportedRealmForEquippedMartial(state: GameState): MajorRealm {
-        val equipped = (state.equippedCongPhapIds + state.equippedVoKyIds + state.equippedBiThuatIds).distinct()
-        val maxRegular = equipped.mapNotNull { GameCatalog.martialArtById(it)?.grade?.maxRealm }
+    fun maxSupportedRealmForMartial(state: GameState): MajorRealm {
+        val maxOwned = state.ownedMartialArts.keys
+            .mapNotNull { GameCatalog.martialArtById(it)?.grade?.maxRealm }
             .maxByOrNull { it.order }
             ?: MajorRealm.PHAM_TRAN
         val coreMax = if (isCoreBanMenhActive(state)) {
@@ -802,7 +1231,7 @@ object GameFormulas {
         } else {
             MajorRealm.PHAM_TRAN
         }
-        return if (coreMax.order > maxRegular.order) coreMax else maxRegular
+        return if (coreMax.order > maxOwned.order) coreMax else maxOwned
     }
 
     fun effectiveFoodSatietyRestore(food: FoodDef): Double {
@@ -845,7 +1274,7 @@ object GameFormulas {
             )
         }
 
-        val maxSupportedRealm = maxSupportedRealmForEquippedMartial(state)
+        val maxSupportedRealm = maxSupportedRealmForMartial(state)
 
         if (state.majorRealm == MajorRealm.PHAM_TRAN) {
             val req = GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN
@@ -874,8 +1303,8 @@ object GameFormulas {
                     label = "Tâm pháp / bí tịch đạt Nhị Phẩm trở lên",
                     detail = when {
                         !state.hasLearnedCongPhap -> "Chưa lĩnh ngộ Tâm Pháp"
-                        gradeOk -> "Đang gắn bí tịch hỗ trợ tới ${maxSupportedRealm.displayName}"
-                        else -> "Bí tịch đang gắn tối đa ${maxSupportedRealm.displayName} — cần đổi bí tịch Nhị Phẩm+"
+                        gradeOk -> "Đang sở hữu bí tịch / Bản Mệnh hỗ trợ tới ${maxSupportedRealm.displayName}"
+                        else -> "Bí tịch hiện tại tối đa ${maxSupportedRealm.displayName} — cần thỉnh bí tịch Nhị Phẩm+"
                     },
                     met = state.hasLearnedCongPhap && gradeOk
                 ),
@@ -924,7 +1353,7 @@ object GameFormulas {
             Triple(
                 "${state.majorRealm.displayName} ${nextSub.displayName}",
                 "Tiêu hao ${formatDecimal(req, 0)} ${state.activeResourceType.displayName} (giữ lại phần dư).",
-                "Tăng +14% Sinh Mệnh tối đa, +2 toàn bộ 5 chỉ số căn cốt."
+                "Mở trần căn cốt lên ${formatStatValue(statCapFor(state.majorRealm, nextSub))} • +8% Sinh Mệnh tối đa • +2.0 toàn bộ 5 căn cốt."
             )
         } else {
             val targetMajor = nextMajor!!
@@ -942,9 +1371,9 @@ object GameFormulas {
                 }
             }
             Triple(
-                "${targetDef.displayName} ${SubRealm.HA.displayName}",
+                "${targetDef.displayName} ${SubRealm.TRONG_1.displayName}",
                 note,
-                "Mở trần căn cốt lên ${targetDef.baseStatCap} • Thọ nguyên lên ${targetDef.lifespanYears} tuổi • +4 toàn bộ 5 chỉ số."
+                "Mở trần căn cốt lên ${formatStatValue(statCapFor(targetMajor, SubRealm.TRONG_1))} • Thọ nguyên lên ${targetDef.lifespanYears} tuổi • +4.0 toàn bộ 5 chỉ số."
             )
         }
 
@@ -962,9 +1391,9 @@ object GameFormulas {
             BreakthroughCondition(
                 label = "Phẩm cấp bí tịch hỗ trợ ${targetMajorRealm.displayName}",
                 detail = if (gradeSufficient) {
-                    "Bí tịch đang gắn hỗ trợ tối đa cảnh giới ${maxSupportedRealm.displayName}"
+                    "Bí tịch đang có hỗ trợ tối đa cảnh giới ${maxSupportedRealm.displayName}"
                 } else {
-                    "Bí tịch đang gắn tối đa ${maxSupportedRealm.displayName} — hãy thỉnh & trang bị Công Pháp / Võ Kỹ phẩm cấp cao hơn"
+                    "Bí tịch hiện tại tối đa ${maxSupportedRealm.displayName} — hãy thỉnh bí tịch hoặc tiến hóa Bản Mệnh cao hơn"
                 },
                 met = gradeSufficient
             )
@@ -985,32 +1414,33 @@ object GameFormulas {
     }
 
     /**
-     * Kiểm tra bộ điều kiện kích hoạt cực hạn THẬP TUYỆT tại Đỉnh Phong mỗi đại cảnh giới.
+     * Kiểm tra bộ điều kiện kích hoạt cực hạn THẬP TRỌNG (THẬP TUYỆT) tại Cửu Trọng (Hậu Kỳ) mỗi đại cảnh giới.
      */
     fun thapTuyetBreakthroughPreview(state: GameState): BreakthroughPreview {
         val reqDef = GameCatalog.thapTuyetRequirementFor(state.majorRealm)
-        if (state.isDeceased || state.majorRealm == MajorRealm.PHAM_TRAN || state.subRealm != SubRealm.DINH_PHONG || reqDef == null) {
+        if (state.isDeceased || state.majorRealm == MajorRealm.PHAM_TRAN || state.subRealm != SubRealm.TRONG_9 || reqDef == null) {
             return BreakthroughPreview(
                 canBreakthrough = false,
-                isPeakRealm = state.subRealm == SubRealm.THAP_TUYET,
+                isPeakRealm = state.subRealm == SubRealm.TRONG_10,
                 currentTitle = state.fullRealmTitle,
-                nextTitle = "${state.majorRealm.displayName} ${SubRealm.THAP_TUYET.displayName}",
+                nextTitle = "${state.majorRealm.displayName} ${SubRealm.TRONG_10.displayName}",
                 requiredAmount = breakthroughRequirement(state.majorRealm, state.subRealm),
                 currentAmount = state.cultivationProgress,
                 resourceName = state.activeResourceType.displayName,
-                conversionNote = "Chỉ có thể đột phá Thập Tuyệt khi đang ở trạng thái Đỉnh Phong của đại cảnh giới.",
-                bonusStatNote = "Mở khóa cực hạn Thập Tuyệt để bứt phá toàn diện."
+                conversionNote = "Chỉ có thể đột phá Thập Trọng (Thập Tuyệt) khi đang ở Cửu Trọng của đại cảnh giới.",
+                bonusStatNote = "Mở khóa cực hạn Thập Trọng để bứt phá toàn diện."
             )
         }
 
-        val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.DINH_PHONG)
+        val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.TRONG_9)
         val curCult = state.currentResourceAmount
         val minStat = state.baseStats.minStat()
         val permMasteredCount = computePermanentMastery(state).masteredArtIds.size
-        val maxGradeTier = maxSupportedRealmForEquippedMartial(state).order
+        val maxGradeTier = maxSupportedRealmForMartial(state).order
         val pillOwned = state.consumables[reqDef.requiredPillId] ?: 0
         val pillName = GameCatalog.consumableById(reqDef.requiredPillId)?.name ?: reqDef.requiredPillId
         val bestCompressedQi = max(state.compressedQiBloodPeak, if (state.majorRealm == MajorRealm.PHAM_TRAN) state.cultivationProgress else 0.0)
+        val reqMinLabel = formatStatValue(reqDef.requiredMinBaseStat)
 
         val conditions = listOf(
             BreakthroughCondition(
@@ -1019,8 +1449,8 @@ object GameFormulas {
                 met = curCult >= reqCult
             ),
             BreakthroughCondition(
-                label = "Ngũ Đại Căn Cốt tối thiểu ${reqDef.requiredMinBaseStat}",
-                detail = "Chỉ số thấp nhất hiện tại: $minStat / ${reqDef.requiredMinBaseStat}",
+                label = "Ngũ Đại Căn Cốt tối thiểu $reqMinLabel",
+                detail = "Chỉ số thấp nhất hiện tại: ${formatStatValue(minStat)} / $reqMinLabel",
                 met = minStat >= reqDef.requiredMinBaseStat
             ),
             BreakthroughCondition(
@@ -1050,30 +1480,30 @@ object GameFormulas {
             canBreakthrough = conditions.all { it.met },
             isPeakRealm = false,
             currentTitle = state.fullRealmTitle,
-            nextTitle = "${state.majorRealm.displayName} ${SubRealm.THAP_TUYET.displayName}",
+            nextTitle = "${state.majorRealm.displayName} ${SubRealm.TRONG_10.displayName}",
             requiredAmount = reqCult,
             currentAmount = curCult,
             resourceName = state.activeResourceType.displayName,
             conversionNote = "Tiêu hao ${formatDecimal(reqCult, 0)} ${state.activeResourceType.displayName} và ${reqDef.requiredPillCount}x $pillName để phá vỡ Cửu Cực - Thập Tuyệt.",
-            bonusStatNote = "Thưởng cực hạn Thập Tuyệt: +${reqDef.bonusStatReward} toàn bộ Ngũ Đại Căn Cốt & +20% Sinh Mệnh tối đa!",
+            bonusStatNote = "Mở trần Thập Trọng (${formatStatValue(statCapFor(state.majorRealm, SubRealm.TRONG_10))}), +${formatStatValue(reqDef.bonusStatReward)} toàn bộ Ngũ Đại Căn Cốt & +20% Sinh Mệnh!",
             conditions = conditions
         )
     }
 
     /**
-     * Thực hiện đột phá chuẩn (tiểu cảnh giới / đại cảnh giới hoặc cực hạn THAP_TUYET).
+     * Thực hiện đột phá chuẩn (tiểu cảnh giới / đại cảnh giới hoặc cực hạn TRONG_10).
      * Trả về null nếu chưa đủ điều kiện.
      */
     fun executeBreakthrough(state: GameState, targetThapTuyet: Boolean = false): Pair<GameState, String>? {
         if (state.isDeceased) return null
 
-        // Nhánh đột phá Cửu Cực - Thập Tuyệt tại Đỉnh Phong
-        if (targetThapTuyet && state.subRealm == SubRealm.DINH_PHONG && state.majorRealm != MajorRealm.PHAM_TRAN) {
+        // Nhánh đột phá Cửu Cực - Thập Tuyệt (Thập Trọng) tại Cửu Trọng
+        if (targetThapTuyet && state.subRealm == SubRealm.TRONG_9 && state.majorRealm != MajorRealm.PHAM_TRAN) {
             val ttPreview = thapTuyetBreakthroughPreview(state)
             if (!ttPreview.canBreakthrough) return null
             val reqDef = GameCatalog.thapTuyetRequirementFor(state.majorRealm) ?: return null
-            val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.DINH_PHONG)
-            val newCap = RealmRegistry.fromMajorRealm(state.majorRealm).baseStatCap + reqDef.bonusStatReward
+            val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.TRONG_9)
+            val newCap = statCapFor(state.majorRealm, SubRealm.TRONG_10)
             val updatedConsumables = state.consumables.toMutableMap().apply {
                 val left = (this[reqDef.requiredPillId] ?: 0) - reqDef.requiredPillCount
                 if (left > 0) this[reqDef.requiredPillId] = left else remove(reqDef.requiredPillId)
@@ -1086,9 +1516,9 @@ object GameFormulas {
                 canCo = min(newCap, state.baseStats.canCo + reqDef.bonusStatReward)
             )
             val nextState = state.copy(
-                subRealm = SubRealm.THAP_TUYET,
+                subRealm = SubRealm.TRONG_10,
                 cultivationProgress = (state.cultivationProgress - reqCult).coerceAtLeast(0.0),
-                cultivationMax = cultivationMaxFor(state.majorRealm, SubRealm.THAP_TUYET),
+                cultivationMax = cultivationMaxFor(state.majorRealm, SubRealm.TRONG_10),
                 baseStats = boostedStats,
                 consumables = updatedConsumables,
                 reputation = state.reputation + 150
@@ -1105,19 +1535,21 @@ object GameFormulas {
         val preview = breakthroughPreview(state)
         if (!preview.canBreakthrough || preview.isPeakRealm) return null
 
-        // Phàm Trần -> Minh Kình Hạ
+        // Phàm Trần -> Minh Kình Nhất Trọng
         if (state.majorRealm == MajorRealm.PHAM_TRAN) {
             val lockedPct = activeQiBloodBonusPercent(state)
             val convertedInternal = convertQiBloodToInternalForce(state.cultivationProgress)
             val peakCompressed = max(state.compressedQiBloodPeak, state.cultivationProgress)
+            val (evolvedProfs, _) = evolveEligibleProfessions(state.professions, MajorRealm.MINH_KINH)
             val nextState = state.copy(
                 majorRealm = MajorRealm.MINH_KINH,
-                subRealm = SubRealm.HA,
+                subRealm = SubRealm.TRONG_1,
                 cultivationProgress = convertedInternal,
-                cultivationMax = cultivationMaxFor(MajorRealm.MINH_KINH, SubRealm.HA),
+                cultivationMax = cultivationMaxFor(MajorRealm.MINH_KINH, SubRealm.TRONG_1),
                 lockedQiBloodBonusPct = lockedPct,
                 compressedQiBloodPeak = peakCompressed,
                 nutritionEssence = 0.0,
+                professions = evolvedProfs,
                 reputation = state.reputation + 50
             )
             val stats = computeStats(nextState)
@@ -1128,13 +1560,13 @@ object GameFormulas {
         val req = breakthroughRequirement(state.majorRealm, state.subRealm)
         val nextSub = state.subRealm.next(includeHidden = false)
         if (nextSub != null) {
-            val cap = RealmRegistry.fromMajorRealm(state.majorRealm).baseStatCap
+            val cap = statCapFor(state.majorRealm, nextSub)
             val boosted = StatBlock(
-                lucDao = min(cap, state.baseStats.lucDao + 2),
-                thanPhap = min(cap, state.baseStats.thanPhap + 2),
-                thePhach = min(cap, state.baseStats.thePhach + 2),
-                ngoTinh = min(cap, state.baseStats.ngoTinh + 2),
-                canCo = min(cap, state.baseStats.canCo + 2)
+                lucDao = min(cap, state.baseStats.lucDao + 2.0),
+                thanPhap = min(cap, state.baseStats.thanPhap + 2.0),
+                thePhach = min(cap, state.baseStats.thePhach + 2.0),
+                ngoTinh = min(cap, state.baseStats.ngoTinh + 2.0),
+                canCo = min(cap, state.baseStats.canCo + 2.0)
             )
             val nextState = state.copy(
                 subRealm = nextSub,
@@ -1149,8 +1581,8 @@ object GameFormulas {
         }
 
         val nextMajor = state.majorRealm.next() ?: return null
-        val cap = RealmRegistry.fromMajorRealm(nextMajor).baseStatCap
-        val bonusPerStat = if (state.subRealm == SubRealm.THAP_TUYET) 6 else 4
+        val cap = statCapFor(nextMajor, SubRealm.TRONG_1)
+        val bonusPerStat = if (state.subRealm == SubRealm.TRONG_10) 6.0 else 4.0
         val boosted = StatBlock(
             lucDao = min(cap, state.baseStats.lucDao + bonusPerStat),
             thanPhap = min(cap, state.baseStats.thanPhap + bonusPerStat),
@@ -1163,13 +1595,15 @@ object GameFormulas {
         } else {
             state.cultivationProgress / 100.0
         }
+        val (evolvedProfs, _) = evolveEligibleProfessions(state.professions, nextMajor)
         val nextState = state.copy(
             majorRealm = nextMajor,
-            subRealm = SubRealm.HA,
+            subRealm = SubRealm.TRONG_1,
             cultivationProgress = remainder,
-            cultivationMax = cultivationMaxFor(nextMajor, SubRealm.HA),
+            cultivationMax = cultivationMaxFor(nextMajor, SubRealm.TRONG_1),
             baseStats = boosted,
-            reputation = state.reputation + if (state.subRealm == SubRealm.THAP_TUYET) 120 else 80,
+            professions = evolvedProfs,
+            reputation = state.reputation + if (state.subRealm == SubRealm.TRONG_10) 120 else 80,
             tuitionDebtMonths = if (nextMajor.order >= MajorRealm.HAU_THIEN.order) 0 else state.tuitionDebtMonths
         )
         val stats = computeStats(nextState)
@@ -1177,7 +1611,8 @@ object GameFormulas {
         return finalized to "Phá cảnh thành công! Bước vào Đại Cảnh Giới ${finalized.fullRealmTitle}!"
     }
 
-    fun formatStatWithBonus(base: Int, bonus: Int): String = "$base (+$bonus)"
+    fun formatStatWithBonus(base: Double, bonus: Double): String =
+        "${formatStatValue(base)} (+${formatStatValue(bonus)})"
 
     fun formatDuration(seconds: Double): String {
         val total = max(0, seconds.roundToInt())

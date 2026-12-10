@@ -104,6 +104,7 @@ fun TownScreen(
     onBuyCookingIngredient: (String, Int) -> Unit,
     onBuyFertilizer: (String, Int) -> Unit,
     onStartJob: (String) -> Unit,
+    onEvolveProfession: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (activeBuilding != null) {
@@ -132,6 +133,7 @@ fun TownScreen(
             onBuyCookingIngredient = onBuyCookingIngredient,
             onBuyFertilizer = onBuyFertilizer,
             onStartJob = onStartJob,
+            onEvolveProfession = onEvolveProfession,
             modifier = modifier
         )
         return
@@ -171,6 +173,7 @@ private fun TownBuildingDetailScreen(
     onBuyCookingIngredient: (String, Int) -> Unit,
     onBuyFertilizer: (String, Int) -> Unit,
     onStartJob: (String) -> Unit,
+    onEvolveProfession: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -744,7 +747,8 @@ private fun TownBuildingDetailScreen(
                 TownBuilding.VILLAGE_JOBS -> {
                     villageJobItems(
                         state = state,
-                        onStartJob = onStartJob
+                        onStartJob = onStartJob,
+                        onEvolveProfession = onEvolveProfession
                     )
                 }
             }
@@ -1109,6 +1113,8 @@ private fun StickyBuildingControlsBar(
                 if (state.activeJob != null && activeDef != null) {
                     val prog = (state.activeJob.elapsedSeconds / activeDef.durationSeconds).toFloat().coerceIn(0f, 1f)
                     val rem = (activeDef.durationSeconds - state.activeJob.elapsedSeconds).coerceAtLeast(0.0)
+                    val profProg = state.professions[activeDef.id] ?: com.example.model.ProfessionProgress()
+                    val wage = GameFormulas.professionRewardCopper(activeDef, profProg.tier, profProg.level)
                     JadeCard(
                         highlighted = true,
                         borderColor = jade.coinGold.copy(alpha = 0.8f),
@@ -1134,7 +1140,7 @@ private fun StickyBuildingControlsBar(
                                 )
                             }
                             Text(
-                                text = "+${GameFormulas.formatCurrencyCompact(activeDef.rewardCopper)}",
+                                text = "+${GameFormulas.formatCurrencyCompact(wage)}",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontWeight = FontWeight.Bold
@@ -1236,7 +1242,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_TRAN) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Buff Rèn Luyện: +${GameFormulas.voQuanTrainingBuff(state).toInt()} Khí Huyết/lần (theo Cấp ${state.sectRank})",
+                    text = "Buff Rèn Luyện: +${GameFormulas.formatDecimal(GameFormulas.voQuanTrainingBuff(state), 1)} Khí Huyết/lần (theo Cấp ${state.sectRank})",
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
                     color = jade.statusSuccess
                 )
@@ -1246,7 +1252,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             if (!state.hasJoinedSect) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     PrereqStatusRow(
-                        label = "Ngũ Đại Căn Cốt 10/10 (thấp nhất: ${state.baseStats.minStat()}/${GameCatalog.PHAM_TRAN_STAGE1_STAT_CAP})",
+                        label = "Ngũ Đại Căn Cốt 10/10 (thấp nhất: ${GameFormulas.formatStatValue(state.baseStats.minStat())}/${GameFormulas.formatStatValue(GameCatalog.PHAM_TRAN_STAGE1_STAT_CAP)})",
                         met = statsStage1Ok
                     )
                     PrereqStatusRow(
@@ -1285,15 +1291,34 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
 
                 if (state.sectRank < GameCatalog.MAX_SECT_RANK) {
                     Spacer(Modifier.height(10.dp))
+                    val examElapsed = state.sectExamElapsedSec
+                    if (examElapsed != null) {
+                        val examProg = (examElapsed / GameCatalog.SECT_EXAM_DURATION_SEC).toFloat().coerceIn(0f, 1f)
+                        val rem = (GameCatalog.SECT_EXAM_DURATION_SEC - examElapsed).coerceAtLeast(0.0)
+                        GlowingProgressBar(
+                            progress = examProg,
+                            startColor = jade.glowStart,
+                            endColor = jade.glowEnd,
+                            height = 15.dp,
+                            showShimmer = true,
+                            labelLeft = "Đang Khảo Hạch (+${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến)",
+                            labelRight = "Còn ${GameFormulas.formatDecimal(rem, 1)}s",
+                            modifier = Modifier.testTag("martial_hall_exam_progress")
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     val hasSilver = state.totalCopper >= GameCatalog.SECT_PRACTICE_COST_COPPER
                     val hasStamina = state.stamina >= GameCatalog.SECT_PRACTICE_STAMINA_COST
-                    val canPractice = hasSilver && hasStamina
+                    val canPractice = !state.isDeceased && examElapsed == null && hasSilver && hasStamina
                     Button(
                         onClick = onPracticeMartialHall,
+                        enabled = canPractice,
                         shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (canPractice) jade.glowStart else jade.cardElevated,
-                            contentColor = if (canPractice) MaterialTheme.colorScheme.onPrimary else jade.inkMuted
+                            containerColor = jade.glowStart,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = jade.cardElevated,
+                            disabledContentColor = jade.inkMuted
                         ),
                         border = if (canPractice) null else BorderStroke(0.8.dp, jade.borderSubtle),
                         modifier = Modifier
@@ -1301,7 +1326,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                             .testTag("practice_martial_hall_button")
                     ) {
                         Text(
-                            text = "Khảo Hạch (+${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến • -9 Bạc • -${GameCatalog.SECT_PRACTICE_STAMINA_COST.toInt()} TL)",
+                            text = if (examElapsed != null) {
+                                "Đang Khảo Hạch Võ Quán..."
+                            } else {
+                                "Khảo Hạch (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s • -9 Bạc • -${GameCatalog.SECT_PRACTICE_STAMINA_COST.toInt()} TL → +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} CH)"
+                            },
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1455,7 +1484,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                 Spacer(Modifier.height(10.dp))
                 val starterXp = state.ownedMartialArts["vk_bat_doan_cam"]?.masteryXp ?: 0.0
                 val starterStage = GameFormulas.masteryStage(starterXp)
-                val starterMastered = GameFormulas.isStarterManualMastered(state)
+                val starterReady = GameFormulas.isStarterManualKhaiMachReady(state)
                 val canActivate = GameFormulas.canActivateKhaiMach(state)
 
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1464,8 +1493,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                         met = state.hasJoinedSect
                     )
                     PrereqStatusRow(
-                        label = "Bát Đoạn Cẩm đạt Tầng 10 Viên Mãn (${starterStage.label} • ${starterStage.percentTotal}%)",
-                        met = starterMastered
+                        label = "Bát Đoạn Cẩm đạt Cấp 2 Thuần Thục (${GameFormulas.formatXpValue(starterXp)} / 1.000 EXP • ${starterStage.label})",
+                        met = starterReady
                     )
                     PrereqStatusRow(
                         label = "Thu thập đủ 3 vật phẩm Khai Mạch ($ownedCount/$totalCount)",

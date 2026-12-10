@@ -178,16 +178,16 @@ internal fun buildSeedEffectSummary(seed: SeedDef): String {
         parts += "Tu vi +${GameFormulas.formatDecimal(seed.qiBloodEatGain, 0)}"
     }
     val sb = seed.statBoost
-    if (sb.lucDao > 0 && sb.lucDao == sb.thePhach && sb.lucDao == sb.thanPhap &&
+    if (sb.lucDao > 0.0 && sb.lucDao == sb.thePhach && sb.lucDao == sb.thanPhap &&
         sb.lucDao == sb.canCo && sb.lucDao == sb.ngoTinh
     ) {
-        parts += "Ngũ căn +${sb.lucDao}"
+        parts += "Ngũ căn +${GameFormulas.formatStatValue(sb.lucDao)}"
     } else {
-        if (sb.lucDao > 0) parts += "LĐ +${sb.lucDao}"
-        if (sb.thePhach > 0) parts += "TPh +${sb.thePhach}"
-        if (sb.thanPhap > 0) parts += "TP +${sb.thanPhap}"
-        if (sb.canCo > 0) parts += "CC +${sb.canCo}"
-        if (sb.ngoTinh > 0) parts += "NT +${sb.ngoTinh}"
+        if (sb.lucDao > 0.0) parts += "LĐ +${GameFormulas.formatStatValue(sb.lucDao)}"
+        if (sb.thePhach > 0.0) parts += "TPh +${GameFormulas.formatStatValue(sb.thePhach)}"
+        if (sb.thanPhap > 0.0) parts += "TP +${GameFormulas.formatStatValue(sb.thanPhap)}"
+        if (sb.canCo > 0.0) parts += "CC +${GameFormulas.formatStatValue(sb.canCo)}"
+        if (sb.ngoTinh > 0.0) parts += "NT +${GameFormulas.formatStatValue(sb.ngoTinh)}"
     }
     return parts.joinToString(" • ")
 }

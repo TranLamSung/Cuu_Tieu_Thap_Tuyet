@@ -19,6 +19,7 @@ import com.example.model.ItemRarity
 import com.example.model.MajorRealm
 import com.example.model.MartialType
 import com.example.model.OwnedMartialArt
+import com.example.model.ProfessionProgress
 import com.example.model.RealmResourceType
 import com.example.model.StatBlock
 import com.example.model.SubRealm
@@ -41,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 data class FloatingGain(
@@ -55,7 +57,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         AppDatabase.getInstance(application).gameSaveDao()
     )
 
-    private val _state = MutableStateFlow(GameState())
+    private val _state = MutableStateFlow(GameState.newGame())
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     val computedStats: StateFlow<ComputedStats> = _state
@@ -63,7 +65,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = GameFormulas.computeStats(GameState())
+            initialValue = GameFormulas.computeStats(_state.value)
         )
 
     val saveSnapshots: StateFlow<List<GameSnapshotInfo>> = repository.saveSnapshots
@@ -154,6 +156,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         var jobCompletedText: String? = null
         var stopActivityReason: String? = null
         var tuitionToast: Pair<String, Boolean>? = null
+        var sectExamToast: Pair<String, Boolean>? = null
+        var pedestalToast: Pair<String, Boolean>? = null
         var deceasedToast: String? = null
 
         _state.update { current ->
@@ -166,6 +170,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         courtyardActivity = CourtyardActivity.IDLE,
                         autoCultivate = false,
                         activeJob = null,
+                        sectExamElapsedSec = null,
                         lastUpdatedEpochMs = System.currentTimeMillis()
                     )
                 }
@@ -188,7 +193,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 starvingDays = current.starvingDays,
                 starvingElapsedSec = current.starvingElapsedSec,
                 elapsedSec = dt,
-                satietyDecayMultiplier = stats.satietyDecayMultiplier
+                satietyDecayMultiplier = stats.satietyDecayMultiplier,
+                majorRealm = current.majorRealm
             )
             val effHpRegen = GameFormulas.effectiveActivityHpRegenPerSec(current, stats)
             val effStamRegen = GameFormulas.effectiveActivityStaminaRegenPerSec(current, stats)
@@ -222,6 +228,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             var yearlyStipendDays = current.yearlyStipendDaysAccumulated
             var consumables = current.consumables
             var seeds = current.seeds
+            var professions = current.professions
+            var sectExamElapsed = current.sectExamElapsedSec
 
             // 2. Chế độ Võ Quán: Giáo Đầu / Khách Khanh (Hậu Thiên+) vs Học Phí Phàm Trần
             if (hasJoinedSect && current.majorRealm.order >= MajorRealm.HAU_THIEN.order) {
@@ -306,12 +314,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             // 3. Bồ Đoàn Hành Công & Chu Thiên 9 giây (giảm 80% tốc độ nếu đang đói)
             val isOnMat = courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT && hasJoinedSect
             if (isCultivating) {
-                val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
+                val maxSupported = GameFormulas.maxSupportedRealmForMartial(current)
                 if (current.majorRealm.order > maxSupported.order) {
                     isCultivating = false
                     courtyardActivity = CourtyardActivity.IDLE
                     cycleElapsed = 0.0
-                    stopActivityReason = "Bí tịch đang gắn tối đa ${maxSupported.displayName}! Hãy trang bị bí tịch phẩm cấp cao hơn."
+                    stopActivityReason = "Sở hữu bí tịch / Bản Mệnh tối đa ${maxSupported.displayName}! Hãy thỉnh bí tịch phẩm cấp cao hơn."
                 } else {
                     val speedMult = GameFormulas.effectiveCultivationSpeedMultiplier(current, stats)
                     cycleElapsed += dt * speedMult
@@ -365,39 +373,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                                 }
                             }
 
-                            // Mastery XP gain for equipped Công Pháp (3), Võ Kỹ (4), Bí Thuật (2) & Bản Mệnh
-                            val equippedIds = (
-                                current.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-                                    current.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
-                                    current.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
-                                ).distinct()
-                            val mindFactor = 1.0 + stats.total.ngoTinh * 0.02
-                            if (equippedIds.isNotEmpty()) {
-                                val updatedMap = ownedMartial.toMutableMap()
-                                equippedIds.forEach { artId ->
-                                    val existing = updatedMap[artId] ?: return@forEach
-                                    if (GameFormulas.isMartialMastered(existing.masteryXp)) return@forEach
-                                    val def = GameCatalog.martialArtById(artId) ?: return@forEach
-                                    val xpGain = (12.0 * mindFactor) / def.rarity.masteryXpScale
-                                    val nextXp = min(GameFormulas.MASTERY_MAX_XP, existing.masteryXp + xpGain)
-                                    updatedMap[artId] = existing.copy(masteryXp = nextXp)
-                                    if (GameFormulas.isMartialMastered(nextXp)) {
-                                        jobCompletedText = "${def.name} đã đạt Tầng 10 Viên Mãn! Chỉ số khắc cốt vĩnh viễn."
-                                    }
-                                }
-                                ownedMartial = updatedMap
-                            }
-
-                            if (GameFormulas.isCoreBanMenhActive(current) && !GameFormulas.isMartialMastered(coreMasteryXp)) {
-                                val coreDef = GameCatalog.coreMartialDefForTier(current.coreMartialTier)
-                                val coreGain = (12.0 * mindFactor) / coreDef.rarity.masteryXpScale
-                                val nextCoreXp = min(GameFormulas.MASTERY_MAX_XP, coreMasteryXp + coreGain)
-                                coreMasteryXp = nextCoreXp
-                                if (GameFormulas.isMartialMastered(nextCoreXp)) {
-                                    jobCompletedText = "${coreDef.name} đã đạt Tầng 10 Viên Mãn!"
-                                }
-                            }
-
                             if (isOnMat) {
                                 // Tiếp tục vòng mới nếu còn Thể Lực; nếu cạn Thể Lực thì tạm nghỉ
                                 if (stamina < stamCost) {
@@ -438,54 +413,103 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 5. Làm thuê tại Thôn (nhận tiền + cơ hội tôi cốt + Danh Vọng)
+            // 5. Hệ thống 5 Nghề tại Thôn (chỉ thưởng Tiền công + Điểm Căn Cốt + EXP nghề)
             var activeJob = current.activeJob
             if (activeJob != null) {
                 val jobDef = GameCatalog.jobById(activeJob.jobId)
                 if (jobDef == null) {
                     activeJob = null
                 } else {
-                    val nextElapsed = activeJob.elapsedSeconds + dt
+                    val activityMult = GameFormulas.effectiveRecoveryMultiplier(current)
+                    val nextElapsed = activeJob.elapsedSeconds + dt * activityMult
                     if (nextElapsed >= jobDef.durationSeconds) {
-                        totalCopper += jobDef.rewardCopper
-                        val repGain = 2 + jobDef.minRealm.order * 3
-                        reputation += repGain
-                        val extraLootParts = mutableListOf<String>()
-                        val cId = jobDef.rewardConsumableId
-                        if (cId != null && jobDef.rewardConsumableQty > 0) {
-                            val nextMap = consumables.toMutableMap()
-                            nextMap[cId] = (nextMap[cId] ?: 0) + jobDef.rewardConsumableQty
-                            consumables = nextMap
-                            GameCatalog.consumableById(cId)?.let { cDef ->
-                                extraLootParts += "+${jobDef.rewardConsumableQty} ${cDef.name}"
-                            }
-                        }
-                        val sId = jobDef.rewardSeedId
-                        if (sId != null && jobDef.rewardSeedQty > 0) {
-                            val nextSeedMap = seeds.toMutableMap()
-                            nextSeedMap[sId] = (nextSeedMap[sId] ?: 0) + jobDef.rewardSeedQty
-                            seeds = nextSeedMap
-                            GameCatalog.seedById(sId)?.let { sDef ->
-                                extraLootParts += "+${jobDef.rewardSeedQty} ${sDef.name}"
-                            }
-                        }
-                        var bonusNote = if (extraLootParts.isNotEmpty()) {
-                            " • ${extraLootParts.joinToString(" • ")}"
+                        val completion = GameFormulas.applyProfessionCompletion(
+                            current.copy(baseStats = baseStats, professions = professions),
+                            jobDef
+                        )
+                        totalCopper += completion.earnedCopper
+                        baseStats = completion.nextBaseStats
+                        professions = completion.nextProfessions
+                        val xpInt = completion.xpGain.roundToInt().coerceAtLeast(1)
+                        val statPart = if (completion.addedStat > 0.0) {
+                            " • +${GameFormulas.formatProfessionStatGain(completion.addedStat)} ${jobDef.statType.displayName}"
                         } else ""
-                        if (Random.nextDouble() < jobDef.temperChance) {
-                            val cap = current.realmDefinition.baseStatCap
-                            val tempered = temperStatByLabel(baseStats, jobDef.statFocus, cap)
-                            if (tempered != baseStats) {
-                                baseStats = tempered
-                                bonusNote += " • +1 ${jobDef.statFocus}"
-                            }
+                        val milestonePart = when {
+                            completion.evolvedToTier != null ->
+                                " • Tiến hóa Bậc ${completion.evolvedToTier}/${GameCatalog.PROFESSION_MAX_TIER}!"
+                            completion.leveledUp ->
+                                " • Thăng Cấp ${completion.newLevel}/${GameCatalog.PROFESSION_MAX_LEVEL}!"
+                            else -> ""
                         }
-                        jobCompletedText = "Hoàn thành ${jobDef.name}: +${GameFormulas.formatCurrencyCompact(jobDef.rewardCopper)} • +$repGain Danh Vọng$bonusNote"
+                        jobCompletedText = "${jobDef.name}: +${GameFormulas.formatCurrencyCompact(completion.earnedCopper)}$statPart • +$xpInt EXP nghề$milestonePart"
                         activeJob = null
                     } else {
                         activeJob = activeJob.copy(elapsedSeconds = nextElapsed)
                     }
                 }
+            }
+
+            // 5b. Khảo Hạch Thanh Vân Võ Quán (chạy tiến trình theo thời gian, chỉ thưởng +10 Cống Hiến)
+            if (sectExamElapsed != null) {
+                if (!hasJoinedSect || sectRank >= GameCatalog.MAX_SECT_RANK) {
+                    sectExamElapsed = null
+                } else {
+                    val activityMult = GameFormulas.effectiveRecoveryMultiplier(current)
+                    val nextExamElapsed = sectExamElapsed + dt * activityMult
+                    if (nextExamElapsed >= GameCatalog.SECT_EXAM_DURATION_SEC) {
+                        sectContribution += GameCatalog.SECT_PRACTICE_CONTRIB_GAIN
+                        val nextRank = GameFormulas.calculateSectRankForContribution(sectContribution)
+                            .coerceAtLeast(sectRank)
+                        val promoted = if (nextRank > sectRank) nextRank else null
+                        sectRank = nextRank
+                        if (sectRank >= GameCatalog.MAX_SECT_RANK) {
+                            sectGraduatedToEstate = true
+                            tuitionCd = 0.0
+                            tuitionDebtMonths = 0
+                            businessLevels = businessLevels.toMutableMap().apply {
+                                this["biz_vo_quan"] = max(1, this["biz_vo_quan"] ?: 0)
+                            }
+                        }
+                        sectExamElapsed = null
+                        sectExamToast = when {
+                            promoted != null && promoted >= GameCatalog.MAX_SECT_RANK ->
+                                "Tấn thăng Quán Chủ! Thanh Vân Võ Quán đã sáp nhập thành Sản Nghiệp Cấp 1!" to true
+                            promoted != null ->
+                                "Khảo hạch xuất sắc! Tấn thăng ${GameCatalog.sectRankDef(promoted).title} (Cấp $promoted/10)!" to true
+                            else ->
+                                "Hoàn tất Khảo Hạch Võ Quán: +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến." to true
+                        }
+                    } else {
+                        sectExamElapsed = nextExamElapsed
+                    }
+                }
+            }
+
+            // 5c. Đài Tự Động Treo (trừ Đồng từ Quỹ Đài & cộng EXP thuần thục)
+            val effectivePedestalSec = GameFormulas.effectiveActivitySeconds(
+                satiety = current.satiety,
+                majorRealm = current.majorRealm,
+                satietyDecayMultiplier = stats.satietyDecayMultiplier,
+                elapsedSec = dt
+            )
+            val pedestalTick = GameFormulas.advancePedestal(
+                state = current.copy(
+                    ownedMartialArts = ownedMartial,
+                    coreMartialMasteryXp = coreMasteryXp
+                ),
+                effectiveActivitySec = effectivePedestalSec,
+                totalStats = stats.total
+            )
+            ownedMartial = pedestalTick.nextState.ownedMartialArts
+            coreMasteryXp = pedestalTick.nextState.coreMartialMasteryXp
+            val pedestalFundCopper = pedestalTick.nextState.pedestalFundCopper
+            val pedestalHungManualIds = pedestalTick.nextState.pedestalHungManualIds
+            if (pedestalTick.newlyCompletedSetNames.isNotEmpty()) {
+                pedestalToast = "Viên Mãn bí tịch! Kích hoạt Cộng Hưởng [${pedestalTick.newlyCompletedSetNames.first()}]!" to true
+            } else if (pedestalTick.newlyMasteredNames.isNotEmpty()) {
+                pedestalToast = "${pedestalTick.newlyMasteredNames.first()} đạt Cấp 10 Viên Mãn! Đã tự tháo khỏi Đài." to true
+            } else if (pedestalTick.ranOutOfFund) {
+                pedestalToast = "Quỹ Đài Tự Động Treo đã cạn Đồng!" to false
             }
 
             // 6. Thu nhập thụ động Sản Nghiệp
@@ -496,6 +520,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isCultivating = false
                 courtyardActivity = CourtyardActivity.IDLE
                 activeJob = null
+                sectExamElapsed = null
                 deceasedToast = "Thọ nguyên đã cạn — Nhân vật đã Tọa Hóa."
             }
 
@@ -519,6 +544,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 baseStats = baseStats,
                 ownedMartialArts = ownedMartial,
                 coreMartialMasteryXp = coreMasteryXp,
+                pedestalFundCopper = pedestalFundCopper,
+                pedestalHungManualIds = pedestalHungManualIds,
                 isCultivating = isCultivating,
                 courtyardActivity = courtyardActivity,
                 autoCultivate = false,
@@ -538,6 +565,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 seeds = seeds,
                 plots = updatedPlots,
                 activeJob = activeJob,
+                professions = professions,
+                sectExamElapsedSec = sectExamElapsed,
                 businessLevels = businessLevels,
                 pendingBusinessCopper = pendingBiz,
                 totalPlaySeconds = current.totalPlaySeconds + dt,
@@ -549,16 +578,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         jobCompletedText?.let { emitToast(it, isPositive = true) }
         stopActivityReason?.let { emitToast(it, isPositive = false) }
         tuitionToast?.let { (msg, positive) -> emitToast(msg, isPositive = positive) }
+        sectExamToast?.let { (msg, positive) -> emitToast(msg, isPositive = positive) }
+        pedestalToast?.let { (msg, positive) -> emitToast(msg, isPositive = positive) }
         deceasedToast?.let { emitToast(it, isPositive = false) }
-    }
-
-    private fun temperStatByLabel(stats: StatBlock, label: String, cap: Int): StatBlock = when (label) {
-        "Lực Đạo", "Sức Mạnh" -> stats.copy(lucDao = min(cap, stats.lucDao + 1))
-        "Thân Pháp" -> stats.copy(thanPhap = min(cap, stats.thanPhap + 1))
-        "Thể Phách", "Thể Chất" -> stats.copy(thePhach = min(cap, stats.thePhach + 1))
-        "Ngộ Tính" -> stats.copy(ngoTinh = min(cap, stats.ngoTinh + 1))
-        "Căn Cơ", "Tinh Thần" -> stats.copy(canCo = min(cap, stats.canCo + 1))
-        else -> stats
     }
 
     // ==================== NAVIGATION & DIALOGS ====================
@@ -837,9 +859,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             triggerAutoSave()
             return
         }
-        val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(current)
+        val maxSupported = GameFormulas.maxSupportedRealmForMartial(current)
         if (current.majorRealm.order > maxSupported.order) {
-            emitToast("Bí tịch đang gắn tối đa ${maxSupported.displayName}! Hãy đổi Công Pháp phẩm cấp cao hơn.", isPositive = false)
+            emitToast("Công pháp hiện có tối đa ${maxSupported.displayName}! Hãy lĩnh ngộ bí tịch hoặc tiến hóa Bản Mệnh cao hơn.", isPositive = false)
             return
         }
         val stats = GameFormulas.computeStats(current)
@@ -855,7 +877,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val hint = if (current.majorRealm == MajorRealm.PHAM_TRAN && !current.hasCompletedKhaiMach) {
-            "Đang tọa thiền Bồ Đoàn: rèn Bát Đoạn Cẩm hướng tới Tầng 10 Viên Mãn!"
+            "Đang tọa thiền Bồ Đoàn: treo Bát Đoạn Cẩm lên Đài hướng tới Cấp 2 (1.000 EXP)!"
         } else {
             "Bắt đầu Hành Công trên Bồ Đoàn (9.0s/Chu Thiên)."
         }
@@ -987,7 +1009,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         triggerAutoSave()
     }
 
-    private fun addAllStatsCapped(b: StatBlock, delta: Int, cap: Int): StatBlock = StatBlock(
+    private fun addAllStatsCapped(b: StatBlock, delta: Double, cap: Double): StatBlock = StatBlock(
         lucDao = min(cap, b.lucDao + delta),
         thanPhap = min(cap, b.thanPhap + delta),
         thePhach = min(cap, b.thePhach + delta),
@@ -995,197 +1017,132 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         canCo = min(cap, b.canCo + delta)
     )
 
-    // ==================== MARTIAL ARTS (TAB 1 - TÀNG KINH) ====================
-    fun equipMartialSlot(artId: String) {
-        if (artId == GameCatalog.CORE_MARTIAL_ID) {
-            emitToast("Cửu Tiêu Thập Tuyệt Quyết luôn vận hành tại vị trí Bản Mệnh trung tâm.")
-            return
-        }
-        val def = GameCatalog.martialArtById(artId) ?: return
-        val current = _state.value
-        val owned = current.ownedMartialArts[artId] ?: return
-        if (GameFormulas.isMartialMastered(owned.masteryXp)) {
-            emitToast("${def.name} đã đạt Viên Mãn, thuộc tính đã cộng vĩnh viễn!", isPositive = true)
-            return
-        }
-        when (def.type) {
-            MartialType.CONG_PHAP -> {
-                if (artId in current.equippedCongPhapIds) {
-                    emitToast("${def.name} đã được gắn rồi.")
-                    return
-                }
-                val next = if (current.equippedCongPhapIds.size < GameCatalog.MAX_CONG_PHAP_SLOTS) {
-                    current.equippedCongPhapIds + artId
-                } else {
-                    current.equippedCongPhapIds.dropLast(1) + artId
-                }
-                _state.update { it.copy(equippedCongPhapIds = next) }
-                emitToast("Đã gắn Công Pháp (${next.size}/${GameCatalog.MAX_CONG_PHAP_SLOTS}): ${def.name}.")
-            }
-            MartialType.VO_KY -> {
-                if (artId in current.equippedVoKyIds) {
-                    emitToast("${def.name} đã được gắn rồi.")
-                    return
-                }
-                val next = if (current.equippedVoKyIds.size < GameCatalog.MAX_VO_KY_SLOTS) {
-                    current.equippedVoKyIds + artId
-                } else {
-                    current.equippedVoKyIds.dropLast(1) + artId
-                }
-                _state.update { it.copy(equippedVoKyIds = next) }
-                emitToast("Đã gắn Võ Kỹ (${next.size}/${GameCatalog.MAX_VO_KY_SLOTS}): ${def.name}.")
-            }
-            MartialType.BI_THUAT -> {
-                if (artId in current.equippedBiThuatIds) {
-                    emitToast("${def.name} đã được gắn rồi.")
-                    return
-                }
-                val next = if (current.equippedBiThuatIds.size < GameCatalog.MAX_BI_THUAT_SLOTS) {
-                    current.equippedBiThuatIds + artId
-                } else {
-                    current.equippedBiThuatIds.dropLast(1) + artId
-                }
-                _state.update { it.copy(equippedBiThuatIds = next) }
-                emitToast("Đã gắn Bí Thuật (${next.size}/${GameCatalog.MAX_BI_THUAT_SLOTS}): ${def.name}.")
-            }
-        }
-        triggerAutoSave()
-    }
-
-    fun unequipMartialArt(artId: String) {
-        val current = _state.value
-        val name = GameCatalog.martialArtById(artId)?.name ?: "Bí tịch"
-        when {
-            artId in current.equippedCongPhapIds -> {
-                _state.update { it.copy(equippedCongPhapIds = it.equippedCongPhapIds - artId) }
-                emitToast("Đã tháo $name.")
-            }
-            artId in current.equippedVoKyIds -> {
-                _state.update { it.copy(equippedVoKyIds = it.equippedVoKyIds - artId) }
-                emitToast("Đã tháo $name.")
-            }
-            artId in current.equippedBiThuatIds -> {
-                _state.update { it.copy(equippedBiThuatIds = it.equippedBiThuatIds - artId) }
-                emitToast("Đã tháo $name.")
-            }
-        }
-    }
-
-    fun unequipMartialSlot(type: MartialType) {
-        val current = _state.value
-        when (type) {
-            MartialType.CONG_PHAP -> {
-                val id = current.equippedCongPhapIds.lastOrNull() ?: return
-                unequipMartialArt(id)
-            }
-            MartialType.VO_KY -> {
-                val id = current.equippedVoKyIds.lastOrNull() ?: return
-                unequipMartialArt(id)
-            }
-            MartialType.BI_THUAT -> {
-                val id = current.equippedBiThuatIds.lastOrNull() ?: return
-                unequipMartialArt(id)
-            }
-        }
-    }
-
-    fun toggleEquipMartialArt(artId: String) {
-        val def = GameCatalog.martialArtById(artId) ?: return
-        val current = _state.value
-        if (!current.ownedMartialArts.containsKey(artId)) return
-        val equipped = artId in current.equippedCongPhapIds ||
-            artId in current.equippedVoKyIds ||
-            artId in current.equippedBiThuatIds
-        if (equipped) {
-            unequipMartialArt(artId)
-        } else {
-            equipMartialSlot(artId)
-        }
-    }
-
-    fun thamNgoMartialArt(artId: String) {
+    // ==================== MARTIAL ARTS (TAB 1 - TÀNG KINH & ĐÀI TỰ ĐỘNG TREO) ====================
+    fun mountManualOnPedestal(artId: String, replaceSlotIndex: Int? = null) {
         val current = _state.value
         if (current.isDeceased) {
             emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
             return
         }
 
+        val manualName: String
         if (artId == GameCatalog.CORE_MARTIAL_ID) {
             if (!GameFormulas.isCoreBanMenhActive(current)) {
-                emitToast("Hãy hoàn tất nhập môn Võ Quán để kích hoạt Cửu Tiêu Thập Tuyệt Quyết.", isPositive = false)
+                emitToast("Cần nhập môn Võ Quán để thức tỉnh Cửu Tiêu Thập Tuyệt Quyết.", isPositive = false)
                 return
             }
             if (GameFormulas.isMartialMastered(current.coreMartialMasteryXp)) {
-                emitToast("Cửu Tiêu Thập Tuyệt Quyết đã đạt Tầng 10 Viên Mãn!", isPositive = true)
+                emitToast("Cửu Tiêu Thập Tuyệt Quyết đã đạt Cấp 10 Viên Mãn!", isPositive = true)
                 return
             }
-            val coreDef = GameCatalog.coreMartialDefForTier(current.coreMartialTier)
-            val cost = GameCatalog.thamNgoCost(coreDef.rarity)
-            if (current.totalCopper < cost) {
-                emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)} để Tham Ngộ ${coreDef.name}.", isPositive = false)
+            manualName = GameCatalog.coreMartialDefForTier(current.coreMartialTier).name
+        } else {
+            val def = GameCatalog.martialArtById(artId) ?: return
+            val owned = current.ownedMartialArts[artId] ?: return
+            if (GameFormulas.isMartialMastered(owned.masteryXp)) {
+                emitToast("${def.name} đã đạt Cấp 10 Viên Mãn, thuộc tính đã khắc cốt vĩnh viễn!", isPositive = true)
                 return
             }
-            val stats = GameFormulas.computeStats(current)
-            val xpGain = GameCatalog.THAM_NGO_BASE_XP * (1.0 + stats.total.ngoTinh * 0.015)
-            val nextXp = min(GameFormulas.MASTERY_MAX_XP, current.coreMartialMasteryXp + xpGain)
-            _state.update { s ->
-                s.copy(
-                    totalCopper = s.totalCopper - cost,
-                    coreMartialMasteryXp = nextXp
-                )
-            }
-            emitToast(
-                if (GameFormulas.isMartialMastered(nextXp)) {
-                    "${coreDef.name} đã đạt Tầng 10 Viên Mãn!"
-                } else {
-                    "Tham Ngộ ${coreDef.name}: +${GameFormulas.formatDecimal(xpGain, 0)} Thuần Thục"
-                },
-                isPositive = true
-            )
-            triggerAutoSave()
+            manualName = def.name
+        }
+
+        val cleanHung = GameFormulas.normalizedHungManualIds(current)
+        val maxSlots = GameFormulas.pedestalMaxSlotsFor(current.pedestalLevel)
+        if (artId in cleanHung) {
+            emitToast("$manualName đang treo trên Đài rồi.")
             return
         }
 
-        val def = GameCatalog.martialArtById(artId) ?: return
-        val owned = current.ownedMartialArts[artId] ?: return
-        if (GameFormulas.isMartialMastered(owned.masteryXp)) {
-            emitToast("${def.name} đã đạt Tầng 10 Viên Mãn (100%)!", isPositive = true)
-            return
-        }
-        val cost = GameCatalog.thamNgoCost(def.rarity)
-        if (current.totalCopper < cost) {
-            emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)} để Tham Ngộ ${def.name}.", isPositive = false)
-            return
+        val nextHung = when {
+            replaceSlotIndex != null && replaceSlotIndex in cleanHung.indices ->
+                cleanHung.toMutableList().apply { this[replaceSlotIndex] = artId }.toList()
+            cleanHung.size < maxSlots -> cleanHung + artId
+            else -> cleanHung.dropLast(1) + artId
         }
 
-        val beforePerm = GameFormulas.computePermanentMastery(current)
-        val stats = GameFormulas.computeStats(current)
-        val xpGain = GameCatalog.THAM_NGO_BASE_XP * (1.0 + stats.total.ngoTinh * 0.015)
-        val nextXp = min(GameFormulas.MASTERY_MAX_XP, owned.masteryXp + xpGain)
+        _state.update { it.copy(pedestalHungManualIds = nextHung) }
+        emitToast("Đã treo $manualName lên Đài (${nextHung.size}/$maxSlots ô).", isPositive = true)
+        triggerAutoSave()
+    }
 
-        var unlockedSetName: String? = null
+    fun unmountManualFromPedestal(artId: String) {
+        val current = _state.value
+        val cleanHung = GameFormulas.normalizedHungManualIds(current)
+        if (artId !in cleanHung) return
+        val name = if (artId == GameCatalog.CORE_MARTIAL_ID) {
+            "Cửu Tiêu Thập Tuyệt Quyết"
+        } else {
+            GameCatalog.martialArtById(artId)?.name ?: "Bí tịch"
+        }
+        _state.update { it.copy(pedestalHungManualIds = cleanHung - artId) }
+        emitToast("Đã tháo $name khỏi Đài Treo.")
+        triggerAutoSave()
+    }
+
+    fun depositPedestalFund(amountCopper: Long) {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        if (amountCopper <= 0L) return
+        if (current.totalCopper < amountCopper) {
+            emitToast("Không đủ ${GameFormulas.formatCurrencyCompact(amountCopper)} để nạp quỹ Đài.", isPositive = false)
+            return
+        }
         _state.update { s ->
-            val updatedMap = s.ownedMartialArts.toMutableMap()
-            updatedMap[artId] = owned.copy(masteryXp = nextXp)
-            val updatedState = s.copy(
-                totalCopper = s.totalCopper - cost,
-                ownedMartialArts = updatedMap
+            s.copy(
+                totalCopper = s.totalCopper - amountCopper,
+                pedestalFundCopper = s.pedestalFundCopper + amountCopper
             )
-            val afterPerm = GameFormulas.computePermanentMastery(updatedState)
-            val newlyCompletedSetId = (afterPerm.completedSetIds - beforePerm.completedSetIds).firstOrNull()
-            unlockedSetName = newlyCompletedSetId?.let { GameCatalog.martialSetById(it)?.name }
-            updatedState
         }
+        emitToast("Đã nạp +${GameFormulas.formatCurrencyCompact(amountCopper)} vào quỹ Đài Treo.", isPositive = true)
+        triggerAutoSave()
+    }
 
-        val toastMsg = when {
-            unlockedSetName != null ->
-                "${def.name} đạt Viên Mãn! Kích hoạt Cộng Hưởng [$unlockedSetName]!"
-            GameFormulas.isMartialMastered(nextXp) ->
-                "${def.name} đã đạt Tầng 10 Viên Mãn (100%)! Thuộc tính cộng vĩnh viễn."
-            else ->
-                "Tham Ngộ ${def.name}: +${GameFormulas.formatDecimal(xpGain, 0)} Thuần Thục"
+    fun withdrawPedestalFund() {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
         }
-        emitToast(toastMsg, isPositive = true)
+        val wholeCopper = floor(current.pedestalFundCopper).toLong()
+        if (wholeCopper <= 0L) {
+            emitToast("Quỹ Đài hiện không có đủ 1 Đồng để rút.", isPositive = false)
+            return
+        }
+        _state.update { s ->
+            s.copy(
+                totalCopper = s.totalCopper + wholeCopper,
+                pedestalFundCopper = (s.pedestalFundCopper - wholeCopper).coerceAtLeast(0.0)
+            )
+        }
+        emitToast("Đã rút ${GameFormulas.formatCurrencyCompact(wholeCopper)} từ quỹ Đài Treo.")
+        triggerAutoSave()
+    }
+
+    fun upgradePedestal() {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val (ok, reason) = GameFormulas.pedestalUpgradeCheck(current)
+        if (!ok) {
+            emitToast(reason, isPositive = false)
+            return
+        }
+        val nextLevel = current.pedestalLevel + 1
+        val nextDef = GameCatalog.pedestalLevelDef(nextLevel)
+        val prevSlots = GameFormulas.pedestalMaxSlotsFor(current.pedestalLevel)
+        _state.update { s ->
+            s.copy(
+                totalCopper = s.totalCopper - nextDef.upgradeCostCopper,
+                pedestalLevel = nextLevel
+            )
+        }
+        val slotNote = if (nextDef.maxSlots > prevSlots) " • Mở khóa Ô treo thứ ${nextDef.maxSlots}!" else ""
+        emitToast("Nâng cấp ${nextDef.name} (Cấp $nextLevel/${GameCatalog.MAX_PEDESTAL_LEVEL})$slotNote", isPositive = true)
         triggerAutoSave()
     }
 
@@ -1199,36 +1156,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Cần nhập môn Võ Quán để thức tỉnh Cửu Tiêu Thập Tuyệt Quyết.", isPositive = false)
             return
         }
-        if (current.coreMartialTier >= GameCatalog.MAX_CORE_MARTIAL_TIER) {
-            emitToast("Cửu Tiêu Thập Tuyệt Quyết đã tiến hóa tới Cửu Phẩm tối thượng!", isPositive = true)
+        val preview = GameFormulas.coreMartialUpgradePreview(current)
+        if (preview.isMaxTier) {
+            emitToast("Cửu Tiêu Thập Tuyệt Quyết đã tiến hóa tới Thập Tuyệt (Bậc 10/10) tối thượng!", isPositive = true)
             return
         }
-        val nextTier = current.coreMartialTier + 1
-        val reqRealm = when (nextTier) {
-            2 -> MajorRealm.PHAM_TRAN
-            3, 4 -> MajorRealm.MINH_KINH
-            5 -> MajorRealm.AM_KINH
-            6 -> MajorRealm.TONG_SU
-            7 -> MajorRealm.DAI_TONG_SU
-            else -> MajorRealm.HAU_THIEN
-        }
-        if (current.majorRealm.order < reqRealm.order) {
-            emitToast("Cần cảnh giới ${reqRealm.displayName} để tiến hóa Bản Mệnh lên bậc $nextTier.", isPositive = false)
+        if (!preview.canUpgrade) {
+            val firstUnmet = preview.conditions.firstOrNull { !it.met }
+            emitToast(firstUnmet?.let { "Chưa đủ điều kiện: ${it.label}" } ?: "Chưa đủ điều kiện tiến hóa.", isPositive = false)
             return
         }
-        val cost = GameCatalog.coreMartialUpgradeCost(current.coreMartialTier)
-        if (current.totalCopper < cost) {
-            emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)} để tiến hóa Cửu Tiêu Thập Tuyệt Quyết.", isPositive = false)
-            return
-        }
-        val nextRarity = ItemRarity.fromTier(nextTier)
+        val req = GameCatalog.coreMartialEvolutionReqFor(current.coreMartialTier) ?: return
+        val nextRarity = ItemRarity.fromTier(req.toTier)
         _state.update { s ->
+            val nextCons = s.consumables.toMutableMap().apply {
+                val left = (this[req.requiredItemId] ?: 0) - req.requiredItemCount
+                if (left > 0) this[req.requiredItemId] = left else remove(req.requiredItemId)
+            }
             s.copy(
-                totalCopper = s.totalCopper - cost,
-                coreMartialTier = nextTier
+                totalCopper = s.totalCopper - req.copperCost,
+                consumables = nextCons,
+                coreMartialTier = req.toTier
             )
         }
-        emitToast("Cửu Tiêu Thập Tuyệt Quyết tiến hóa lên ${nextRarity.displayName} (Bậc $nextTier/9)!", isPositive = true)
+        emitToast("Cửu Tiêu Thập Tuyệt Quyết tiến hóa lên ${nextRarity.displayName} (Bậc ${req.toTier}/${GameCatalog.MAX_CORE_MARTIAL_TIER})!", isPositive = true)
         triggerAutoSave()
     }
 
@@ -1272,8 +1223,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Cần nhập môn Thanh Vân Võ Quán (10 Bạc) trước khi Khai Mạch.", isPositive = false)
             return
         }
-        if (!GameFormulas.isStarterManualMastered(current)) {
-            emitToast("Cần luyện Bát Đoạn Cẩm đạt Tầng 10 Viên Mãn trước khi kích hoạt Khai Mạch.", isPositive = false)
+        if (!GameFormulas.isStarterManualKhaiMachReady(current)) {
+            emitToast("Cần luyện Bát Đoạn Cẩm đạt Cấp 2 Thuần Thục (1.000 EXP) trước khi kích hoạt Khai Mạch.", isPositive = false)
             return
         }
         if (!current.hasFullKhaiMachSet) {
@@ -1384,24 +1335,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        if (def.statTemperAll > 0) {
-            val cap = current.realmDefinition.baseStatCap
+        if (def.statTemperAll > 0.0) {
+            val cap = GameFormulas.statCapFor(current.majorRealm, current.subRealm)
             val b = current.baseStats
             if (b.lucDao >= cap && b.thanPhap >= cap && b.thePhach >= cap &&
                 b.ngoTinh >= cap && b.canCo >= cap
             ) {
-                emitToast("5 chỉ số căn cốt đã chạm trần $cap của cảnh giới ${current.majorRealm.displayName}!", isPositive = false)
+                emitToast("5 chỉ số căn cốt đã chạm trần ${GameFormulas.formatStatValue(cap)} của cảnh giới ${current.fullRealmTitle}!", isPositive = false)
                 return
             }
         }
 
-        if (def.masteryXpBoost > 0 &&
-            current.equippedCongPhapIds.isEmpty() &&
-            current.equippedVoKyIds.isEmpty() &&
-            current.equippedBiThuatIds.isEmpty() &&
-            !GameFormulas.isCoreBanMenhActive(current)
-        ) {
-            emitToast("Hãy gắn ít nhất 1 Công Pháp, Võ Kỹ hoặc Bí Thuật trước khi dùng trà ngộ võ.", isPositive = false)
+        val hungIds = GameFormulas.normalizedHungManualIds(current)
+        val canBoostCore = GameFormulas.isCoreBanMenhActive(current) &&
+            !GameFormulas.isMartialMastered(current.coreMartialMasteryXp)
+        if (def.masteryXpBoost > 0 && hungIds.isEmpty() && !canBoostCore) {
+            emitToast("Hãy treo ít nhất 1 bí tịch lên Đài Tự Động Treo trước khi dùng trà ngộ đạo.", isPositive = false)
             return
         }
 
@@ -1429,13 +1378,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     else -> cult
                 }
             }
-            val nextBase = if (def.statTemperAll > 0) {
-                addAllStatsCapped(s.baseStats, def.statTemperAll, s.realmDefinition.baseStatCap)
+            val nextBase = if (def.statTemperAll > 0.0) {
+                addAllStatsCapped(s.baseStats, def.statTemperAll, GameFormulas.statCapFor(s.majorRealm, s.subRealm))
             } else s.baseStats
 
+            val activeHung = GameFormulas.normalizedHungManualIds(s)
             val nextMartial = if (def.masteryXpBoost > 0) {
                 val map = s.ownedMartialArts.toMutableMap()
-                (s.equippedCongPhapIds + s.equippedVoKyIds + s.equippedBiThuatIds).forEach { id ->
+                activeHung.filterNot { it == GameCatalog.CORE_MARTIAL_ID }.forEach { id ->
                     map[id]?.let { owned ->
                         map[id] = owned.copy(masteryXp = min(GameFormulas.MASTERY_MAX_XP, owned.masteryXp + def.masteryXpBoost))
                     }
@@ -1454,7 +1404,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 kotlin.math.max(s.compressedQiBloodPeak, cult)
             } else s.compressedQiBloodPeak
 
-            s.copy(
+            val tempState = s.copy(
                 consumables = nextConsumables,
                 hp = min(stats.maxHp, s.hp + def.hpRestore),
                 stamina = min(stats.maxStamina, s.stamina + def.staminaRestore),
@@ -1467,6 +1417,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 ownedMartialArts = nextMartial,
                 coreMartialMasteryXp = nextCoreXp
             )
+            tempState.copy(pedestalHungManualIds = GameFormulas.normalizedHungManualIds(tempState))
         }
         emitToast("Đã dùng ${def.name}!")
     }
@@ -1753,8 +1704,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (qty <= 0) return
 
         val hasVitals = seed.restoreFullVitals || seed.hpRestore > 0.0 || seed.staminaRestore > 0.0
-        val hasStatBoost = seed.statBoost.lucDao > 0 || seed.statBoost.thanPhap > 0 ||
-            seed.statBoost.thePhach > 0 || seed.statBoost.ngoTinh > 0 || seed.statBoost.canCo > 0
+        val hasStatBoost = seed.statBoost.lucDao > 0.0 || seed.statBoost.thanPhap > 0.0 ||
+            seed.statBoost.thePhach > 0.0 || seed.statBoost.ngoTinh > 0.0 || seed.statBoost.canCo > 0.0
         val qiUnlocked = current.isQiBloodUnlocked
 
         if (!qiUnlocked && !hasVitals && !hasStatBoost) {
@@ -1764,7 +1715,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val satGain = GameFormulas.effectiveSeedSatietyRestore(seed)
         _state.update { s ->
-            val cap = s.realmDefinition.baseStatCap
+            val cap = GameFormulas.statCapFor(s.majorRealm, s.subRealm)
             val nextBase = if (hasStatBoost) {
                 StatBlock(
                     lucDao = min(cap, s.baseStats.lucDao + seed.statBoost.lucDao),
@@ -1841,11 +1792,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (current.activeJob != null) {
-            emitToast("Đang làm việc khác, hãy chờ hoàn tất!", isPositive = false)
-            return
-        }
-        if (current.majorRealm.order < def.minRealm.order) {
-            emitToast("Cần cảnh giới ${def.minRealm.displayName} để nhận việc này.", isPositive = false)
+            emitToast("Đang làm nghề khác, hãy chờ hoàn tất!", isPositive = false)
             return
         }
         if (current.stamina < def.staminaCost) {
@@ -1859,6 +1806,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 activeJob = ActiveJob(jobId = jobId, elapsedSeconds = 0.0)
             )
         }
+    }
+
+    fun evolveVillageProfession(jobId: String) {
+        val def = GameCatalog.jobById(jobId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val prog = current.professions[jobId] ?: ProfessionProgress()
+        if (!GameFormulas.canEvolveProfession(prog, current.majorRealm)) {
+            emitToast("Cần đạt Cấp 10 nghề và đột phá Đại Cảnh Giới mới để tiến hóa!", isPositive = false)
+            return
+        }
+        var evolvedTier = prog.tier
+        _state.update { s ->
+            val (nextProfs, _) = GameFormulas.evolveEligibleProfessions(
+                mapOf(jobId to (s.professions[jobId] ?: ProfessionProgress())),
+                s.majorRealm
+            )
+            val updated = nextProfs[jobId] ?: prog
+            evolvedTier = updated.tier
+            s.copy(professions = s.professions + (jobId to updated))
+        }
+        emitToast("${def.name} đã tiến hóa lên Bậc $evolvedTier/${GameCatalog.PROFESSION_MAX_TIER}!", isPositive = true)
+        triggerAutoSave()
     }
 
     // ==================== TOWN (TAB 5 - PHƯỜNG THỊ) ====================
@@ -1884,9 +1857,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (!owned.containsKey(starterId)) {
                 owned[starterId] = OwnedMartialArt(starterId, 0.0)
             }
-            val eqCongPhap = if (starterId !in s.equippedCongPhapIds && s.equippedCongPhapIds.size < GameCatalog.MAX_CONG_PHAP_SLOTS) {
-                s.equippedCongPhapIds + starterId
-            } else s.equippedCongPhapIds
+            val cleanHung = GameFormulas.normalizedHungManualIds(s)
+            val maxSlots = GameFormulas.pedestalMaxSlotsFor(s.pedestalLevel)
+            val starterOwned = owned[starterId]
+            val nextHung = if (
+                starterOwned != null &&
+                !GameFormulas.isMartialMastered(starterOwned.masteryXp) &&
+                starterId !in cleanHung &&
+                cleanHung.size < maxSlots
+            ) {
+                cleanHung + starterId
+            } else cleanHung
             val nextConsumables = s.consumables.toMutableMap().apply {
                 this["pill_khi_huyet_so"] = (this["pill_khi_huyet_so"] ?: 0) + 3
             }
@@ -1902,7 +1883,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 tuitionDebtMonths = 0,
                 consumables = nextConsumables,
                 ownedMartialArts = owned,
-                equippedCongPhapIds = eqCongPhap
+                pedestalHungManualIds = nextHung
             )
         }
         val khNote = if (_state.value.hasCompletedKhaiMach) "" else " • Hãy thu thập Bộ Vật Phẩm Khai Mạch để mở khóa Khí Huyết!"
@@ -1912,12 +1893,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun practiceMartialHall() {
         val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
         if (!current.hasJoinedSect) {
             emitToast("Cần nhập môn Võ Quán trước.", isPositive = false)
             return
         }
         if (current.sectRank >= GameCatalog.MAX_SECT_RANK) {
             emitToast("Bạn đã đạt Quán Chủ! Thanh Vân Võ Quán đang sinh lời tại Sản Nghiệp.", isPositive = true)
+            return
+        }
+        if (current.isDoingSectExam) {
+            emitToast("Đang trong quá trình Khảo Hạch Võ Quán, vui lòng chờ hoàn tất!", isPositive = false)
             return
         }
         val copperCost = GameCatalog.SECT_PRACTICE_COST_COPPER
@@ -1930,38 +1919,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Cần ${staminaCost.toInt()} Thể Lực để khảo hạch Võ Quán.", isPositive = false)
             return
         }
-        var promotedRank: Int? = null
         _state.update { s ->
-            val nextContrib = s.sectContribution + GameCatalog.SECT_PRACTICE_CONTRIB_GAIN
-            val nextRank = GameFormulas.calculateSectRankForContribution(nextContrib).coerceAtLeast(s.sectRank)
-            if (nextRank > s.sectRank) promotedRank = nextRank
-            val reachedTen = nextRank >= GameCatalog.MAX_SECT_RANK
-            val nextBiz = if (reachedTen) {
-                s.businessLevels.toMutableMap().apply {
-                    this["biz_vo_quan"] = max(1, this["biz_vo_quan"] ?: 0)
-                }
-            } else s.businessLevels
             s.copy(
                 totalCopper = s.totalCopper - copperCost,
                 stamina = (s.stamina - staminaCost).coerceAtLeast(0.0),
-                sectContribution = nextContrib,
-                sectRank = nextRank,
-                sectGraduatedToEstate = s.sectGraduatedToEstate || reachedTen,
-                tuitionCooldownSec = if (reachedTen) 0.0 else s.tuitionCooldownSec,
-                tuitionDebtMonths = if (reachedTen) 0 else s.tuitionDebtMonths,
-                businessLevels = nextBiz
+                sectExamElapsedSec = 0.0
             )
         }
-        val p = promotedRank
-        if (p != null) {
-            if (p >= GameCatalog.MAX_SECT_RANK) {
-                emitToast("Tấn thăng Quán Chủ! Thanh Vân Võ Quán đã sáp nhập thành Sản Nghiệp Cấp 1!", isPositive = true)
-            } else {
-                emitToast("Khảo hạch xuất sắc! Tấn thăng ${GameCatalog.sectRankDef(p).title} (Cấp $p/10)!", isPositive = true)
-            }
-        } else {
-            emitToast("Khảo hạch Võ Quán (-9 Bạc): +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến.", isPositive = true)
-        }
+        emitToast(
+            "Bắt đầu Khảo Hạch Võ Quán (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s) • -9 Bạc • -${staminaCost.toInt()} TL.",
+            isPositive = true
+        )
         triggerAutoSave()
     }
 
@@ -2033,21 +2001,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         _state.update { s ->
             val owned = s.ownedMartialArts + (artId to OwnedMartialArt(artId, 0.0))
-            val eqCp = if (def.type == MartialType.CONG_PHAP && s.equippedCongPhapIds.size < GameCatalog.MAX_CONG_PHAP_SLOTS) {
-                s.equippedCongPhapIds + artId
-            } else s.equippedCongPhapIds
-            val eqVk = if (def.type == MartialType.VO_KY && s.equippedVoKyIds.size < GameCatalog.MAX_VO_KY_SLOTS) {
-                s.equippedVoKyIds + artId
-            } else s.equippedVoKyIds
-            val eqBt = if (def.type == MartialType.BI_THUAT && s.equippedBiThuatIds.size < GameCatalog.MAX_BI_THUAT_SLOTS) {
-                s.equippedBiThuatIds + artId
-            } else s.equippedBiThuatIds
+            val cleanHung = GameFormulas.normalizedHungManualIds(s)
+            val maxSlots = GameFormulas.pedestalMaxSlotsFor(s.pedestalLevel)
+            val nextHung = if (artId !in cleanHung && cleanHung.size < maxSlots) {
+                cleanHung + artId
+            } else cleanHung
             s.copy(
                 totalCopper = s.totalCopper - def.priceCopper,
                 ownedMartialArts = owned,
-                equippedCongPhapIds = eqCp,
-                equippedVoKyIds = eqVk,
-                equippedBiThuatIds = eqBt
+                pedestalHungManualIds = nextHung
             )
         }
         emitToast("Đã thỉnh ${def.name}! Xem tại tab Tàng Kinh.")
@@ -2350,7 +2312,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun resetNewGame() {
         viewModelScope.launch {
             val keepDark = _state.value.isDarkMode
-            val fresh = GameState(isDarkMode = keepDark)
+            val fresh = GameState.newGame(isDarkMode = keepDark)
             _state.value = fresh
             repository.saveGame(GameRepository.SLOT_AUTOSAVE, fresh)
             _activeTownBuilding.value = null
@@ -2412,7 +2374,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 starvingElapsedSec = 0.0
             )
         }
-        emitToast("[Test] Đã đặt Độ No = 0 (Kích hoạt trạng thái Đói -80% hồi phục)!", isPositive = false)
+        emitToast("[Test] Đã đặt Độ No = 0 (Kích hoạt trạng thái Đói -99% tốc độ & rút Sinh Lực)!", isPositive = false)
         triggerAutoSave()
     }
 
@@ -2439,16 +2401,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val reachedCap = nextElapsedDays >= maxDays && maxDays > 0.0
             reachedLifespan = reachedCap
 
-            // 1. Tiêu hao Độ No & đói kéo dài
-            val decayPerSec = (GameCatalog.SATIETY_DECAY_PER_GAME_DAY * stats.satietyDecayMultiplier) /
-                GameCatalog.REAL_SECONDS_PER_GAME_DAY
-            val fedSec = if (s.satiety <= 0.0 || decayPerSec <= 0.0) {
-                if (s.satiety <= 0.0) 0.0 else effectiveSec
-            } else {
-                min(effectiveSec, s.satiety / decayPerSec)
-            }
-            val starvedSec = (effectiveSec - fedSec).coerceAtLeast(0.0)
-            val effectiveEfficiencySec = fedSec + starvedSec * GameCatalog.STARVATION_RECOVERY_MULTIPLIER
+            // 1. Tiêu hao Độ No theo cảnh giới (<85% làm chậm 25%, 0% giảm 99% tốc độ)
+            val effectiveEfficiencySec = GameFormulas.effectiveActivitySeconds(
+                satiety = s.satiety,
+                majorRealm = s.majorRealm,
+                satietyDecayMultiplier = stats.satietyDecayMultiplier,
+                elapsedSec = effectiveSec
+            )
 
             val satietyTick = GameFormulas.advanceSatietyAndStarvation(
                 satiety = s.satiety,
@@ -2456,7 +2415,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 starvingDays = s.starvingDays,
                 starvingElapsedSec = s.starvingElapsedSec,
                 elapsedSec = effectiveSec,
-                satietyDecayMultiplier = stats.satietyDecayMultiplier
+                satietyDecayMultiplier = stats.satietyDecayMultiplier,
+                majorRealm = s.majorRealm
             )
 
             // 2. Hồi Sinh Lực & Thể Lực
@@ -2478,7 +2438,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             var coreMasteryXp = s.coreMartialMasteryXp
 
             if (courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT && s.hasJoinedSect) {
-                val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(s)
+                val maxSupported = GameFormulas.maxSupportedRealmForMartial(s)
                 if (s.majorRealm.order <= maxSupported.order) {
                     val speedMult = 1.0 + (stats.cultivationSpeedBonusPct / 100.0)
                     val totalCycleTime = cycleElapsed + effectiveEfficiencySec * speedMult
@@ -2491,30 +2451,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         if (execCycles > 0) {
                             newStam = (newStam - execCycles * stamCost).coerceAtLeast(0.0)
                             totalCycles += execCycles
-                            val equippedIds = (
-                                s.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-                                    s.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
-                                    s.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
-                                ).distinct()
-                            val mindFactor = 1.0 + stats.total.ngoTinh * 0.02
-                            if (equippedIds.isNotEmpty()) {
-                                val updatedMap = ownedMartial.toMutableMap()
-                                equippedIds.forEach { artId ->
-                                    val existing = updatedMap[artId] ?: return@forEach
-                                    if (GameFormulas.isMartialMastered(existing.masteryXp)) return@forEach
-                                    val def = GameCatalog.martialArtById(artId) ?: return@forEach
-                                    val xpGain = ((12.0 * mindFactor) / def.rarity.masteryXpScale) * execCycles
-                                    updatedMap[artId] = existing.copy(
-                                        masteryXp = min(GameFormulas.MASTERY_MAX_XP, existing.masteryXp + xpGain)
-                                    )
-                                }
-                                ownedMartial = updatedMap
-                            }
-                            if (GameFormulas.isCoreBanMenhActive(s) && !GameFormulas.isMartialMastered(coreMasteryXp)) {
-                                val coreDef = GameCatalog.coreMartialDefForTier(s.coreMartialTier)
-                                val xpGain = ((12.0 * mindFactor) / coreDef.rarity.masteryXpScale) * execCycles
-                                coreMasteryXp = min(GameFormulas.MASTERY_MAX_XP, coreMasteryXp + xpGain)
-                            }
                             if (s.majorRealm == MajorRealm.PHAM_TRAN) {
                                 if (s.hasCompletedKhaiMach) {
                                     val essenceGain = execCycles * (49.5 + GameFormulas.voQuanTrainingBuff(s) * 20.0)
@@ -2674,37 +2610,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 7. Công việc làm thuê đang chạy
-            var nextSeeds = s.seeds
+            // 7. Nghề tại Thôn đang chạy (chỉ thưởng Tiền công + Căn Cốt + EXP nghề)
             var nextBaseStats = s.baseStats
-            var nextRep = s.reputation
+            var nextProfessions = s.professions
             var nextActiveJob = s.activeJob
             if (nextActiveJob != null) {
                 val jobDef = GameCatalog.jobById(nextActiveJob.jobId)
                 if (jobDef == null) {
                     nextActiveJob = null
                 } else {
-                    val elapsedJob = nextActiveJob.elapsedSeconds + effectiveSec
+                    val elapsedJob = nextActiveJob.elapsedSeconds + effectiveEfficiencySec
                     if (elapsedJob >= jobDef.durationSeconds) {
-                        nextCopper += jobDef.rewardCopper
-                        val repGain = 2 + jobDef.minRealm.order * 3
-                        nextRep += repGain
-                        jobDef.rewardConsumableId?.let { cId ->
-                            if (jobDef.rewardConsumableQty > 0) {
-                                nextConsumables[cId] = (nextConsumables[cId] ?: 0) + jobDef.rewardConsumableQty
-                            }
-                        }
-                        jobDef.rewardSeedId?.let { sId ->
-                            if (jobDef.rewardSeedQty > 0) {
-                                nextSeeds = nextSeeds.toMutableMap().apply {
-                                    this[sId] = (this[sId] ?: 0) + jobDef.rewardSeedQty
-                                }
-                            }
-                        }
-                        if (Random.nextDouble() < jobDef.temperChance) {
-                            nextBaseStats = temperStatByLabel(nextBaseStats, jobDef.statFocus, s.realmDefinition.baseStatCap)
-                        }
-                        completedJobNote = "Xong việc ${jobDef.name}"
+                        val completion = GameFormulas.applyProfessionCompletion(
+                            s.copy(baseStats = nextBaseStats, professions = nextProfessions),
+                            jobDef
+                        )
+                        nextCopper += completion.earnedCopper
+                        nextBaseStats = completion.nextBaseStats
+                        nextProfessions = completion.nextProfessions
+                        completedJobNote = "Xong nghề ${jobDef.name}"
                         nextActiveJob = null
                     } else {
                         nextActiveJob = nextActiveJob.copy(elapsedSeconds = elapsedJob)
@@ -2712,10 +2636,51 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
+            // 8. Khảo Hạch Võ Quán đang chạy
+            var nextSectExamElapsed = s.sectExamElapsedSec
+            if (nextSectExamElapsed != null) {
+                if (!hasJoinedSect || sectRank >= GameCatalog.MAX_SECT_RANK) {
+                    nextSectExamElapsed = null
+                } else {
+                    val elapsedExam = nextSectExamElapsed + effectiveEfficiencySec
+                    if (elapsedExam >= GameCatalog.SECT_EXAM_DURATION_SEC) {
+                        sectContribution += GameCatalog.SECT_PRACTICE_CONTRIB_GAIN
+                        sectRank = GameFormulas.calculateSectRankForContribution(sectContribution)
+                            .coerceAtLeast(sectRank)
+                        if (sectRank >= GameCatalog.MAX_SECT_RANK) {
+                            sectGraduatedToEstate = true
+                            tuitionCd = 0.0
+                            tuitionDebtMonths = 0
+                        }
+                        nextSectExamElapsed = null
+                    } else {
+                        nextSectExamElapsed = elapsedExam
+                    }
+                }
+            }
+            val nextBizLevels = if (sectRank >= GameCatalog.MAX_SECT_RANK && (s.businessLevels["biz_vo_quan"] ?: 0) <= 0) {
+                s.businessLevels.toMutableMap().apply { this["biz_vo_quan"] = 1 }
+            } else s.businessLevels
+
+            // 9. Đài Tự Động Treo trong thời gian tua nhanh
+            val pedestalTick = GameFormulas.advancePedestal(
+                state = s.copy(
+                    ownedMartialArts = ownedMartial,
+                    coreMartialMasteryXp = coreMasteryXp
+                ),
+                effectiveActivitySec = effectiveEfficiencySec,
+                totalStats = stats.total
+            )
+            ownedMartial = pedestalTick.nextState.ownedMartialArts
+            coreMasteryXp = pedestalTick.nextState.coreMartialMasteryXp
+            val nextPedestalFund = pedestalTick.nextState.pedestalFundCopper
+            val nextPedestalHung = pedestalTick.nextState.pedestalHungManualIds
+
             if (reachedCap) {
                 isCultivating = false
                 courtyardActivity = CourtyardActivity.IDLE
                 nextActiveJob = null
+                nextSectExamElapsed = null
             }
 
             s.copy(
@@ -2733,10 +2698,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 cultivationProgress = cultProgress,
                 nutritionEssence = nutritionEssence,
                 compressedQiBloodPeak = compressedPeak,
-                reputation = nextRep,
+                reputation = s.reputation,
                 baseStats = nextBaseStats,
                 ownedMartialArts = ownedMartial,
                 coreMartialMasteryXp = coreMasteryXp,
+                pedestalFundCopper = nextPedestalFund,
+                pedestalHungManualIds = nextPedestalHung,
                 isCultivating = isCultivating,
                 courtyardActivity = courtyardActivity,
                 cycleElapsedSec = cycleElapsed,
@@ -2751,9 +2718,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 monthlyStipendCooldownSec = monthlyStipendCd,
                 yearlyStipendDaysAccumulated = yearlyStipendDays,
                 consumables = nextConsumables,
-                seeds = nextSeeds,
                 plots = newPlots,
                 activeJob = nextActiveJob,
+                professions = nextProfessions,
+                sectExamElapsedSec = nextSectExamElapsed,
+                businessLevels = nextBizLevels,
                 pendingBusinessCopper = s.pendingBusinessCopper + bizGain,
                 lastUpdatedEpochMs = System.currentTimeMillis()
             )
@@ -2808,7 +2777,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val cap = GameFormulas.computeStats(_state.value).statCap
-        emitToast("[Test] Đã đẩy Ngũ Đại Căn Cốt lên trần $cap!", isPositive = true)
+        emitToast("[Test] Đã đẩy Ngũ Đại Căn Cốt lên trần ${GameFormulas.formatStatValue(cap)}!", isPositive = true)
         triggerAutoSave()
     }
 
@@ -2817,15 +2786,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val starterId = "vk_bat_doan_cam"
             val owned = s.ownedMartialArts.toMutableMap()
             owned[starterId] = OwnedMartialArt(starterId, GameFormulas.MASTERY_MAX_XP)
-            val eqCongPhap = if (starterId !in s.equippedCongPhapIds && s.equippedCongPhapIds.size < GameCatalog.MAX_CONG_PHAP_SLOTS) {
-                s.equippedCongPhapIds + starterId
-            } else s.equippedCongPhapIds
             s.copy(
                 hasJoinedSect = true,
                 hasCompletedKhaiMach = true,
                 ownedKhaiMachItemIds = emptySet(),
                 ownedMartialArts = owned,
-                equippedCongPhapIds = eqCongPhap,
+                pedestalHungManualIds = s.pedestalHungManualIds - starterId,
                 cultivationMax = GameFormulas.cultivationMaxFor(s.majorRealm, s.subRealm)
             )
         }
@@ -2890,7 +2856,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun debugSetRealm(targetMajor: MajorRealm, targetSub: SubRealm) {
-        val effectiveSub = if (targetMajor == MajorRealm.PHAM_TRAN) SubRealm.HA else targetSub
+        val effectiveSub = if (targetMajor == MajorRealm.PHAM_TRAN) SubRealm.TRONG_1 else targetSub
         _state.update { s ->
             val starterId = "vk_bat_doan_cam"
             val owned = s.ownedMartialArts.toMutableMap()
@@ -2899,11 +2865,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (joined && !owned.containsKey(starterId)) {
                 owned[starterId] = OwnedMartialArt(starterId, if (khaiMach) GameFormulas.MASTERY_MAX_XP else 0.0)
             }
-            val targetDef = com.example.model.RealmRegistry.fromMajorRealm(targetMajor)
-            val thapTuyetBonus = if (effectiveSub == SubRealm.THAP_TUYET) {
-                GameCatalog.thapTuyetRequirementFor(targetMajor)?.bonusStatReward ?: 0
-            } else 0
-            val newCap = targetDef.baseStatCap + thapTuyetBonus
+            val newCap = GameFormulas.statCapFor(targetMajor, effectiveSub)
             val clampedStats = StatBlock(
                 lucDao = min(s.baseStats.lucDao, newCap),
                 thanPhap = min(s.baseStats.thanPhap, newCap),
@@ -2980,33 +2942,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         triggerAutoSave()
     }
 
-    fun debugMasterEquippedMartialArts() {
+    fun debugMasterHungMartialArts() {
         val current = _state.value
-        val equippedIds = (
-            current.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-                current.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
-                current.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
-            ).distinct()
-        val hasCore = GameFormulas.isCoreBanMenhActive(current)
-        if (equippedIds.isEmpty() && !hasCore) {
-            emitToast("[Test] Chưa có bí tịch nào đang gắn để nâng Viên Mãn.", isPositive = false)
+        val hungIds = GameFormulas.normalizedHungManualIds(current)
+        val hasUnmasteredCore = GameFormulas.isCoreBanMenhActive(current) &&
+            !GameFormulas.isMartialMastered(current.coreMartialMasteryXp)
+        if (hungIds.isEmpty() && !hasUnmasteredCore) {
+            emitToast("[Test] Chưa có bí tịch nào đang treo trên Đài để nâng Viên Mãn.", isPositive = false)
             return
         }
 
         _state.update { s ->
             val updatedOwned = s.ownedMartialArts.toMutableMap()
-            equippedIds.forEach { id ->
+            hungIds.filterNot { it == GameCatalog.CORE_MARTIAL_ID }.forEach { id ->
                 val existing = updatedOwned[id] ?: OwnedMartialArt(id, 0.0)
                 updatedOwned[id] = existing.copy(masteryXp = GameFormulas.MASTERY_MAX_XP)
             }
-            val nextCoreXp = if (hasCore) GameFormulas.MASTERY_MAX_XP else s.coreMartialMasteryXp
+            val nextCoreXp = if (hasUnmasteredCore || GameCatalog.CORE_MARTIAL_ID in hungIds) {
+                GameFormulas.MASTERY_MAX_XP
+            } else s.coreMartialMasteryXp
             s.copy(
                 ownedMartialArts = updatedOwned,
-                coreMartialMasteryXp = nextCoreXp
+                coreMartialMasteryXp = nextCoreXp,
+                pedestalHungManualIds = emptyList()
             )
         }
-        val count = equippedIds.size + if (hasCore) 1 else 0
-        emitToast("[Test] Đã đẩy $count bí tịch đang gắn lên Tầng 10 Viên Mãn!", isPositive = true)
+        val masteredIds = (hungIds + if (hasUnmasteredCore) listOf(GameCatalog.CORE_MARTIAL_ID) else emptyList()).distinct()
+        emitToast("[Test] Đã đẩy ${masteredIds.size} bí tịch đang treo lên Cấp 10 Viên Mãn!", isPositive = true)
         triggerAutoSave()
     }
 
@@ -3014,7 +2976,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val keepDark = _state.value.isDarkMode
             repository.clearAll()
-            val fresh = GameState(isDarkMode = keepDark)
+            val fresh = GameState.newGame(isDarkMode = keepDark)
             _state.value = fresh
             repository.saveGame(GameRepository.SLOT_AUTOSAVE, fresh)
             _activeTownBuilding.value = null

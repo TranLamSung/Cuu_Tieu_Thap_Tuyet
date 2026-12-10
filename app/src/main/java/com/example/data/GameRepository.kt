@@ -26,6 +26,7 @@ class GameRepository(private val dao: GameSaveDao) {
                     courtyardActivity = com.example.model.CourtyardActivity.IDLE,
                     autoCultivate = false,
                     activeJob = null,
+                    sectExamElapsedSec = null,
                     lastUpdatedEpochMs = nowEpochMs
                 ) to 0.0
             }
@@ -47,16 +48,13 @@ class GameRepository(private val dao: GameSaveDao) {
 
             val computed = GameFormulas.computeStats(parsed)
 
-            // 1. Tiêu hao Độ No theo ngày & trạng thái đói kéo dài
-            val decayPerSec = (GameCatalog.SATIETY_DECAY_PER_GAME_DAY * computed.satietyDecayMultiplier) /
-                GameCatalog.REAL_SECONDS_PER_GAME_DAY
-            val fedSec = if (parsed.satiety <= 0.0 || decayPerSec <= 0.0) {
-                if (parsed.satiety <= 0.0) 0.0 else effectiveSec
-            } else {
-                min(effectiveSec, parsed.satiety / decayPerSec)
-            }
-            val starvedSec = (effectiveSec - fedSec).coerceAtLeast(0.0)
-            val effectiveEfficiencySec = fedSec + starvedSec * GameCatalog.STARVATION_RECOVERY_MULTIPLIER
+            // 1. Tiêu hao Độ No theo ngày (giảm dần theo cảnh giới), <85% làm chậm 25%, 0% giảm 99% tốc độ
+            val effectiveEfficiencySec = GameFormulas.effectiveActivitySeconds(
+                satiety = parsed.satiety,
+                majorRealm = parsed.majorRealm,
+                satietyDecayMultiplier = computed.satietyDecayMultiplier,
+                elapsedSec = effectiveSec
+            )
 
             val satietyTick = GameFormulas.advanceSatietyAndStarvation(
                 satiety = parsed.satiety,
@@ -64,11 +62,12 @@ class GameRepository(private val dao: GameSaveDao) {
                 starvingDays = parsed.starvingDays,
                 starvingElapsedSec = parsed.starvingElapsedSec,
                 elapsedSec = effectiveSec,
-                satietyDecayMultiplier = computed.satietyDecayMultiplier
+                satietyDecayMultiplier = computed.satietyDecayMultiplier,
+                majorRealm = parsed.majorRealm
             )
             val newSatiety = satietyTick.nextSatiety
 
-            // 2. Hồi phục Sinh Lực & Thể Lực (tăng tốc khi Giường Nghỉ Ngơi theo cấp Tiểu Viện, giảm 80% khi đói)
+            // 2. Hồi phục Sinh Lực & Thể Lực (tăng tốc khi Giường Nghỉ Ngơi theo cấp Tiểu Viện, làm chậm theo Độ No)
             val isRestingOnBed = parsed.courtyardActivity == com.example.model.CourtyardActivity.RESTING_ON_BED
             val bedHpMult = if (isRestingOnBed) GameFormulas.bedRestHpMultiplier(parsed.estateLevel) else 1.0
             val bedStamMult = if (isRestingOnBed) GameFormulas.bedRestStaminaMultiplier(parsed.estateLevel) else 1.0
@@ -88,37 +87,17 @@ class GameRepository(private val dao: GameSaveDao) {
             var courtyardActivity = parsed.courtyardActivity
             var cycleElapsed = parsed.cycleElapsedSec
             var totalCycles = parsed.totalCyclesCompleted
-            var ownedMartial = parsed.ownedMartialArts
-            var coreMasteryXp = parsed.coreMartialMasteryXp
+            val pedestalTick = GameFormulas.advancePedestal(
+                state = parsed,
+                effectiveActivitySec = effectiveEfficiencySec,
+                totalStats = computed.total
+            )
+            val ownedMartial = pedestalTick.nextState.ownedMartialArts
+            val coreMasteryXp = pedestalTick.nextState.coreMartialMasteryXp
+            val nextPedestalFund = pedestalTick.nextState.pedestalFundCopper
+            val nextPedestalHung = pedestalTick.nextState.pedestalHungManualIds
             var autoCultivate = parsed.autoCultivate
             var autoRemaining = parsed.autoCultivateRemainingSec
-
-            val equippedIds = (parsed.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-                parsed.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
-                parsed.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)).distinct()
-
-            fun grantMasteryXpForCycles(cyclesCount: Int) {
-                if (cyclesCount <= 0) return
-                val mindFactor = 1.0 + computed.total.ngoTinh * 0.02
-                if (equippedIds.isNotEmpty()) {
-                    val updatedMap = ownedMartial.toMutableMap()
-                    equippedIds.forEach { artId ->
-                        val existing = updatedMap[artId] ?: return@forEach
-                        if (GameFormulas.isMartialMastered(existing.masteryXp)) return@forEach
-                        val def = GameCatalog.martialArtById(artId) ?: return@forEach
-                        val xpGain = ((12.0 * mindFactor) / def.rarity.masteryXpScale) * cyclesCount
-                        updatedMap[artId] = existing.copy(
-                            masteryXp = min(GameFormulas.MASTERY_MAX_XP, existing.masteryXp + xpGain)
-                        )
-                    }
-                    ownedMartial = updatedMap
-                }
-                if (GameFormulas.isCoreBanMenhActive(parsed) && !GameFormulas.isMartialMastered(coreMasteryXp)) {
-                    val coreDef = GameCatalog.coreMartialDefForTier(parsed.coreMartialTier)
-                    val xpGain = ((12.0 * mindFactor) / coreDef.rarity.masteryXpScale) * cyclesCount
-                    coreMasteryXp = min(GameFormulas.MASTERY_MAX_XP, coreMasteryXp + xpGain)
-                }
-            }
 
             // 3. Tiến độ Bồ Đoàn Hành Công / Tu luyện ngoại tuyến
             val speedMult = 1.0 + (computed.cultivationSpeedBonusPct / 100.0)
@@ -135,7 +114,6 @@ class GameRepository(private val dao: GameSaveDao) {
                     if (execCycles > 0) {
                         newStam = (newStam - execCycles * stamCost).coerceAtLeast(0.0)
                         totalCycles += execCycles
-                        grantMasteryXpForCycles(execCycles)
 
                         if (parsed.majorRealm == MajorRealm.PHAM_TRAN) {
                             if (parsed.hasCompletedKhaiMach) {
@@ -177,7 +155,6 @@ class GameRepository(private val dao: GameSaveDao) {
                         }
                         if (didCycle) {
                             totalCycles += 1
-                            grantMasteryXpForCycles(1)
                         }
                         isCultivating = false
                         cycleElapsed = 0.0
@@ -187,7 +164,7 @@ class GameRepository(private val dao: GameSaveDao) {
                 }
 
                 if (autoCultivate && autoRemaining > 0.0) {
-                    val maxSupported = GameFormulas.maxSupportedRealmForEquippedMartial(parsed)
+                    val maxSupported = GameFormulas.maxSupportedRealmForMartial(parsed)
                     if (parsed.majorRealm.order <= maxSupported.order) {
                         val usedAutoSec = min(effectiveSec, autoRemaining)
                         autoRemaining = (autoRemaining - usedAutoSec).coerceAtLeast(0.0)
@@ -294,30 +271,59 @@ class GameRepository(private val dao: GameSaveDao) {
                 }
             }
 
-            // 6. Hoàn tất công việc đang làm dở nếu đủ thời gian ngoại tuyến
-            var nextSeeds = parsed.seeds
+            // 6. Hoàn tất nghề đang làm dở tại Thôn (chỉ thưởng Tiền công + Căn Cốt + EXP nghề)
+            var nextBaseStats = parsed.baseStats
+            var nextProfessions = parsed.professions
             var nextActiveJob = parsed.activeJob
             if (nextActiveJob != null) {
                 val jobDef = GameCatalog.jobById(nextActiveJob.jobId)
                 if (jobDef == null) {
                     nextActiveJob = null
                 } else {
-                    val elapsedJob = nextActiveJob.elapsedSeconds + effectiveSec
+                    val elapsedJob = nextActiveJob.elapsedSeconds + effectiveEfficiencySec
                     if (elapsedJob >= jobDef.durationSeconds) {
-                        nextCopper += jobDef.rewardCopper
-                        val cId = jobDef.rewardConsumableId
-                        if (cId != null && jobDef.rewardConsumableQty > 0) {
-                            nextConsumables[cId] = (nextConsumables[cId] ?: 0) + jobDef.rewardConsumableQty
-                        }
-                        val sId = jobDef.rewardSeedId
-                        if (sId != null && jobDef.rewardSeedQty > 0) {
-                            nextSeeds = nextSeeds.toMutableMap().apply {
-                                this[sId] = (this[sId] ?: 0) + jobDef.rewardSeedQty
-                            }
-                        }
+                        val completion = GameFormulas.applyProfessionCompletion(
+                            parsed.copy(baseStats = nextBaseStats, professions = nextProfessions),
+                            jobDef
+                        )
+                        nextCopper += completion.earnedCopper
+                        nextBaseStats = completion.nextBaseStats
+                        nextProfessions = completion.nextProfessions
                         nextActiveJob = null
                     } else {
                         nextActiveJob = nextActiveJob.copy(elapsedSeconds = elapsedJob)
+                    }
+                }
+            }
+
+            // 7. Hoàn tất Khảo Hạch Võ Quán đang chạy ngoại tuyến
+            var nextSectRank = parsed.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK)
+            var nextSectContribution = parsed.sectContribution
+            var nextSectGraduated = parsed.sectGraduatedToEstate
+            var nextBusinessLevels = parsed.businessLevels
+            var nextTuitionCdFinal = newTuitionCd
+            var nextTuitionDebtMonths = if (parsed.majorRealm.order >= MajorRealm.HAU_THIEN.order) 0 else parsed.tuitionDebtMonths
+            var nextSectExamElapsed = parsed.sectExamElapsedSec
+            if (nextSectExamElapsed != null) {
+                if (!parsed.hasJoinedSect || nextSectRank >= GameCatalog.MAX_SECT_RANK) {
+                    nextSectExamElapsed = null
+                } else {
+                    val elapsedExam = nextSectExamElapsed + effectiveEfficiencySec
+                    if (elapsedExam >= GameCatalog.SECT_EXAM_DURATION_SEC) {
+                        nextSectContribution += GameCatalog.SECT_PRACTICE_CONTRIB_GAIN
+                        nextSectRank = GameFormulas.calculateSectRankForContribution(nextSectContribution)
+                            .coerceAtLeast(nextSectRank)
+                        if (nextSectRank >= GameCatalog.MAX_SECT_RANK) {
+                            nextSectGraduated = true
+                            nextTuitionCdFinal = 0.0
+                            nextTuitionDebtMonths = 0
+                            nextBusinessLevels = nextBusinessLevels.toMutableMap().apply {
+                                this["biz_vo_quan"] = maxOf(1, this["biz_vo_quan"] ?: 0)
+                            }
+                        }
+                        nextSectExamElapsed = null
+                    } else {
+                        nextSectExamElapsed = elapsedExam
                     }
                 }
             }
@@ -327,6 +333,7 @@ class GameRepository(private val dao: GameSaveDao) {
                 courtyardActivity = com.example.model.CourtyardActivity.IDLE
                 autoCultivate = false
                 nextActiveJob = null
+                nextSectExamElapsed = null
             }
 
             val caughtUp = parsed.copy(
@@ -345,12 +352,18 @@ class GameRepository(private val dao: GameSaveDao) {
                 cultivationMax = GameFormulas.cultivationMaxFor(parsed.majorRealm, parsed.subRealm),
                 nutritionEssence = nutritionEssence,
                 compressedQiBloodPeak = compressedPeak,
-                tuitionCooldownSec = newTuitionCd,
-                tuitionDebtMonths = if (parsed.majorRealm.order >= MajorRealm.HAU_THIEN.order) 0 else parsed.tuitionDebtMonths,
+                baseStats = nextBaseStats,
+                sectRank = nextSectRank,
+                sectContribution = nextSectContribution,
+                sectGraduatedToEstate = nextSectGraduated,
+                tuitionCooldownSec = nextTuitionCdFinal,
+                tuitionDebtMonths = nextTuitionDebtMonths,
                 monthlyStipendCooldownSec = nextMonthlyStipendCd,
                 yearlyStipendDaysAccumulated = nextYearlyStipendDays,
                 ownedMartialArts = ownedMartial,
                 coreMartialMasteryXp = coreMasteryXp,
+                pedestalFundCopper = nextPedestalFund,
+                pedestalHungManualIds = nextPedestalHung,
                 isCultivating = isCultivating,
                 courtyardActivity = courtyardActivity,
                 autoCultivate = autoCultivate,
@@ -358,9 +371,11 @@ class GameRepository(private val dao: GameSaveDao) {
                 cycleElapsedSec = cycleElapsed,
                 totalCyclesCompleted = totalCycles,
                 consumables = nextConsumables,
-                seeds = nextSeeds,
                 plots = newPlots,
                 activeJob = nextActiveJob,
+                professions = nextProfessions,
+                sectExamElapsedSec = nextSectExamElapsed,
+                businessLevels = nextBusinessLevels,
                 pendingBusinessCopper = parsed.pendingBusinessCopper + offlineBizCopper,
                 lastUpdatedEpochMs = nowEpochMs
             )

@@ -128,12 +128,14 @@ fun HomeScreen(
         .toFloat()
         .coerceIn(0f, 1f)
     val preview = GameFormulas.breakthroughPreview(state)
-    val thapTuyetPreview = if (state.majorRealm != MajorRealm.PHAM_TRAN && state.subRealm == SubRealm.DINH_PHONG) {
+    val thapTuyetPreview = if (state.majorRealm != MajorRealm.PHAM_TRAN && state.subRealm == SubRealm.TRONG_9) {
         GameFormulas.thapTuyetBreakthroughPreview(state)
     } else null
 
     // Resolve active cultivation technique name + mastery stage in parentheses
-    val mainArtId = state.equippedCongPhapIds.firstOrNull() ?: state.equippedVoKyIds.firstOrNull()
+    val hungIds = GameFormulas.normalizedHungManualIds(state)
+    val mainArtId = hungIds.firstOrNull { it != GameCatalog.CORE_MARTIAL_ID }
+        ?: state.ownedMartialArts.keys.firstOrNull()
     val mainArtDef = mainArtId?.let { GameCatalog.martialArtById(it) }
     val mainArtMasteryLabel = mainArtId
         ?.let { state.ownedMartialArts[it]?.masteryXp }
@@ -145,11 +147,11 @@ fun HomeScreen(
             "Bản Mệnh: ${coreDef.name} Bậc ${state.coreMartialTier} ($coreStage)"
         }
         mainArtDef != null && mainArtMasteryLabel != null ->
-            "Tâm pháp: ${mainArtDef.name} ($mainArtMasteryLabel)"
+            "Bí tịch: ${mainArtDef.name} ($mainArtMasteryLabel)"
         mainArtDef != null ->
-            "Tâm pháp: ${mainArtDef.name}"
+            "Bí tịch: ${mainArtDef.name}"
         else ->
-            "Tâm pháp: Chưa gắn tâm pháp"
+            "Bí tịch: Chưa lĩnh hội bí tịch"
     }
 
     val realmTitle = remember(state.majorRealm, state.subRealm) {
@@ -453,14 +455,16 @@ private fun CultivatorRingStage(
                         state.courtyardActivity == CourtyardActivity.RESTING_ON_BED ->
                             if (state.isStarving) "Nghỉ Giường • ĐÓI" else "Đang Nghỉ Trên Giường"
                         state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> when {
-                            state.isStarving -> "Hành Công • ĐÓI (-80%)"
+                            state.isStarving -> "Hành Công • ĐÓI (-99%)"
+                            state.isLowSatiety -> "Hành Công • Hơi Đói (-25%)"
                             state.majorRealm == MajorRealm.PHAM_TRAN && !state.hasCompletedKhaiMach -> "Luyện Bát Đoạn Cẩm"
                             state.majorRealm == MajorRealm.PHAM_TRAN -> "Tích Lũy Khí Huyết"
                             state.majorRealm == MajorRealm.MINH_KINH || state.majorRealm == MajorRealm.AM_KINH ||
                                 state.majorRealm == MajorRealm.TONG_SU || state.majorRealm == MajorRealm.DAI_TONG_SU -> "Đang Vận Kình"
                             else -> "Hành Chu Thiên"
                         }
-                        state.isStarving -> "Đang Đói (-80% hồi)"
+                        state.isStarving -> "Đang Đói (-99% tốc độ)"
+                        state.isLowSatiety -> "Hơi Đói (-25% tốc độ)"
                         !state.hasJoinedSect -> "Phàm Nhân Chặng 1"
                         isLocked -> "Chờ Khai Mạch"
                         state.isPeakPartOne -> "Tiên Thiên Đỉnh Phong"

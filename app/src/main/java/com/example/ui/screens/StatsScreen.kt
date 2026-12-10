@@ -166,10 +166,11 @@ fun StatsScreen(
         ownedPills.sumOf { it.second } + ownedFoods.sumOf { it.second }
     }
 
+    val capStr = GameFormulas.formatStatValue(stats.statCap)
     val capLabel = if (state.majorRealm == MajorRealm.PHAM_TRAN) {
-        "Khóa trần: ${stats.statCap}"
+        "Khóa trần: $capStr"
     } else {
-        "Trần ${state.majorRealm.displayName}: ${stats.statCap}"
+        "Trần ${state.majorRealm.displayName} (${state.subRealm.shortLabel}): $capStr"
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -271,11 +272,11 @@ fun StatsScreen(
                                     modifier = Modifier.width(61.dp)
                                 )
                                 GlowingProgressBar(
-                                    progress = (row.base.toFloat() / stats.statCap.toFloat()).coerceIn(0f, 1f),
+                                    progress = if (stats.statCap > 0.0) (row.base / stats.statCap).toFloat().coerceIn(0f, 1f) else 0f,
                                     startColor = row.color.copy(alpha = 0.65f),
                                     endColor = row.color,
                                     height = if (isUltraTight) 6.dp else 7.dp,
-                                    accessibleLabel = "${row.name} ${row.base}/${stats.statCap}",
+                                    accessibleLabel = "${row.name} ${GameFormulas.formatStatValue(row.base)}/${GameFormulas.formatStatValue(stats.statCap)}",
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(

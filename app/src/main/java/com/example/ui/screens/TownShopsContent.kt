@@ -49,11 +49,14 @@ import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.MartialGrade
 import com.example.model.MartialType
+import com.example.model.ProfessionProgress
+import com.example.ui.components.GlowingProgressBar
 import com.example.ui.components.JadeCard
 import com.example.ui.components.RarityBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
+import kotlin.math.roundToInt
 
 import com.example.model.SubRealm
 
@@ -368,7 +371,7 @@ fun LazyListScope.alchemyShopItems(
             } else if (pill.targetResource != null && pill.resourceGain > 0.0) {
                 add("+${pill.resourceGain.toInt()} ${pill.targetResource.displayName}")
             }
-            if (pill.statTemperAll > 0) add("+${pill.statTemperAll} Ngũ Đại Căn Cốt")
+            if (pill.statTemperAll > 0.0) add("+${GameFormulas.formatStatValue(pill.statTemperAll)} Ngũ Đại Căn Cốt")
             if (pill.masteryXpBoost > 0.0) add("+${pill.masteryXpBoost.toInt()} Thuần Thục")
         }.joinToString(" • ")
 
@@ -552,21 +555,36 @@ fun LazyListScope.equipmentShopItems(
 
 fun LazyListScope.villageJobItems(
     state: GameState,
-    onStartJob: (String) -> Unit
+    onStartJob: (String) -> Unit,
+    onEvolveProfession: (String) -> Unit
 ) {
     item {
         SectionHeader(
-            title = "Bảng Sai Dịch",
-            trailing = "${GameCatalog.villageJobs.size} công việc"
+            title = "Ngũ Đại Nghề Tại Thôn",
+            trailing = "${GameCatalog.villageJobs.size} nghề • Tiền + Căn Cốt + EXP"
         )
     }
 
     items(GameCatalog.villageJobs, key = { it.id }) { job ->
         val jade = JadeTheme.colors
-        val lockedRealm = state.majorRealm.order < job.minRealm.order
+        val prog = state.professions[job.id] ?: ProfessionProgress()
+        val reqXp = GameFormulas.professionRequiredXp(prog.tier, prog.level)
+        val xpGain = GameFormulas.professionXpGain(prog.tier).roundToInt().coerceAtLeast(1)
+        val wage = GameFormulas.professionRewardCopper(job, prog.tier, prog.level)
+        val statGain = GameFormulas.professionStatGain(prog.tier, prog.level)
+        val canEvolve = GameFormulas.canEvolveProfession(prog, state.majorRealm)
+        val isTierMaxedWaitingRealm = prog.level >= GameCatalog.PROFESSION_MAX_LEVEL &&
+            prog.tier < GameCatalog.PROFESSION_MAX_TIER &&
+            state.majorRealm.order < prog.tier
+        val tierRealmName = MajorRealm.entries.getOrNull(prog.tier - 1)?.displayName ?: MajorRealm.PHAM_TRAN.displayName
+        val nextTierRealmName = MajorRealm.entries.getOrNull(prog.tier)?.displayName
         val isBusy = state.activeJob != null
         val enoughStam = state.stamina >= job.staminaCost
+        val xpProgress = (prog.xp / reqXp).toFloat().coerceIn(0f, 1f)
+
         JadeCard(
+            highlighted = canEvolve || state.activeJob?.jobId == job.id,
+            borderColor = if (canEvolve) jade.coinGold.copy(alpha = 0.85f) else null,
             contentPadding = PaddingValues(12.dp),
             modifier = Modifier.testTag("job_card_${job.id}")
         ) {
@@ -576,67 +594,105 @@ fun LazyListScope.villageJobItems(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = job.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (lockedRealm) jade.inkMuted else MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    val bonusParts = buildList {
-                        job.rewardConsumableId?.let { id ->
-                            GameCatalog.consumableById(id)?.let { c ->
-                                if (job.rewardConsumableQty > 0) add("+${job.rewardConsumableQty} ${c.name}")
-                            }
-                        }
-                        job.rewardSeedId?.let { id ->
-                            GameCatalog.seedById(id)?.let { s ->
-                                if (job.rewardSeedQty > 0) add("+${job.rewardSeedQty} ${s.name}")
-                            }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = job.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            color = jade.cardElevated,
+                            shape = RectangleShape,
+                            border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.5f))
+                        ) {
+                            Text(
+                                text = "Bậc ${prog.tier}/${GameCatalog.PROFESSION_MAX_TIER} • C${prog.level}/${GameCatalog.PROFESSION_MAX_LEVEL}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.5.sp
+                                ),
+                                color = if (canEvolve) jade.coinGold else jade.accentText,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "${GameFormulas.formatCurrencyCompact(job.rewardCopper)} • ${job.durationSeconds.toInt()}s • -${job.staminaCost.toInt()} TL • Rèn ${job.statFocus}",
+                        text = "+${GameFormulas.formatCurrencyCompact(wage)} • +${GameFormulas.formatProfessionStatGain(statGain)} ${job.statType.displayName} • +$xpGain EXP",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = jade.statusSuccess
+                    )
+                    Text(
+                        text = "${job.durationSeconds.toInt()}s • -${job.staminaCost.toInt()} Thể Lực • Hệ $tierRealmName",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                         color = jade.coinGold
                     )
-                    if (bonusParts.isNotEmpty()) {
+                    if (isTierMaxedWaitingRealm && nextTierRealmName != null) {
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Thưởng: ${bonusParts.joinToString(" • ")}",
+                            text = "Cấp 10 viên mãn bậc • Cần đột phá $nextTierRealmName để tiến hóa Bậc ${prog.tier + 1}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = jade.statusSuccess
+                            color = jade.coinGold
                         )
                     }
-                    Text(
-                        text = "Yêu cầu: ${job.minRealm.displayName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (lockedRealm) jade.statusDanger else jade.inkMuted
-                    )
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { onStartJob(job.id) },
-                    enabled = !lockedRealm && !isBusy && enoughStam,
-                    shape = RectangleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = jade.glowStart,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = jade.cardElevated,
-                        disabledContentColor = jade.inkMuted
-                    ),
-                    modifier = Modifier.testTag("start_job_${job.id}")
-                ) {
-                    Text(
-                        text = when {
-                            lockedRealm -> "Khóa"
-                            state.activeJob?.jobId == job.id -> "Đang làm"
-                            else -> "Nhận"
-                        },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                if (canEvolve) {
+                    Button(
+                        onClick = { onEvolveProfession(job.id) },
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = jade.coinGold,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.testTag("evolve_job_${job.id}")
+                    ) {
+                        Text("Tiến Hóa", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = { onStartJob(job.id) },
+                        enabled = !isBusy && enoughStam && !state.isDeceased,
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = jade.glowStart,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = jade.cardElevated,
+                            disabledContentColor = jade.inkMuted
+                        ),
+                        modifier = Modifier.testTag("start_job_${job.id}")
+                    ) {
+                        Text(
+                            text = when {
+                                state.activeJob?.jobId == job.id -> "Đang làm"
+                                !enoughStam -> "Thiếu TL"
+                                else -> "Làm"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            GlowingProgressBar(
+                progress = xpProgress,
+                startColor = jade.glowStart,
+                endColor = jade.glowEnd,
+                height = 12.dp,
+                labelLeft = "EXP Nghề",
+                labelRight = "${prog.xp.roundToInt()}/${reqXp.roundToInt()}",
+                modifier = Modifier.testTag("job_xp_bar_${job.id}")
+            )
         }
     }
 }

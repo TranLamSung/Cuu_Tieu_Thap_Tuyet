@@ -8,6 +8,7 @@ import com.example.model.GameCatalog
 import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.OwnedMartialArt
+import com.example.model.ProfessionProgress
 import com.example.model.StatBlock
 import com.example.model.SubRealm
 import com.example.model.defaultFarmPlots
@@ -18,7 +19,7 @@ object GameStateSerializer {
 
     fun toJson(state: GameState): String {
         val root = JSONObject()
-        root.put("version", 5)
+        root.put("version", 8)
         root.put("characterName", state.characterName)
         root.put("isDarkMode", state.isDarkMode)
         root.put("inGameElapsedDays", state.inGameElapsedDays)
@@ -74,9 +75,9 @@ object GameStateSerializer {
         root.put("ownedMartialArts", martialObj)
         root.put("coreMartialTier", state.coreMartialTier)
         root.put("coreMartialMasteryXp", state.coreMartialMasteryXp)
-        root.put("equippedCongPhapIds", JSONArray(state.equippedCongPhapIds))
-        root.put("equippedVoKyIds", JSONArray(state.equippedVoKyIds))
-        root.put("equippedBiThuatIds", JSONArray(state.equippedBiThuatIds))
+        root.put("pedestalLevel", state.pedestalLevel)
+        root.put("pedestalFundCopper", state.pedestalFundCopper)
+        root.put("pedestalHungManualIds", JSONArray(state.pedestalHungManualIds))
         root.put("ownedKhaiMachItemIds", JSONArray(state.ownedKhaiMachItemIds.toList()))
         root.put("hasCompletedKhaiMach", state.hasCompletedKhaiMach)
         root.put("estateLevel", state.estateLevel)
@@ -117,6 +118,17 @@ object GameStateSerializer {
             root.put("activeJob", JSONObject.NULL)
         }
 
+        val profObj = JSONObject()
+        state.professions.forEach { (id, prog) ->
+            profObj.put(id, JSONObject().apply {
+                put("tier", prog.tier)
+                put("level", prog.level)
+                put("xp", prog.xp)
+            })
+        }
+        root.put("professions", profObj)
+        root.put("sectExamElapsedSec", state.sectExamElapsedSec ?: JSONObject.NULL)
+
         root.put("businessLevels", mapIntToJson(state.businessLevels))
         root.put("pendingBusinessCopper", state.pendingBusinessCopper)
         root.put("totalPlaySeconds", state.totalPlaySeconds)
@@ -132,26 +144,27 @@ object GameStateSerializer {
             "PHAM_NHAN" -> MajorRealm.PHAM_TRAN
             else -> runCatching { MajorRealm.valueOf(rawMajor) }.getOrDefault(MajorRealm.PHAM_TRAN)
         }
-        val rawSub = root.optString("subRealm", SubRealm.HA.name)
+        val rawSub = root.optString("subRealm", SubRealm.TRONG_1.name)
         val sub = when (rawSub) {
-            "SO_KY" -> SubRealm.HA
-            "TRUNG_KY" -> SubRealm.TRUNG
-            "HAU_KY" -> SubRealm.HAU
-            "VIEN_MAN" -> SubRealm.DINH_PHONG
-            else -> runCatching { SubRealm.valueOf(rawSub) }.getOrDefault(SubRealm.HA)
+            "HA", "SO_KY" -> SubRealm.TRONG_1
+            "TRUNG", "TRUNG_KY" -> SubRealm.TRONG_4
+            "HAU", "HAU_KY" -> SubRealm.TRONG_7
+            "DINH_PHONG", "VIEN_MAN" -> SubRealm.TRONG_9
+            "THAP_TUYET" -> SubRealm.TRONG_10
+            else -> runCatching { SubRealm.valueOf(rawSub) }.getOrDefault(SubRealm.TRONG_1)
         }
 
         val statsObj = root.optJSONObject("baseStats")
         val baseStats = if (statsObj != null) {
             StatBlock(
-                lucDao = if (statsObj.has("lucDao")) statsObj.optInt("lucDao", 1) else statsObj.optInt("strength", 1),
-                thanPhap = if (statsObj.has("thanPhap")) statsObj.optInt("thanPhap", 1) else statsObj.optInt("agility", 1),
-                thePhach = if (statsObj.has("thePhach")) statsObj.optInt("thePhach", 1) else statsObj.optInt("vitality", 1),
-                ngoTinh = if (statsObj.has("ngoTinh")) statsObj.optInt("ngoTinh", 1) else statsObj.optInt("comprehension", 1),
-                canCo = if (statsObj.has("canCo")) statsObj.optInt("canCo", 1) else statsObj.optInt("spirit", 1)
+                lucDao = if (statsObj.has("lucDao")) statsObj.optDouble("lucDao", 0.4) else statsObj.optDouble("strength", 0.4),
+                thanPhap = if (statsObj.has("thanPhap")) statsObj.optDouble("thanPhap", 0.4) else statsObj.optDouble("agility", 0.4),
+                thePhach = if (statsObj.has("thePhach")) statsObj.optDouble("thePhach", 0.4) else statsObj.optDouble("vitality", 0.4),
+                ngoTinh = if (statsObj.has("ngoTinh")) statsObj.optDouble("ngoTinh", 0.4) else statsObj.optDouble("comprehension", 0.4),
+                canCo = if (statsObj.has("canCo")) statsObj.optDouble("canCo", 0.4) else statsObj.optDouble("spirit", 0.4)
             )
         } else {
-            StatBlock(1, 1, 1, 1, 1)
+            StatBlock(0.4, 0.4, 0.4, 0.4, 0.4)
         }
 
         val ownedMartial = mutableMapOf<String, OwnedMartialArt>()
@@ -223,18 +236,48 @@ object GameStateSerializer {
         val activeJob = if (!root.isNull("activeJob")) {
             root.optJSONObject("activeJob")?.let { j ->
                 val jobId = j.optString("jobId", "")
-                if (jobId.isNotEmpty()) ActiveJob(jobId, j.optDouble("elapsedSeconds", 0.0)) else null
+                if (jobId.isNotEmpty() && GameCatalog.jobById(jobId) != null) {
+                    ActiveJob(jobId, j.optDouble("elapsedSeconds", 0.0).coerceAtLeast(0.0))
+                } else null
             }
         } else null
 
-        val rawEquippedCongPhap = jsonArrayToStringList(root.optJSONArray("equippedCongPhapIds"))
-        val rawEquippedVoKy = jsonArrayToStringList(root.optJSONArray("equippedVoKyIds"))
-        val migratedCongPhap = if ("vk_bat_doan_cam" in rawEquippedVoKy && rawEquippedCongPhap.isEmpty()) {
-            listOf("vk_bat_doan_cam")
-        } else {
-            rawEquippedCongPhap
+        val professions = mutableMapOf<String, ProfessionProgress>()
+        root.optJSONObject("professions")?.let { obj ->
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val jobId = keys.next()
+                if (GameCatalog.jobById(jobId) != null) {
+                    val pObj = obj.optJSONObject(jobId)
+                    if (pObj != null) {
+                        professions[jobId] = ProfessionProgress(
+                            tier = pObj.optInt("tier", 1).coerceIn(1, GameCatalog.PROFESSION_MAX_TIER),
+                            level = pObj.optInt("level", 1).coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL),
+                            xp = pObj.optDouble("xp", 0.0).coerceAtLeast(0.0)
+                        )
+                    }
+                }
+            }
         }
-        val migratedVoKy = rawEquippedVoKy.filterNot { it == "vk_bat_doan_cam" }
+        val sectExamElapsedSec = if (!root.has("sectExamElapsedSec") || root.isNull("sectExamElapsedSec")) {
+            null
+        } else {
+            root.optDouble("sectExamElapsedSec", 0.0).coerceAtLeast(0.0)
+        }
+
+        val pedestalLevel = root.optInt("pedestalLevel", 1).coerceIn(1, GameCatalog.MAX_PEDESTAL_LEVEL)
+        val pedestalFundCopper = root.optDouble("pedestalFundCopper", 0.0).coerceAtLeast(0.0)
+        val maxPedestalSlots = GameCatalog.pedestalLevelDef(pedestalLevel).maxSlots
+        val coreMartialTier = root.optInt("coreMartialTier", 1).coerceIn(1, GameCatalog.MAX_CORE_MARTIAL_TIER)
+        val coreMartialMasteryXp = root.optDouble("coreMartialMasteryXp", 0.0).coerceAtLeast(0.0)
+
+        val rawHungIds = if (root.has("pedestalHungManualIds")) {
+            jsonArrayToStringList(root.optJSONArray("pedestalHungManualIds"))
+        } else {
+            jsonArrayToStringList(root.optJSONArray("equippedCongPhapIds")) +
+                jsonArrayToStringList(root.optJSONArray("equippedVoKyIds")) +
+                jsonArrayToStringList(root.optJSONArray("equippedBiThuatIds"))
+        }
 
         val cultivationProgress = if (root.has("cultivationProgress")) {
             root.optDouble("cultivationProgress", 0.0).coerceAtLeast(0.0)
@@ -255,8 +298,18 @@ object GameStateSerializer {
         } else {
             major != MajorRealm.PHAM_TRAN || hasJoinedSect || ownedMartial.isNotEmpty() || cultivationProgress > 0.0
         }
-        val equippedBiThuat = jsonArrayToStringList(root.optJSONArray("equippedBiThuatIds"))
-            .take(GameCatalog.MAX_BI_THUAT_SLOTS)
+        val isCoreActive = hasCompletedKhaiMach || hasJoinedSect || coreMartialTier > 1 || coreMartialMasteryXp > 0.0
+        val migratedHung = rawHungIds
+            .distinct()
+            .filter { id ->
+                if (id == GameCatalog.CORE_MARTIAL_ID) {
+                    isCoreActive && !com.example.model.GameFormulas.isMartialMastered(coreMartialMasteryXp)
+                } else {
+                    val owned = ownedMartial[id]
+                    owned != null && GameCatalog.martialArtById(id) != null && !com.example.model.GameFormulas.isMartialMastered(owned.masteryXp)
+                }
+            }
+            .take(maxPedestalSlots)
         val ownedKhaiMach = jsonArrayToStringList(root.optJSONArray("ownedKhaiMachItemIds")).toSet()
         val isCultivating = root.optBoolean("isCultivating", false)
         val rawActivity = root.optString("courtyardActivity", "")
@@ -312,11 +365,11 @@ object GameStateSerializer {
             monthlyStipendCooldownSec = root.optDouble("monthlyStipendCooldownSec", GameCatalog.SECT_MONTH_COOLDOWN_SEC).coerceAtLeast(0.0),
             yearlyStipendDaysAccumulated = root.optDouble("yearlyStipendDaysAccumulated", 0.0).coerceAtLeast(0.0),
             ownedMartialArts = ownedMartial,
-            coreMartialTier = root.optInt("coreMartialTier", 1).coerceIn(1, GameCatalog.MAX_CORE_MARTIAL_TIER),
-            coreMartialMasteryXp = root.optDouble("coreMartialMasteryXp", 0.0).coerceAtLeast(0.0),
-            equippedCongPhapIds = migratedCongPhap.take(GameCatalog.MAX_CONG_PHAP_SLOTS),
-            equippedVoKyIds = migratedVoKy.take(GameCatalog.MAX_VO_KY_SLOTS),
-            equippedBiThuatIds = equippedBiThuat,
+            coreMartialTier = coreMartialTier,
+            coreMartialMasteryXp = coreMartialMasteryXp,
+            pedestalLevel = pedestalLevel,
+            pedestalFundCopper = pedestalFundCopper,
+            pedestalHungManualIds = migratedHung,
             ownedKhaiMachItemIds = ownedKhaiMach,
             hasCompletedKhaiMach = hasCompletedKhaiMach,
             estateLevel = root.optInt("estateLevel", 1).coerceIn(1, GameCatalog.MAX_ESTATE_LEVEL),
@@ -329,6 +382,8 @@ object GameStateSerializer {
             crops = jsonToMapInt(root.optJSONObject("crops")),
             plots = plots,
             activeJob = activeJob,
+            professions = professions,
+            sectExamElapsedSec = sectExamElapsedSec,
             businessLevels = jsonToMapInt(root.optJSONObject("businessLevels")),
             pendingBusinessCopper = root.optDouble("pendingBusinessCopper", 0.0).coerceAtLeast(0.0),
             totalPlaySeconds = root.optDouble("totalPlaySeconds", 0.0).coerceAtLeast(0.0),

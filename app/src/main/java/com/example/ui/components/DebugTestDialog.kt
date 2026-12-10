@@ -84,7 +84,7 @@ fun DebugTestDialog(
     onFillCurrentCultivation: () -> Unit,
     onSetRealm: (MajorRealm, SubRealm) -> Unit,
     onGrantAllItemsPlus10: () -> Unit,
-    onMasterEquippedMartialArts: () -> Unit,
+    onMasterHungMartialArts: () -> Unit,
     onResetAllData: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -430,7 +430,7 @@ fun DebugTestDialog(
                                 )
                                 DebugActionButton(
                                     label = "Max Căn Cốt",
-                                    subLabel = "Trần ${GameFormulas.computeStats(state).statCap}",
+                                    subLabel = "Trần ${GameFormulas.formatStatValue(GameFormulas.computeStats(state).statCap)}",
                                     accentColor = jade.coinGold,
                                     onClick = onMaxBaseStatsToCurrentCap,
                                     modifier = Modifier
@@ -500,7 +500,7 @@ fun DebugTestDialog(
                                         selected = selected,
                                         accentColor = if (realm == MajorRealm.TIEN_THIEN) jade.coinGold else jade.accentText,
                                         onClick = {
-                                            val nextSub = if (realm == MajorRealm.PHAM_TRAN) SubRealm.HA else state.subRealm
+                                            val nextSub = if (realm == MajorRealm.PHAM_TRAN) SubRealm.TRONG_1 else state.subRealm
                                             onSetRealm(realm, nextSub)
                                         },
                                         modifier = Modifier.testTag("debug_major_${realm.name}")
@@ -522,9 +522,9 @@ fun DebugTestDialog(
                                 SubRealm.entries.forEach { sub ->
                                     val isPhamTran = state.majorRealm == MajorRealm.PHAM_TRAN
                                     val selected = !isPhamTran && state.subRealm == sub
-                                    val chipAccent = if (sub == SubRealm.THAP_TUYET) jade.coinGold else jade.accentText
+                                    val chipAccent = if (sub == SubRealm.TRONG_10) jade.coinGold else jade.accentText
                                     DebugSelectorChip(
-                                        label = sub.displayName,
+                                        label = sub.shortLabel,
                                         selected = selected,
                                         enabled = !isPhamTran,
                                         accentColor = chipAccent,
@@ -547,12 +547,12 @@ fun DebugTestDialog(
                                     .testTag("debug_grant_all_items")
                             )
                             DebugActionButton(
-                                label = "Viên Mãn (Tầng 10) Bí Tịch Đang Gắn",
+                                label = "Viên Mãn (Cấp 10) Bí Tịch Đang Treo",
                                 accentColor = jade.accentText,
-                                onClick = onMasterEquippedMartialArts,
+                                onClick = onMasterHungMartialArts,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("debug_master_equipped_manuals")
+                                    .testTag("debug_master_hung_manuals")
                             )
                         }
 

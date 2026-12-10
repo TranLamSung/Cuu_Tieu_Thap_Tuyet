@@ -6,6 +6,7 @@ import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
 import com.example.model.GameState
 import com.example.model.MajorRealm
+import com.example.model.ProfessionProgress
 import com.example.model.SectPrivilegeMode
 import com.example.model.StatBlock
 import com.example.model.SubRealm
@@ -55,9 +56,9 @@ class GameStateSerializerTest {
         migrated!!
         assertEquals("Cố Nhân", migrated.characterName)
         assertEquals(MajorRealm.PHAM_TRAN, migrated.majorRealm)
-        assertEquals(SubRealm.DINH_PHONG, migrated.subRealm)
+        assertEquals(SubRealm.TRONG_9, migrated.subRealm)
         assertEquals(250.0, migrated.cultivationProgress, 0.0001)
-        assertEquals(StatBlock(lucDao = 5, thanPhap = 7, thePhach = 6, ngoTinh = 9, canCo = 8), migrated.baseStats)
+        assertEquals(StatBlock(lucDao = 5.0, thanPhap = 7.0, thePhach = 6.0, ngoTinh = 9.0, canCo = 8.0), migrated.baseStats)
         assertFalse(migrated.isDeceased)
         assertEquals("eq_wp_bamboo", migrated.equippedBySlot[EquipmentSlot.VU_KHI])
         assertEquals("eq_hm_cloth", migrated.equippedBySlot[EquipmentSlot.MU])
@@ -70,6 +71,14 @@ class GameStateSerializerTest {
         assertEquals(GameState().rawIngredients, migrated.rawIngredients)
         assertEquals(CourtyardActivity.IDLE, migrated.courtyardActivity)
 
+        // Verify additional legacy SubRealm enum migrations
+        assertEquals(SubRealm.TRONG_1, GameStateSerializer.fromJson("""{"subRealm":"HA"}""")?.subRealm)
+        assertEquals(SubRealm.TRONG_1, GameStateSerializer.fromJson("""{"subRealm":"SO_KY"}""")?.subRealm)
+        assertEquals(SubRealm.TRONG_4, GameStateSerializer.fromJson("""{"subRealm":"TRUNG"}""")?.subRealm)
+        assertEquals(SubRealm.TRONG_7, GameStateSerializer.fromJson("""{"subRealm":"HAU"}""")?.subRealm)
+        assertEquals(SubRealm.TRONG_9, GameStateSerializer.fromJson("""{"subRealm":"DINH_PHONG"}""")?.subRealm)
+        assertEquals(SubRealm.TRONG_10, GameStateSerializer.fromJson("""{"subRealm":"THAP_TUYET"}""")?.subRealm)
+
         val updatedPlots = migrated.plots.mapIndexed { idx, plot ->
             if (idx == 0) {
                 plot.copy(
@@ -79,11 +88,12 @@ class GameStateSerializerTest {
                 )
             } else plot
         }
-        val v5State = migrated.copy(
+        val v6State = migrated.copy(
             isDeceased = true,
             satiety = 42.5,
             majorRealm = MajorRealm.HAU_THIEN,
-            subRealm = SubRealm.THAP_TUYET,
+            subRealm = SubRealm.TRONG_10,
+            baseStats = StatBlock(123.4, 567.8, 99.1, 100.5, 42.3),
             hasJoinedSect = true,
             cultivationProgress = 333.0,
             cultivationMax = 420.0,
@@ -99,19 +109,26 @@ class GameStateSerializerTest {
             plots = updatedPlots,
             coreMartialTier = 3,
             coreMartialMasteryXp = 450.0,
-            equippedBiThuatIds = listOf("bt_tuc_tinh_phap"),
+            ownedMartialArts = mapOf("bt_tuc_tinh_phap" to com.example.model.OwnedMartialArt("bt_tuc_tinh_phap", 50.0)),
+            pedestalLevel = 5,
+            pedestalFundCopper = 123_456.0,
+            pedestalHungManualIds = listOf("bt_tuc_tinh_phap"),
             ownedKhaiMachItemIds = setOf("km_huyet_mach_thao"),
             hasCompletedKhaiMach = true,
-            estateLevel = 5
+            estateLevel = 5,
+            professions = mapOf("job_luc_dao" to ProfessionProgress(tier = 2, level = 4, xp = 120.0)),
+            sectExamElapsedSec = 6.5
         )
-        val encoded = GameStateSerializer.toJson(v5State)
+        val encoded = GameStateSerializer.toJson(v6State)
         val decoded = GameStateSerializer.fromJson(encoded)
         assertNotNull(decoded)
         decoded!!
         assertTrue(decoded.isDeceased)
         assertEquals(42.5, decoded.satiety, 0.0001)
         assertEquals(MajorRealm.HAU_THIEN, decoded.majorRealm)
-        assertEquals(SubRealm.THAP_TUYET, decoded.subRealm)
+        assertEquals(SubRealm.TRONG_10, decoded.subRealm)
+        assertEquals(123.4, decoded.baseStats.lucDao, 0.0001)
+        assertEquals(567.8, decoded.baseStats.thanPhap, 0.0001)
         assertEquals(SectPrivilegeMode.GIAO_DAU, decoded.sectPrivilegeMode)
         assertEquals(333.0, decoded.cultivationProgress, 0.0001)
         assertEquals(420.0, decoded.cultivationMax, 0.0001)
@@ -131,10 +148,14 @@ class GameStateSerializerTest {
         assertTrue(decoded.plots[0].isFertilized)
         assertEquals(3, decoded.coreMartialTier)
         assertEquals(450.0, decoded.coreMartialMasteryXp, 0.0001)
-        assertEquals(listOf("bt_tuc_tinh_phap"), decoded.equippedBiThuatIds)
+        assertEquals(5, decoded.pedestalLevel)
+        assertEquals(123_456.0, decoded.pedestalFundCopper, 0.0001)
+        assertEquals(listOf("bt_tuc_tinh_phap"), decoded.pedestalHungManualIds)
         assertEquals(setOf("km_huyet_mach_thao"), decoded.ownedKhaiMachItemIds)
         assertTrue(decoded.hasCompletedKhaiMach)
         assertEquals(5, decoded.estateLevel)
+        assertEquals(ProfessionProgress(tier = 2, level = 4, xp = 120.0), decoded.professions["job_luc_dao"])
+        assertEquals(6.5, decoded.sectExamElapsedSec ?: -1.0, 0.0001)
 
         // Verify Step 3A catalog cross-references
         assertEquals(10, GameCatalog.libraryFloors.size)
@@ -144,5 +165,32 @@ class GameStateSerializerTest {
         assertTrue(GameCatalog.cookingRecipes.all { r -> r.ingredients.keys.all { GameCatalog.cookingIngredientById(it) != null } })
         assertEquals(MajorRealm.TONG_SU, GameCatalog.estateLevelDef(10).requiredRealm)
         assertEquals(1_000, GameCatalog.estateLevelDef(10).requiredReputation)
+    }
+
+    @Test
+    fun gameStateSerializer_migratesLegacyV7NineSlotsToV8PedestalHungManuals() {
+        val legacyV7Json = """
+            {
+              "version": 7,
+              "characterName": "Tiêu Phong",
+              "pedestalLevel": 8,
+              "ownedMartialArts": {
+                "cp_duong_sinh_quyet": 10.0,
+                "vk_thai_to_quyen": 20.0,
+                "bt_tuc_tinh_phap": 30.0
+              },
+              "equippedCongPhapIds": ["cp_duong_sinh_quyet"],
+              "equippedVoKyIds": ["vk_thai_to_quyen"],
+              "equippedBiThuatIds": ["bt_tuc_tinh_phap"]
+            }
+        """.trimIndent()
+        val migrated = GameStateSerializer.fromJson(legacyV7Json)
+        assertNotNull(migrated)
+        migrated!!
+        assertEquals(8, migrated.pedestalLevel)
+        assertEquals(
+            listOf("cp_duong_sinh_quyet", "vk_thai_to_quyen", "bt_tuc_tinh_phap"),
+            migrated.pedestalHungManualIds
+        )
     }
 }

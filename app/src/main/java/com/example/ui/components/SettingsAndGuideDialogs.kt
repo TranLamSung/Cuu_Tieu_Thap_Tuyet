@@ -52,7 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.model.GameFormulas
 import com.example.model.MajorRealm
+import com.example.model.SubRealm
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 import com.example.update.AppUpdateStatus
@@ -467,11 +469,11 @@ fun MartialChronicleDialog(
                     ChronicleRuleLine("Tiểu Viện 10 Cấp (Lều Tranh → Nhà Gỗ → Tĩnh Viện Đá Xanh → Cửu Tiêu Trạch Viện): Tăng hồi Sinh Lực/Thể Lực, tốc độ tu luyện và giảm tốc độ hao Độ No.")
                 }
 
-                ChronicleSectionTitle("III. Cửu Tiêu Thập Tuyệt Quyết & 9 Ô Võ Học")
+                ChronicleSectionTitle("III. Cửu Tiêu Thập Tuyệt Quyết & Đài Tự Động Treo")
                 ChronicleCard {
-                    ChronicleRuleLine("Quy luật 9–10: Trang bị & Bí tịch chia thành Nhất Phẩm → Cửu Phẩm cùng bậc 10 tối thượng Thập Tuyệt. Mỗi cuốn bí tịch luyện 9 tầng thường + Tầng 10 (Thập Tuyệt Viên Mãn).")
-                    ChronicleRuleLine("Công Pháp Bản Mệnh: Cửu Tiêu Thập Tuyệt Quyết tự động khai mở khi lên Minh Kình và có thể tiến hóa từ Nhất Phẩm → Cửu Phẩm.")
-                    ChronicleRuleLine("9 Ô Chủ Tu: Gắn tối đa 3 Công Pháp, 4 Võ Kỹ và 2 Bí Thuật; luyện lên Tầng 10 Viên Mãn để khắc cốt vĩnh viễn và kích hoạt Cộng Hưởng Bộ.")
+                    ChronicleRuleLine("Quy luật 9–10: Trang bị & Bí tịch chia từ Nhất Phẩm → Cửu Phẩm cùng bậc 10 Thập Tuyệt. Mỗi bí tịch có 10 cấp thuần thục (mốc EXP x10 mỗi cấp từ 100 → 100 Tỷ EXP).")
+                    ChronicleRuleLine("Công Pháp Bản Mệnh: Duy nhất Cửu Tiêu Thập Tuyệt Quyết, tiến hóa 10 bậc cực khó yêu cầu đồng thời Cảnh giới, Bí tịch Viên Mãn, Căn Cốt và Đan dược hiếm.")
+                    ChronicleRuleLine("Đài Tự Động Treo (10 Cấp): Cấp 1–3 mở 1 ô, Cấp 4–7 mở 2 ô, Cấp 8–10 mở 3 ô. Nạp ngân quỹ Đồng vào Đài để tự động tăng thuần thục; đạt Cấp 10 Viên Mãn sẽ tự tháo và khắc cốt vĩnh viễn.")
                 }
 
                 ChronicleSectionTitle("IV. Linh Điền 10 Ô, Sản Nghiệp & Trang Bị 7 Ô")
@@ -526,8 +528,13 @@ fun MartialChronicleDialog(
                                     ),
                                     color = if (isCurrent) jade.coinGold else MaterialTheme.colorScheme.onSurface
                                 )
+                                val capText = if (realm.hasSubRealms) {
+                                    "${GameFormulas.formatStatValue(GameFormulas.statCapFor(realm, SubRealm.TRONG_1))} → ${GameFormulas.formatStatValue(GameFormulas.statCapFor(realm, SubRealm.TRONG_10))}"
+                                } else {
+                                    "Trần ${GameFormulas.formatStatValue(realm.baseStatCap)}"
+                                }
                                 Text(
-                                    text = "Trần ${realm.baseStatCap}",
+                                    text = capText,
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = WuxiaMonoFamily,
                                         fontWeight = FontWeight.Bold,
@@ -579,9 +586,13 @@ fun MartialChronicleDialog(
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            val rangeStr = if (realm.hasSubRealms) {
+                                "${GameFormulas.formatStatValue(GameFormulas.statCapFor(realm, SubRealm.TRONG_1))}–${GameFormulas.formatStatValue(GameFormulas.statCapFor(realm, SubRealm.TRONG_10))} • 10 Trọng (Sơ/Trung/Hậu Kỳ • Thập Tuyệt)"
+                            } else {
+                                "${GameFormulas.formatStatValue(realm.baseStatCap)} • Nén 100–999"
+                            }
                             Text(
-                                text = "Thọ nguyên: ${realm.lifespanYears} tuổi • Trần căn cốt: ${realm.baseStatCap}" +
-                                    if (realm.hasSubRealms) " • Hạ / Trung / Hậu / Đỉnh Phong (Thập Tuyệt)" else " • Nén 100–999",
+                                text = "Thọ nguyên: ${realm.lifespanYears} tuổi • Trần căn cốt: $rangeStr",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontSize = 9.5.sp

@@ -367,12 +367,12 @@ fun FixedGameHeader(
                 modifier = Modifier.testTag("header_stamina_bar")
             )
 
-            // Bar 3: Độ No (0..100, cảnh báo ĐÓI -80% khi Độ No == 0)
+            // Bar 3: Độ No (0..100, <85% chậm 25%, ĐÓI -99% khi Độ No == 0)
             val satRatio = (state.satiety / stats.maxSatiety).toFloat().coerceIn(0f, 1f)
-            val satCurStr = GameFormulas.formatDecimal(state.satiety, 0)
+            val satCurStr = GameFormulas.formatDecimal(state.satiety, 1)
             val satMaxStr = GameFormulas.formatDecimal(stats.maxSatiety, 0)
             val satDecay = GameFormulas.formatDecimal(
-                GameCatalog.SATIETY_DECAY_PER_GAME_DAY * stats.satietyDecayMultiplier,
+                GameFormulas.satietyDecayPerGameDay(state.majorRealm) * stats.satietyDecayMultiplier,
                 1
             )
             GlowingProgressBar(
@@ -383,9 +383,17 @@ fun FixedGameHeader(
                 borderColorOverride = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930).copy(alpha = 0.65f) else Color(0xFFD6A35C),
                 height = 13.5.dp,
                 labelCenter = if (state.isStarving) "0/$satMaxStr • ĐÓI" else "$satCurStr/$satMaxStr",
-                labelRight = if (state.isStarving) "(-80%)" else "(-$satDecay/ngày)",
+                labelRight = when {
+                    state.isStarving -> "(-99%)"
+                    state.isLowSatiety -> "(-25% • -$satDecay/ngày)"
+                    else -> "(-$satDecay/ngày)"
+                },
                 useLightTextOnFill = jade.isDark || state.isStarving,
-                accessibleLabel = if (state.isStarving) "Độ no 0, đang đói giảm 80% hồi phục" else "Độ no $satCurStr trên $satMaxStr, tiêu hao $satDecay mỗi ngày",
+                accessibleLabel = when {
+                    state.isStarving -> "Độ no 0, đang đói giảm 99% tốc độ"
+                    state.isLowSatiety -> "Độ no $satCurStr trên $satMaxStr, dưới 85% giảm 25% tốc độ"
+                    else -> "Độ no $satCurStr trên $satMaxStr, tiêu hao $satDecay mỗi ngày"
+                },
                 modifier = Modifier.testTag("header_satiety_bar")
             )
 

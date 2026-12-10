@@ -31,14 +31,7 @@ import kotlin.math.sin
  */
 fun formatClassicalRealmTitle(majorRealm: MajorRealm, subRealm: SubRealm): String {
     if (!majorRealm.hasSubRealms) return majorRealm.displayName
-    val subLabel = when (subRealm) {
-        SubRealm.HA -> "Hạ"
-        SubRealm.TRUNG -> "Trung"
-        SubRealm.HAU -> "Hậu"
-        SubRealm.DINH_PHONG -> "Đỉnh Phong"
-        SubRealm.THAP_TUYET -> "Thập Tuyệt"
-    }
-    return "${majorRealm.displayName} - $subLabel"
+    return "${majorRealm.displayName} - ${subRealm.displayName}"
 }
 
 /**
