@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.EquipmentSetStyle
 import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
@@ -458,11 +459,13 @@ fun LazyListScope.equipmentShopItems(
     state: GameState,
     slotFilter: EquipmentSlot?,
     realmFilter: MajorRealm?,
+    styleFilter: EquipmentSetStyle? = null,
     onBuyEquipment: (String) -> Unit
 ) {
-    val list = GameCatalog.equipments
+    val list = GameCatalog.shopEquipments
         .filter { slotFilter == null || it.slot == slotFilter }
         .filter { realmFilter == null || it.minRealm == realmFilter }
+        .filter { styleFilter == null || it.style == styleFilter }
 
     items(list, key = { it.id }) { eq ->
         val jade = JadeTheme.colors
@@ -491,15 +494,24 @@ fun LazyListScope.equipmentShopItems(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
-                        if (setName != null) {
+                        Surface(color = jade.progressTrack, shape = RectangleShape) {
                             Text(
-                                text = setName,
+                                text = eq.style.displayName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = jade.coinGold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = jade.accentText,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
+                    }
+                    if (setName != null) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = setName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = jade.coinGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(eq.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -548,6 +560,118 @@ fun LazyListScope.equipmentShopItems(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (realmOk) jade.inkMuted else jade.statusDanger
                 )
+            }
+        }
+    }
+}
+
+fun LazyListScope.equipmentMaterialShopItems(
+    state: GameState,
+    onBuyEquipmentMaterial: (String, Int) -> Unit
+) {
+    item(key = "hdr_eq_materials") {
+        SectionHeader(
+            title = "Phôi & Khoáng Thạch Luyện Khí",
+            trailing = "${GameCatalog.equipmentMaterials.size} loại"
+        )
+    }
+
+    items(GameCatalog.equipmentMaterials, key = { "eqmat_${it.id}" }) { mat ->
+        val jade = JadeTheme.colors
+        val owned = state.equipmentMaterials[mat.id] ?: 0
+        val realmOk = state.majorRealm.order >= mat.minRealm.order
+        val can1 = realmOk && state.totalCopper >= mat.priceCopper
+        val can5 = realmOk && state.totalCopper >= mat.priceCopper * 5
+
+        JadeCard(
+            borderColor = mat.rarity.color.copy(alpha = 0.48f),
+            contentPadding = PaddingValues(13.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = mat.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = mat.rarity.color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    RarityBadge(mat.rarity)
+                    Surface(color = jade.cardElevated, shape = RectangleShape) {
+                        Text(
+                            text = if (mat.isBlank) "Phôi" else "Khoáng Thạch",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                if (owned > 0) {
+                    Text(
+                        text = "Kho: $owned",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = jade.accentText
+                    )
+                }
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "Phẩm ${mat.minTier}–${mat.maxTier} • ${mat.description}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = GameFormulas.formatCurrencyCompact(mat.priceCopper) +
+                        if (!realmOk) " • Cần ${mat.minRealm.displayName}" else "",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = if (!realmOk) jade.statusDanger else jade.coinGold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { onBuyEquipmentMaterial(mat.id, 5) },
+                        enabled = can5,
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                        border = BorderStroke(0.8.dp, if (can5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f))
+                    ) {
+                        Text("x5", color = if (can5) jade.accentText else jade.inkMuted, fontSize = 11.5.sp)
+                    }
+                    Button(
+                        onClick = { onBuyEquipmentMaterial(mat.id, 1) },
+                        enabled = can1,
+                        shape = RectangleShape,
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = jade.glowStart,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledContainerColor = jade.cardElevated,
+                            disabledContentColor = jade.inkMuted
+                        ),
+                        modifier = Modifier.testTag("buy_material_${mat.id}")
+                    ) {
+                        Text(if (realmOk) "Mua" else "Khóa", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }

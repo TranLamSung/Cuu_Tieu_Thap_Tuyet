@@ -272,12 +272,13 @@ internal fun PlotDetailDialog(
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
+    val isUnified = state.isFarmUnifiedSpiritEye && plot.index == 0
     val planted = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
     val isReady = plot.unlocked && planted != null && plot.elapsedSeconds >= planted.growSeconds
     val speedPct = GameCatalog.soilSpeedBonusPercent(plot.soilLevel)
     val yieldBonus = GameCatalog.soilYieldBonus(plot.soilLevel)
-    val totalYieldBonus = GameFormulas.effectivePlotHarvestYieldBonus(plot)
-    val effectiveSpeedMult = GameFormulas.effectivePlotSpeedMultiplier(plot)
+    val totalYieldBonus = GameFormulas.effectivePlotHarvestYieldBonus(plot, isUnified)
+    val effectiveSpeedMult = GameFormulas.effectivePlotSpeedMultiplier(plot, isUnified)
     val nextLevel = (plot.soilLevel + 1).coerceAtMost(GameCatalog.MAX_SOIL_LEVEL)
     val upgradeCost = GameCatalog.soilUpgradeCost(plot.soilLevel)
     val canUpgrade = plot.unlocked && plot.soilLevel < GameCatalog.MAX_SOIL_LEVEL && state.totalCopper >= upgradeCost
@@ -292,14 +293,16 @@ internal fun PlotDetailDialog(
     var showUpgradePreview by remember(plot.index, plot.soilLevel) { mutableStateOf(false) }
     val seedListState = rememberLazyListState()
 
-    val availableSeeds = remember(state.seeds, plot.soilLevel) {
+    val availableSeeds = remember(state.seeds, plot.soilLevel, isUnified) {
         GameCatalog.seeds
             .mapNotNull { seed ->
                 val qty = state.seeds[seed.id] ?: 0
                 if (qty > 0) seed to qty else null
             }
             .sortedWith(
-                compareByDescending<Pair<SeedDef, Int>> { plot.soilLevel >= it.first.requiredSoilLevel }
+                compareByDescending<Pair<SeedDef, Int>> {
+                    plot.soilLevel >= it.first.requiredSoilLevel && (!it.first.isImmortalHerb || isUnified)
+                }
                     .thenBy { it.first.requiredSoilLevel }
             )
     }
@@ -370,12 +373,12 @@ internal fun PlotDetailDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (plot.isSpiritEye) "Linh Nhãn Trung Tâm" else "Mẫu Đất ${plot.index + 1}",
+                            text = if (isUnified) "Đại Linh Nhãn Duy Nhất" else "Mẫu Đất ${plot.index + 1}",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = WuxiaDisplayFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = if (plot.isSpiritEye) jade.coinGold else MaterialTheme.colorScheme.onSurface,
+                            color = if (isUnified) jade.coinGold else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -394,9 +397,9 @@ internal fun PlotDetailDialog(
                         )
                     }
 
-                    if (plot.isSpiritEye) {
+                    if (isUnified) {
                         Text(
-                            text = "Linh Nhãn Đặc Biệt: x2 Tốc độ sinh trưởng • +2 Sản lượng thu hoạch",
+                            text = "Cửu Điền Quy Nhất: x3 Tốc độ • x9 Sản lượng • Trồng Tiên Thảo Tu Tiên",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = WuxiaMonoFamily,
                                 fontSize = 10.sp
@@ -739,8 +742,12 @@ internal fun PlotDetailDialog(
                                         Spacer(Modifier.width(6.dp))
                                         RarityBadge(planted.rarity)
                                     }
+                                    val yieldMult = if (isUnified) GameCatalog.UNIFIED_SPIRIT_EYE_YIELD_MULTIPLIER else 1
+                                    val minOut = (planted.yieldMin + totalYieldBonus) * yieldMult
+                                    val maxOut = (planted.yieldMax + totalYieldBonus) * yieldMult
                                     Text(
-                                        text = "Dược lực: ${buildSeedEffectSummary(planted)} • Dự thu ${planted.yieldMin + totalYieldBonus}–${planted.yieldMax + totalYieldBonus}",
+                                        text = "Dược lực: ${buildSeedEffectSummary(planted)} • Dự thu $minOut–$maxOut" +
+                                            if (isUnified) " (x$yieldMult)" else "",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = WuxiaMonoFamily,
                                             fontSize = 10.sp,
@@ -860,8 +867,12 @@ internal fun PlotDetailDialog(
                                         verticalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
                                         items(availableSeeds, key = { it.first.id }) { (seed, qty) ->
-                                            val canPlant = plot.soilLevel >= seed.requiredSoilLevel
+                                            val needsUnified = seed.isImmortalHerb && !isUnified
+                                            val canPlant = plot.soilLevel >= seed.requiredSoilLevel && !needsUnified
                                             val effSec = seed.growSeconds / effectiveSpeedMult
+                                            val yieldMult = if (isUnified) GameCatalog.UNIFIED_SPIRIT_EYE_YIELD_MULTIPLIER else 1
+                                            val minOut = (seed.yieldMin + totalYieldBonus) * yieldMult
+                                            val maxOut = (seed.yieldMax + totalYieldBonus) * yieldMult
                                             Surface(
                                                 color = if (canPlant) jade.cardElevated else jade.progressTrack.copy(alpha = 0.55f),
                                                 shape = RectangleShape,
@@ -913,10 +924,10 @@ internal fun PlotDetailDialog(
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                         Text(
-                                                            text = if (canPlant) {
-                                                                "Đất C${seed.requiredSoilLevel} • ${GameFormulas.formatDuration(effSec)} • Thu ${seed.yieldMin + totalYieldBonus}–${seed.yieldMax + totalYieldBonus}"
-                                                            } else {
-                                                                "Yêu cầu Đất Cấp ${seed.requiredSoilLevel} (hiện Cấp ${plot.soilLevel})"
+                                                            text = when {
+                                                                needsUnified -> "Cần Cửu Điền Quy Nhất (Đại Linh Nhãn)"
+                                                                canPlant -> "Đất C${seed.requiredSoilLevel} • ${GameFormulas.formatDuration(effSec)} • Thu $minOut–$maxOut"
+                                                                else -> "Yêu cầu Đất Cấp ${seed.requiredSoilLevel} (hiện Cấp ${plot.soilLevel})"
                                                             },
                                                             style = MaterialTheme.typography.labelSmall.copy(
                                                                 fontFamily = WuxiaMonoFamily,

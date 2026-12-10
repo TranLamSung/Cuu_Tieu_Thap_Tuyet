@@ -90,6 +90,8 @@ fun StatsScreen(
     state: GameState,
     stats: ComputedStats,
     onEquipOrUnequip: (String) -> Unit,
+    onEnhanceEquipment: (String) -> Unit,
+    onFuseEquipment: (String) -> Unit,
     onUseConsumable: (String) -> Unit,
     onUseFood: (String) -> Unit,
     onGoToEquipmentShop: () -> Unit,
@@ -401,6 +403,7 @@ fun StatsScreen(
                         listOf(EquipmentSlot.MU, EquipmentSlot.AO, EquipmentSlot.QUAN).forEach { slot ->
                             EquipmentSlotCard(
                                 slot = slot,
+                                state = state,
                                 equipped = state.equippedBySlot[slot]?.let { GameCatalog.equipmentById(it) },
                                 ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == slot },
                                 compact = isUltraTight || isTight,
@@ -431,6 +434,7 @@ fun StatsScreen(
                         )
                         EquipmentSlotCard(
                             slot = EquipmentSlot.PHU_KIEN,
+                            state = state,
                             equipped = state.equippedBySlot[EquipmentSlot.PHU_KIEN]?.let { GameCatalog.equipmentById(it) },
                             ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == EquipmentSlot.PHU_KIEN },
                             compact = isUltraTight || isTight,
@@ -451,6 +455,7 @@ fun StatsScreen(
                         listOf(EquipmentSlot.VU_KHI, EquipmentSlot.GANG_TAY, EquipmentSlot.GIAY).forEach { slot ->
                             EquipmentSlotCard(
                                 slot = slot,
+                                state = state,
                                 equipped = state.equippedBySlot[slot]?.let { GameCatalog.equipmentById(it) },
                                 ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == slot },
                                 compact = isUltraTight || isTight,
@@ -499,12 +504,15 @@ fun StatsScreen(
     pickingSlot?.let { slot ->
         EquipmentPickerDialog(
             slot = slot,
+            state = state,
             ownedEquipmentIds = state.ownedEquipmentIds,
             activeId = state.equippedBySlot[slot],
             onEquipOrUnequip = { eqId ->
                 onEquipOrUnequip(eqId)
                 pickingSlot = null
             },
+            onEnhanceEquipment = onEnhanceEquipment,
+            onFuseEquipment = onFuseEquipment,
             onGoToEquipmentShop = {
                 pickingSlot = null
                 onGoToEquipmentShop()
@@ -778,6 +786,7 @@ private fun CultivatorPaperDollCard(
 @Composable
 private fun EquipmentSlotCard(
     slot: EquipmentSlot,
+    state: GameState,
     equipped: EquipmentDef?,
     ownedCount: Int,
     compact: Boolean,
@@ -794,7 +803,15 @@ private fun EquipmentSlotCard(
         EquipmentSlot.VU_KHI -> Icons.Filled.Hardware
         EquipmentSlot.PHU_KIEN -> Icons.Filled.Spa
     }
-    val borderColor = equipped?.rarity?.color?.copy(alpha = 0.78f) ?: jade.borderBright.copy(alpha = 0.35f)
+    val effTier = equipped?.let { GameFormulas.effectiveEquipmentTier(state, it) } ?: 1
+    val effEnh = equipped?.let { GameFormulas.effectiveEquipmentEnhance(state, it.id) } ?: 0
+    val effRarity = equipped?.let { GameFormulas.effectiveEquipmentRarity(state, it) }
+    val effStats = equipped?.let { GameFormulas.effectiveEquipmentStatBonus(it, effTier, effEnh) }
+    val effHpRegen = equipped?.let { GameFormulas.effectiveEquipmentHpRegenBonus(it, effTier, effEnh) } ?: 0.0
+    val effStamRegen = equipped?.let { GameFormulas.effectiveEquipmentStaminaRegenBonus(it, effTier, effEnh) } ?: 0.0
+    val effMaxHp = equipped?.let { GameFormulas.effectiveEquipmentMaxHpBonus(it, effTier, effEnh) } ?: 0.0
+    val effMaxStam = equipped?.let { GameFormulas.effectiveEquipmentMaxStaminaBonus(it, effTier, effEnh) } ?: 0.0
+    val borderColor = effRarity?.color?.copy(alpha = 0.78f) ?: jade.borderBright.copy(alpha = 0.35f)
 
     Box(
         modifier = modifier
@@ -823,7 +840,7 @@ private fun EquipmentSlotCard(
                     Icon(
                         imageVector = slotIcon,
                         contentDescription = slot.displayName,
-                        tint = equipped?.rarity?.color ?: jade.inkMuted,
+                        tint = effRarity?.color ?: jade.inkMuted,
                         modifier = Modifier.size(11.dp)
                     )
                     Spacer(Modifier.width(3.dp))
@@ -839,16 +856,16 @@ private fun EquipmentSlotCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (equipped != null) {
+                if (effRarity != null) {
                     Text(
-                        text = equipped.rarity.displayName,
+                        text = if (effEnh > 0) "${effRarity.displayName} +$effEnh" else effRarity.displayName,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
                             fontSize = if (compact) 7.5.sp else 8.sp,
                             lineHeight = 10.sp,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = equipped.rarity.color,
+                        color = effRarity.color,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -866,7 +883,7 @@ private fun EquipmentSlotCard(
                 }
             }
 
-            if (equipped == null) {
+            if (equipped == null || effStats == null || effRarity == null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -900,17 +917,17 @@ private fun EquipmentSlotCard(
                             fontSize = if (compact) 9.4.sp else 10.sp,
                             lineHeight = 12.sp
                         ),
-                        color = equipped.rarity.color,
+                        color = effRarity.color,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = buildStatSummary(
-                            stats = equipped.statBonus,
-                            hpRegen = equipped.hpRegenBonus,
-                            stamRegen = equipped.staminaRegenBonus,
-                            maxHp = equipped.maxHpBonus,
-                            maxStam = equipped.maxStaminaBonus
+                            stats = effStats,
+                            hpRegen = effHpRegen,
+                            stamRegen = effStamRegen,
+                            maxHp = effMaxHp,
+                            maxStam = effMaxStam
                         ),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,

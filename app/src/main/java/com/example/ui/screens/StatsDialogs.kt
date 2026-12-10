@@ -142,7 +142,9 @@ internal fun computeStatSourceBreakdown(
     val eqCountBySet = mutableMapOf<String, Int>()
     state.equippedBySlot.values.forEach { eqId ->
         GameCatalog.equipmentById(eqId)?.let { eq ->
-            fromEquipment += eq.statBonus.valueOf(statType)
+            val tier = GameFormulas.effectiveEquipmentTier(state, eq)
+            val enh = GameFormulas.effectiveEquipmentEnhance(state, eq.id)
+            fromEquipment += GameFormulas.effectiveEquipmentStatBonus(eq, tier, enh).valueOf(statType)
             eq.setId?.let { setId ->
                 eqCountBySet[setId] = (eqCountBySet[setId] ?: 0) + 1
             }
@@ -760,6 +762,7 @@ internal fun EquipmentSetsCatalogDialog(
                                 val equippedCount = pieces.count { it.id in equippedIds }
                                 EquipmentSetCatalogCard(
                                     setDef = setDef,
+                                    state = state,
                                     pieces = pieces,
                                     equippedIds = equippedIds,
                                     ownedIds = state.ownedEquipmentIds,
@@ -777,6 +780,7 @@ internal fun EquipmentSetsCatalogDialog(
 @Composable
 private fun EquipmentSetCatalogCard(
     setDef: EquipmentSetDef,
+    state: GameState,
     pieces: List<EquipmentDef>,
     equippedIds: Set<String>,
     ownedIds: Set<String>,
@@ -785,7 +789,10 @@ private fun EquipmentSetCatalogCard(
     val jade = JadeTheme.colors
     val hasUnlockedTier = setDef.tiers.any { equippedCount >= it.requiredCount }
     val totalPieces = pieces.size.coerceAtLeast(7)
-    val setRarityColor = pieces.firstOrNull()?.rarity?.color ?: jade.accentText
+    val setRarityColor = pieces
+        .maxOfOrNull { GameFormulas.effectiveEquipmentTier(state, it) }
+        ?.let { com.example.model.ItemRarity.fromTier(it).color }
+        ?: jade.accentText
 
     Surface(
         color = if (hasUnlockedTier) jade.cardElevated else MaterialTheme.colorScheme.surface,
@@ -851,6 +858,8 @@ private fun EquipmentSetCatalogCard(
                             pair.forEach { piece ->
                                 val isEq = piece.id in equippedIds
                                 val isOwned = piece.id in ownedIds
+                                val effRarity = GameFormulas.effectiveEquipmentRarity(state, piece)
+                                val effEnh = GameFormulas.effectiveEquipmentEnhance(state, piece.id)
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -866,7 +875,7 @@ private fun EquipmentSetCatalogCard(
                                             width = if (isEq) 0.9.dp else 0.6.dp,
                                             color = when {
                                                 isEq -> jade.statusSuccess
-                                                isOwned -> jade.borderBright.copy(alpha = 0.55f)
+                                                isOwned -> effRarity.color.copy(alpha = 0.65f)
                                                 else -> jade.borderSubtle
                                             },
                                             shape = RectangleShape
@@ -883,14 +892,14 @@ private fun EquipmentSetCatalogCard(
                                             contentDescription = null,
                                             tint = when {
                                                 isEq -> jade.statusSuccess
-                                                isOwned -> jade.accentText
+                                                isOwned -> effRarity.color
                                                 else -> jade.inkMuted.copy(alpha = 0.55f)
                                             },
                                             modifier = Modifier.size(11.dp)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = piece.name,
+                                                text = if (isOwned && effEnh > 0) "${piece.name} +$effEnh" else piece.name,
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontWeight = if (isEq) FontWeight.Bold else FontWeight.Medium,
                                                     fontSize = 10.sp,
@@ -898,21 +907,22 @@ private fun EquipmentSetCatalogCard(
                                                 ),
                                                 color = when {
                                                     isEq -> MaterialTheme.colorScheme.onSurface
-                                                    isOwned -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    isOwned -> effRarity.color
                                                     else -> jade.inkMuted.copy(alpha = 0.7f)
                                                 },
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            val pieceTierTag = if (isOwned) effRarity.displayName else piece.rarity.displayName
                                             Text(
-                                                text = "${piece.slot.displayName} • " + when {
+                                                text = "${piece.slot.displayName} • $pieceTierTag • " + when {
                                                     isEq -> "Đang mặc"
                                                     isOwned -> "Đã có"
                                                     else -> "Chưa có"
                                                 },
                                                 style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontSize = 8.8.sp,
-                                                    lineHeight = 12.sp
+                                                    fontSize = 8.4.sp,
+                                                    lineHeight = 11.5.sp
                                                 ),
                                                 color = when {
                                                     isEq -> jade.statusSuccess
@@ -983,18 +993,24 @@ private fun EquipmentSetCatalogCard(
 @Composable
 internal fun EquipmentPickerDialog(
     slot: EquipmentSlot,
+    state: GameState,
     ownedEquipmentIds: Set<String>,
     activeId: String?,
     onEquipOrUnequip: (String) -> Unit,
+    onEnhanceEquipment: (String) -> Unit,
+    onFuseEquipment: (String) -> Unit,
     onGoToEquipmentShop: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
-    val ownedForSlot = remember(ownedEquipmentIds, slot) {
+    val ownedForSlot = remember(ownedEquipmentIds, slot, state.equipmentTiers, state.equipmentEnhanceLevels) {
         ownedEquipmentIds
             .mapNotNull { GameCatalog.equipmentById(it) }
             .filter { it.slot == slot }
-            .sortedByDescending { it.rarity.ordinal }
+            .sortedWith(
+                compareByDescending<EquipmentDef> { GameFormulas.effectiveEquipmentTier(state, it) }
+                    .thenByDescending { GameFormulas.effectiveEquipmentEnhance(state, it.id) }
+            )
     }
     val listState = rememberLazyListState()
 
@@ -1018,9 +1034,9 @@ internal fun EquipmentPickerDialog(
             contentAlignment = Alignment.Center
         ) {
             val listMaxH = if (maxHeight != Dp.Infinity) {
-                (maxHeight * 0.58f).coerceIn(220.dp, 420.dp)
+                (maxHeight * 0.62f).coerceIn(240.dp, 460.dp)
             } else {
-                340.dp
+                360.dp
             }
 
             Surface(
@@ -1105,59 +1121,192 @@ internal fun EquipmentPickerDialog(
                                 items(ownedForSlot, key = { it.id }) { eq ->
                                     val isEq = eq.id == activeId
                                     val setLabel = eq.setId?.let { GameCatalog.equipmentSetById(it)?.name }
+                                    val effTier = GameFormulas.effectiveEquipmentTier(state, eq)
+                                    val effEnh = GameFormulas.effectiveEquipmentEnhance(state, eq.id)
+                                    val effRarity = GameFormulas.effectiveEquipmentRarity(state, eq)
+                                    val effStat = GameFormulas.effectiveEquipmentStatBonus(eq, effTier, effEnh)
+                                    val effMaxHp = GameFormulas.effectiveEquipmentMaxHpBonus(eq, effTier, effEnh)
+                                    val effMaxStam = GameFormulas.effectiveEquipmentMaxStaminaBonus(eq, effTier, effEnh)
+                                    val effHpRegen = GameFormulas.effectiveEquipmentHpRegenBonus(eq, effTier, effEnh)
+                                    val effStamRegen = GameFormulas.effectiveEquipmentStaminaRegenBonus(eq, effTier, effEnh)
+                                    val enhPreview = GameFormulas.enhanceEquipmentPreview(state, eq.id)
+                                    val fusePreview = GameFormulas.fuseEquipmentPreview(state, eq.id)
+
                                     Surface(
                                         color = if (isEq) jade.cardElevated else jade.progressTrack,
                                         shape = RectangleShape,
                                         border = BorderStroke(
                                             0.9.dp,
-                                            if (isEq) jade.glowEnd else eq.rarity.color.copy(alpha = 0.50f)
+                                            if (isEq) jade.glowEnd else effRarity.color.copy(alpha = 0.55f)
                                         ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onEquipOrUnequip(eq.id) }
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(10.dp)) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { onEquipOrUnequip(eq.id) }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = if (effEnh > 0) "${eq.name} +$effEnh" else eq.name,
+                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = effRarity.color,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                    RarityBadge(rarity = effRarity)
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        text = if (isEq) "Tháo" else "Mặc",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = if (isEq) jade.coinGold else jade.statusSuccess
+                                                    )
+                                                }
+                                                if (setLabel != null) {
+                                                    Text(
+                                                        text = "Thuộc $setLabel • ${eq.style.displayName}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = jade.coinGold
+                                                    )
+                                                }
+                                                Spacer(Modifier.height(3.dp))
+                                                Text(
+                                                    text = buildStatSummary(
+                                                        stats = effStat,
+                                                        hpRegen = effHpRegen,
+                                                        stamRegen = effStamRegen,
+                                                        maxHp = effMaxHp,
+                                                        maxStam = effMaxStam
+                                                    ),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+
+                                            Spacer(Modifier.height(7.dp))
+                                            HorizontalDivider(color = jade.borderSubtle, thickness = 0.6.dp)
+                                            Spacer(Modifier.height(7.dp))
+
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                Text(
-                                                    text = eq.name,
-                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = eq.rarity.color,
-                                                    modifier = Modifier.weight(1f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Spacer(Modifier.width(6.dp))
-                                                RarityBadge(rarity = eq.rarity)
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(
-                                                    text = if (isEq) "Tháo" else "Mặc",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    color = if (isEq) jade.coinGold else jade.statusSuccess
-                                                )
+                                                val enhLabel = if (enhPreview.isMaxEnhance) {
+                                                    "Cường Hóa (Tối đa +${GameCatalog.MAX_EQUIPMENT_ENHANCE})"
+                                                } else {
+                                                    "Cường Hóa +${enhPreview.nextEnhance}"
+                                                }
+                                                val enhDetail = if (enhPreview.isMaxEnhance) {
+                                                    "Đã đạt đỉnh"
+                                                } else {
+                                                    val matName = enhPreview.requiredMaterialDef?.name ?: "Khoáng"
+                                                    "${enhPreview.ownedMaterialCount}/${enhPreview.requiredMaterialCount} $matName • ${GameFormulas.formatCurrencyCompact(enhPreview.copperCost)}"
+                                                }
+
+                                                Surface(
+                                                    color = if (enhPreview.canEnhance) jade.glowStart.copy(alpha = 0.16f) else jade.progressTrack.copy(alpha = 0.7f),
+                                                    shape = RectangleShape,
+                                                    border = BorderStroke(
+                                                        0.85.dp,
+                                                        if (enhPreview.canEnhance) jade.glowEnd else jade.borderSubtle
+                                                    ),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clickable(enabled = enhPreview.canEnhance) {
+                                                            onEnhanceEquipment(eq.id)
+                                                        }
+                                                        .padding(horizontal = 7.dp, vertical = 6.dp)
+                                                        .testTag("enhance_eq_${eq.id}")
+                                                ) {
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(
+                                                            text = enhLabel,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontSize = 10.sp
+                                                            ),
+                                                            color = if (enhPreview.canEnhance) jade.accentText else jade.inkMuted,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = enhDetail,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontFamily = WuxiaMonoFamily,
+                                                                fontSize = 8.6.sp,
+                                                                lineHeight = 11.sp
+                                                            ),
+                                                            color = if (enhPreview.canEnhance) MaterialTheme.colorScheme.onSurfaceVariant else jade.inkMuted,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+
+                                                val fuseLabel = if (fusePreview.isMaxTier) {
+                                                    "Thập Tuyệt (10P)"
+                                                } else {
+                                                    "Dung Hợp ${fusePreview.nextTier}P"
+                                                }
+                                                val fuseDetail = if (fusePreview.isMaxTier) {
+                                                    "Phẩm chất tối thượng"
+                                                } else {
+                                                    val blankName = fusePreview.requiredBlankDef?.name ?: "Phôi"
+                                                    val minName = fusePreview.requiredMineralDef?.name ?: "Khoáng"
+                                                    if (state.majorRealm.order < fusePreview.requiredRealm.order) {
+                                                        "Cần ${fusePreview.requiredRealm.displayName}"
+                                                    } else {
+                                                        "Phôi ${fusePreview.ownedBlankCount}/${fusePreview.requiredBlankCount} ($blankName) • Khoáng ${fusePreview.ownedMineralCount}/${fusePreview.requiredMineralCount} ($minName) • ${GameFormulas.formatCurrencyCompact(fusePreview.copperCost)}"
+                                                    }
+                                                }
+
+                                                Surface(
+                                                    color = if (fusePreview.canFuse) jade.coinGold.copy(alpha = 0.16f) else jade.progressTrack.copy(alpha = 0.7f),
+                                                    shape = RectangleShape,
+                                                    border = BorderStroke(
+                                                        0.85.dp,
+                                                        if (fusePreview.canFuse) jade.coinGold else jade.borderSubtle
+                                                    ),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clickable(enabled = fusePreview.canFuse) {
+                                                            onFuseEquipment(eq.id)
+                                                        }
+                                                        .padding(horizontal = 7.dp, vertical = 6.dp)
+                                                        .testTag("fuse_eq_${eq.id}")
+                                                ) {
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(
+                                                            text = fuseLabel,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontSize = 10.sp
+                                                            ),
+                                                            color = if (fusePreview.canFuse) jade.coinGold else jade.inkMuted,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = fuseDetail,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontFamily = WuxiaMonoFamily,
+                                                                fontSize = 8.6.sp,
+                                                                lineHeight = 11.sp
+                                                            ),
+                                                            color = if (fusePreview.canFuse) MaterialTheme.colorScheme.onSurfaceVariant else jade.inkMuted,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
                                             }
-                                            if (setLabel != null) {
-                                                Text(
-                                                    text = "Thuộc $setLabel",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = jade.coinGold
-                                                )
-                                            }
-                                            Spacer(Modifier.height(3.dp))
-                                            Text(
-                                                text = buildStatSummary(
-                                                    stats = eq.statBonus,
-                                                    hpRegen = eq.hpRegenBonus,
-                                                    stamRegen = eq.staminaRegenBonus,
-                                                    maxHp = eq.maxHpBonus,
-                                                    maxStam = eq.maxStaminaBonus
-                                                ),
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
                                         }
                                     }
                                 }

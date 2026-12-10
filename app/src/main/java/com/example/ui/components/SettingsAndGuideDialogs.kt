@@ -476,11 +476,11 @@ fun MartialChronicleDialog(
                     ChronicleRuleLine("Đài Tự Động Treo (10 Cấp): Cấp 1–3 mở 1 ô, Cấp 4–7 mở 2 ô, Cấp 8–10 mở 3 ô. Nạp ngân quỹ Đồng vào Đài để tự động tăng thuần thục; đạt Cấp 10 Viên Mãn sẽ tự tháo và khắc cốt vĩnh viễn.")
                 }
 
-                ChronicleSectionTitle("IV. Linh Điền 10 Ô, Sản Nghiệp & Trang Bị 7 Ô")
+                ChronicleSectionTitle("IV. Linh Điền 9 Ô, Sản Nghiệp 10 Cấp & Trang Bị 7 Ô")
                 ChronicleCard {
-                    ChronicleRuleLine("Linh Điền (9 ô thường + Ô thứ 10 Linh Nhãn): Đất 10 cấp cùng 10 bậc hạt giống (từ lương thực nấu ăn tới thần thảo cấp 10). Linh Nhãn cho x2 tốc độ và +2 sản lượng.")
-                    ChronicleRuleLine("Sản Nghiệp: Đầu tư trà quán, dược đường, chú kiếm lò, tiêu cục, khoáng mạch... để nhận đồng bạc thụ động mỗi giây.")
-                    ChronicleRuleLine("Trang Bị 7 Ô: Mũ, Áo, Quần, Giày, Găng Tay, Vũ Khí, Phụ Kiện — mặc đủ 2 / 4 / 6 / 7 món cùng Bộ để kích hoạt cộng hưởng.")
+                    ChronicleRuleLine("Linh Điền 9 Ô (3×3): Gồm 10 bậc đất và 10 loại hạt giống tương ứng. Khi cả 9 ô đạt Đất Cấp 10 và nhân vật đạt Tiên Thiên Thập Trọng Đỉnh Phong, có thể thi triển Cửu Điền Quy Nhất hợp nhất thành 1 Đại Linh Nhãn Duy Nhất (x3.0 tốc độ, x9 sản lượng) để trồng Tiên Thảo Tu Tiên.")
+                    ChronicleRuleLine("Sản Nghiệp 10 Cấp: Đầu tư 10 bậc cơ nghiệp tăng dần theo cảnh giới để nhận đồng bạc thụ động quy mô lớn, phục vụ chi phí Đài Treo Bí Tịch giai đoạn hậu kỳ.")
+                    ChronicleRuleLine("Trang Bị 7 Ô (1–10 Phẩm): Mũ, Áo, Quần, Giày, Găng Tay, Vũ Khí, Phụ Kiện. Hỗ trợ Cường Hóa (+1 → +10) và Dung Hợp thăng phẩm (1 → 10 Phẩm) bằng Phôi & Khoáng Thạch tại Thần Binh Phố; mặc đủ 2 / 4 / 6 / 7 món cùng Bộ kích hoạt cộng hưởng.")
                 }
 
                 ChronicleSectionTitle("V. Ngũ Đại Căn Cốt & Khóa Trần")

@@ -21,6 +21,7 @@ import com.example.model.MartialType
 import com.example.model.OwnedMartialArt
 import com.example.model.ProfessionProgress
 import com.example.model.RealmResourceType
+import com.example.model.RootStatType
 import com.example.model.StatBlock
 import com.example.model.SubRealm
 import com.example.model.ToastEvent
@@ -390,14 +391,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 4. Sinh trưởng 10 ô Linh Điền + đếm ngược nước tưới & phân bón
+            // 4. Sinh trưởng 9 ô Linh Điền / Đại Linh Nhãn + đếm ngược nước tưới & phân bón
             val updatedPlots = current.plots.map { plot ->
                 val nextWater = (plot.waterRemainingSec - dt).coerceAtLeast(0.0)
                 val nextFert = (plot.fertilizerRemainingSec - dt).coerceAtLeast(0.0)
                 val nextFertId = if (nextFert > 0.0) plot.fertilizerId else null
-                val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+                val isActivePlot = !current.isFarmUnifiedSpiritEye || plot.index == 0
+                val seed = if (isActivePlot) plot.plantedSeedId?.let { GameCatalog.seedById(it) } else null
                 if (seed != null && plot.elapsedSeconds < seed.growSeconds) {
-                    val speedBonus = GameFormulas.effectivePlotSpeedMultiplier(plot)
+                    val speedBonus = GameFormulas.effectivePlotSpeedMultiplier(plot, current.isFarmUnifiedSpiritEye)
                     plot.copy(
                         elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + dt * speedBonus),
                         waterRemainingSec = nextWater,
@@ -1290,6 +1292,82 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun enhanceEquipment(equipmentId: String) {
+        val def = GameCatalog.equipmentById(equipmentId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val preview = GameFormulas.enhanceEquipmentPreview(current, equipmentId)
+        if (!preview.canEnhance) {
+            emitToast(preview.reason, isPositive = false)
+            return
+        }
+        val mat = preview.requiredMaterialDef ?: return
+        _state.update { s ->
+            val nextMats = s.equipmentMaterials.toMutableMap().apply {
+                val rem = (this[mat.id] ?: 0) - preview.requiredMaterialCount
+                if (rem <= 0) remove(mat.id) else this[mat.id] = rem
+            }
+            val nextEnhance = s.equipmentEnhanceLevels + (equipmentId to preview.nextEnhance)
+            val tempState = s.copy(
+                totalCopper = s.totalCopper - preview.copperCost,
+                equipmentMaterials = nextMats,
+                equipmentEnhanceLevels = nextEnhance
+            )
+            val stats = GameFormulas.computeStats(tempState)
+            tempState.copy(
+                maxHp = stats.maxHp,
+                hp = min(stats.maxHp, tempState.hp),
+                maxStamina = stats.maxStamina,
+                stamina = min(stats.maxStamina, tempState.stamina)
+            )
+        }
+        emitToast("Cường hóa ${def.name} lên +${preview.nextEnhance}!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun fuseEquipment(equipmentId: String) {
+        val def = GameCatalog.equipmentById(equipmentId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val preview = GameFormulas.fuseEquipmentPreview(current, equipmentId)
+        if (!preview.canFuse) {
+            emitToast(preview.reason, isPositive = false)
+            return
+        }
+        val blankDef = preview.requiredBlankDef ?: return
+        val mineralDef = preview.requiredMineralDef ?: return
+        _state.update { s ->
+            val nextMats = s.equipmentMaterials.toMutableMap().apply {
+                val remBlank = (this[blankDef.id] ?: 0) - preview.requiredBlankCount
+                if (remBlank <= 0) remove(blankDef.id) else this[blankDef.id] = remBlank
+                val remMineral = (this[mineralDef.id] ?: 0) - preview.requiredMineralCount
+                if (remMineral <= 0) remove(mineralDef.id) else this[mineralDef.id] = remMineral
+            }
+            val nextTiers = s.equipmentTiers + (equipmentId to preview.nextTier)
+            val tempState = s.copy(
+                totalCopper = s.totalCopper - preview.copperCost,
+                equipmentMaterials = nextMats,
+                equipmentTiers = nextTiers
+            )
+            val stats = GameFormulas.computeStats(tempState)
+            tempState.copy(
+                maxHp = stats.maxHp,
+                hp = min(stats.maxHp, tempState.hp),
+                maxStamina = stats.maxStamina,
+                stamina = min(stats.maxStamina, tempState.stamina)
+            )
+        }
+        val nextRarity = ItemRarity.fromTier(preview.nextTier)
+        emitToast("Dung hợp ${def.name} đạt ${nextRarity.displayName} (${preview.nextTier} Phẩm)!", isPositive = true)
+        triggerAutoSave()
+    }
+
     // ==================== CONSUMABLES ====================
     fun useConsumable(consumableId: String) {
         if (GameCatalog.fertilizerById(consumableId) != null) {
@@ -1422,13 +1500,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitToast("Đã dùng ${def.name}!")
     }
 
-    // ==================== FARM (TAB 4 - LINH ĐIỀN) ====================
+    // ==================== FARM (TAB 4 - LINH ĐIỀN 9 Ô & CỬU ĐIỀN QUY NHẤT) ====================
     fun unlockPlot(index: Int) {
-        val cost = GameCatalog.plotUnlockCosts.getOrNull(index) ?: return
         val current = _state.value
+        if (current.isFarmUnifiedSpiritEye) {
+            emitToast("9 ô Linh Điền đã hợp nhất thành Đại Linh Nhãn Duy Nhất.", isPositive = false)
+            return
+        }
+        val cost = GameCatalog.plotUnlockCosts.getOrNull(index) ?: return
         val plot = current.plots.getOrNull(index) ?: return
         if (plot.unlocked) return
-        val plotLabel = if (plot.isSpiritEye) "Linh Nhãn Trung Tâm" else "Mẫu ${index + 1}"
+        val plotLabel = "Ô ${index + 1}"
         if (current.totalCopper < cost) {
             emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)} để khai hoang $plotLabel.", isPositive = false)
             return
@@ -1444,6 +1526,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun upgradeSoil(index: Int) {
         val current = _state.value
+        if (current.isFarmUnifiedSpiritEye && index != 0) return
         val plot = current.plots.getOrNull(index) ?: return
         if (!plot.unlocked || plot.soilLevel >= GameCatalog.MAX_SOIL_LEVEL) return
         val cost = GameCatalog.soilUpgradeCost(plot.soilLevel)
@@ -1457,12 +1540,79 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 plots = s.plots.map { if (it.index == index) it.copy(soilLevel = it.soilLevel + 1) else it }
             )
         }
-        emitToast("Mẫu ${index + 1} đã đạt Đất cấp ${plot.soilLevel + 1}!")
+        val label = if (current.isFarmUnifiedSpiritEye && index == 0) "Đại Linh Nhãn" else "Ô ${index + 1}"
+        emitToast("$label đã đạt Đất cấp ${plot.soilLevel + 1}!")
+    }
+
+    fun unifyNinePlots() {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        if (current.isFarmUnifiedSpiritEye) {
+            emitToast("Linh Điền đã hợp nhất thành Đại Linh Nhãn Duy Nhất.")
+            return
+        }
+        if (!GameFormulas.canUnifyNinePlots(current)) {
+            val allSoilTen = current.plots.take(GameCatalog.TOTAL_FARM_PLOTS).all {
+                it.unlocked && it.soilLevel >= GameCatalog.MAX_SOIL_LEVEL
+            }
+            val msg = if (!allSoilTen) {
+                "Cần khai hoang đủ 9 ô và nâng toàn bộ lên Đất Cấp 10!"
+            } else {
+                "Cần đạt Tiên Thiên Thập Trọng Đỉnh Phong để Cửu Điền Quy Nhất!"
+            }
+            emitToast(msg, isPositive = false)
+            return
+        }
+        _state.update { s ->
+            val refundedSeeds = s.seeds.toMutableMap()
+            s.plots.filter { it.index > 0 }.forEach { plot ->
+                val seedId = plot.plantedSeedId
+                if (seedId != null) {
+                    refundedSeeds[seedId] = (refundedSeeds[seedId] ?: 0) + 1
+                }
+            }
+            val unifiedPlots = s.plots.map { plot ->
+                if (plot.index == 0) {
+                    plot.copy(
+                        unlocked = true,
+                        soilLevel = GameCatalog.MAX_SOIL_LEVEL,
+                        isSpiritEye = true
+                    )
+                } else {
+                    plot.copy(
+                        plantedSeedId = null,
+                        elapsedSeconds = 0.0,
+                        isSpiritEye = false,
+                        waterRemainingSec = 0.0,
+                        fertilizerId = null,
+                        fertilizerRemainingSec = 0.0
+                    )
+                }
+            }
+            s.copy(
+                isFarmUnifiedSpiritEye = true,
+                seeds = refundedSeeds,
+                plots = unifiedPlots
+            )
+        }
+        emitToast("Cửu Điền Quy Nhất thành công! Hợp nhất thành Đại Linh Nhãn (x3.0 tốc độ • x9 sản lượng)!", isPositive = true)
+        triggerAutoSave()
     }
 
     fun plantSeed(plotIndex: Int, seedId: String) {
         val seed = GameCatalog.seedById(seedId) ?: return
         val current = _state.value
+        if (current.isFarmUnifiedSpiritEye && plotIndex != 0) {
+            emitToast("Linh Điền đã quy nhất — hãy trồng tại Đại Linh Nhãn.", isPositive = false)
+            return
+        }
+        if (seed.isImmortalHerb && !current.isFarmUnifiedSpiritEye) {
+            emitToast("${seed.name} cần hoàn tất Cửu Điền Quy Nhất (Đại Linh Nhãn) mới có thể trồng!", isPositive = false)
+            return
+        }
         val plot = current.plots.getOrNull(plotIndex) ?: return
         if (!plot.unlocked || plot.plantedSeedId != null) return
         if (plot.soilLevel < seed.requiredSoilLevel) {
@@ -1486,7 +1636,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
-        emitToast("Đã gieo ${seed.name} vào Mẫu ${plotIndex + 1}.")
+        val label = if (current.isFarmUnifiedSpiritEye && plotIndex == 0) "Đại Linh Nhãn" else "Ô ${plotIndex + 1}"
+        emitToast("Đã gieo ${seed.name} vào $label.")
     }
 
     fun waterPlot(plotIndex: Int) {
@@ -1495,6 +1646,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
             return
         }
+        if (current.isFarmUnifiedSpiritEye && plotIndex != 0) return
         val plot = current.plots.getOrNull(plotIndex) ?: return
         if (!plot.unlocked) {
             emitToast("Ô đất chưa khai hoang.", isPositive = false)
@@ -1512,7 +1664,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
-        val label = if (plot.isSpiritEye) "Linh Nhãn" else "Mẫu ${plotIndex + 1}"
+        val label = if (current.isFarmUnifiedSpiritEye || plot.isSpiritEye) "Đại Linh Nhãn" else "Ô ${plotIndex + 1}"
         emitToast("Đã tưới nước $label (+${GameCatalog.WATER_GROW_SPEED_BONUS_PCT.toInt()}% tốc độ trong 2p)!")
         triggerAutoSave()
     }
@@ -1523,9 +1675,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
             return
         }
-        val targets = current.plots.filter { it.unlocked && it.waterRemainingSec < GameCatalog.WATER_DURATION_SEC * 0.5 }
+        val targets = current.plots.filter {
+            it.unlocked &&
+                (!current.isFarmUnifiedSpiritEye || it.index == 0) &&
+                it.waterRemainingSec < GameCatalog.WATER_DURATION_SEC * 0.5
+        }
         if (targets.isEmpty()) {
-            emitToast("Tất cả ô đất đã khai hoang đều đang đủ ẩm!", isPositive = true)
+            emitToast("Tất cả ô đất đang hoạt động đều đủ ẩm!", isPositive = true)
             return
         }
         var availStamina = current.stamina
@@ -1549,7 +1705,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
-        emitToast("Đã tưới nước cho $wateredCount ô Linh Điền!", isPositive = true)
+        val msg = if (current.isFarmUnifiedSpiritEye) "Đã tưới nước cho Đại Linh Nhãn!" else "Đã tưới nước cho $wateredCount ô Linh Điền!"
+        emitToast(msg, isPositive = true)
         triggerAutoSave()
     }
 
@@ -1559,6 +1716,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
             return
         }
+        if (current.isFarmUnifiedSpiritEye && plotIndex != 0) return
         val plot = current.plots.getOrNull(plotIndex) ?: return
         if (!plot.unlocked) return
         val fert = GameCatalog.fertilizerById(fertId) ?: return
@@ -1585,7 +1743,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
-        val label = if (plot.isSpiritEye) "Linh Nhãn" else "Mẫu ${plotIndex + 1}"
+        val label = if (current.isFarmUnifiedSpiritEye || plot.isSpiritEye) "Đại Linh Nhãn" else "Ô ${plotIndex + 1}"
         emitToast("Bón ${fert.name} cho $label (+${fert.speedBonusPct.toInt()}% tốc độ, +${fert.yieldBonus} sản lượng)!", isPositive = true)
         triggerAutoSave()
     }
@@ -1613,12 +1771,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun harvestPlot(plotIndex: Int) {
         val current = _state.value
+        if (current.isFarmUnifiedSpiritEye && plotIndex != 0) return
         val plot = current.plots.getOrNull(plotIndex) ?: return
         val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) } ?: return
         if (plot.elapsedSeconds < seed.growSeconds) return
 
-        val bonusYield = GameFormulas.effectivePlotHarvestYieldBonus(plot)
-        val qty = Random.nextInt(seed.yieldMin, seed.yieldMax + 1) + bonusYield
+        val qty = GameFormulas.calculateFarmHarvestQty(seed, plot, current.isFarmUnifiedSpiritEye)
 
         _state.update { s ->
             val nextCrops = s.crops.toMutableMap().apply {
@@ -1631,13 +1789,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             )
         }
-        val spiritSuffix = if (plot.isSpiritEye) " (Linh Nhãn +${GameCatalog.SPIRIT_EYE_EXTRA_YIELD})" else ""
+        val spiritSuffix = if (current.isFarmUnifiedSpiritEye || plot.isSpiritEye) {
+            " (Đại Linh Nhãn x${GameCatalog.UNIFIED_SPIRIT_EYE_YIELD_MULTIPLIER})"
+        } else ""
         emitToast("Thu hoạch +$qty ${seed.cropName}$spiritSuffix vào Kho Điền Viên!")
     }
 
     fun quickPlantAll() {
         val current = _state.value
-        val emptyUnlocked = current.plots.filter { it.unlocked && it.plantedSeedId == null }
+        val emptyUnlocked = current.plots.filter {
+            it.unlocked && it.plantedSeedId == null && (!current.isFarmUnifiedSpiritEye || it.index == 0)
+        }
         if (emptyUnlocked.isEmpty()) {
             emitToast("Không có ô đất trống nào để gieo hạt.", isPositive = false)
             return
@@ -1646,9 +1808,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val seedsDesc = GameCatalog.seeds.sortedByDescending { it.requiredSoilLevel }
         var plantedCount = 0
         val updatedPlots = current.plots.map { plot ->
-            if (!plot.unlocked || plot.plantedSeedId != null) return@map plot
+            if (!plot.unlocked || plot.plantedSeedId != null || (current.isFarmUnifiedSpiritEye && plot.index != 0)) {
+                return@map plot
+            }
             val bestSeed = seedsDesc.firstOrNull { seed ->
-                plot.soilLevel >= seed.requiredSoilLevel && (remainingSeeds[seed.id] ?: 0) > 0
+                (!seed.isImmortalHerb || current.isFarmUnifiedSpiritEye) &&
+                    plot.soilLevel >= seed.requiredSoilLevel &&
+                    (remainingSeeds[seed.id] ?: 0) > 0
             } ?: return@map plot
             val rem = (remainingSeeds[bestSeed.id] ?: 0) - 1
             if (rem <= 0) remainingSeeds.remove(bestSeed.id) else remainingSeeds[bestSeed.id] = rem
@@ -1671,10 +1837,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         var totalItems = 0
         val addedCrops = mutableMapOf<String, Int>()
         val updatedPlots = current.plots.map { plot ->
-            val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+            val isActive = !current.isFarmUnifiedSpiritEye || plot.index == 0
+            val seed = if (isActive) plot.plantedSeedId?.let { GameCatalog.seedById(it) } else null
             if (seed != null && plot.elapsedSeconds >= seed.growSeconds) {
-                val bonus = GameFormulas.effectivePlotHarvestYieldBonus(plot)
-                val qty = Random.nextInt(seed.yieldMin, seed.yieldMax + 1) + bonus
+                val qty = GameFormulas.calculateFarmHarvestQty(seed, plot, current.isFarmUnifiedSpiritEye)
                 addedCrops[seed.cropId] = (addedCrops[seed.cropId] ?: 0) + qty
                 harvestedPlots++
                 totalItems += qty
@@ -2033,7 +2199,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun buyEquipment(equipmentId: String) {
         val def = GameCatalog.equipmentById(equipmentId) ?: return
         val current = _state.value
-        if (equipmentId in current.ownedEquipmentIds) return
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        if (equipmentId in current.ownedEquipmentIds) {
+            emitToast("Bạn đã sở hữu ${def.name}.")
+            return
+        }
         if (current.majorRealm.order < def.minRealm.order) {
             emitToast("Cần cảnh giới ${def.minRealm.displayName} để sử dụng ${def.name}.", isPositive = false)
             return
@@ -2053,6 +2226,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         emitToast("Đã mua ${def.name}!")
+    }
+
+    fun buyEquipmentMaterial(materialId: String, qty: Int = 1) {
+        val mat = GameCatalog.equipmentMaterialById(materialId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        if (current.majorRealm.order < mat.minRealm.order) {
+            emitToast("Cần cảnh giới ${mat.minRealm.displayName} để mua ${mat.name}.", isPositive = false)
+            return
+        }
+        val safeQty = qty.coerceAtLeast(1)
+        val cost = mat.priceCopper * safeQty
+        if (current.totalCopper < cost) {
+            emitToast("Cần ${GameFormulas.formatCurrencyCompact(cost)}.", isPositive = false)
+            return
+        }
+        _state.update { s ->
+            val nextMats = s.equipmentMaterials.toMutableMap()
+            nextMats[materialId] = (nextMats[materialId] ?: 0) + safeQty
+            s.copy(totalCopper = s.totalCopper - cost, equipmentMaterials = nextMats)
+        }
+        emitToast("Đã mua ${safeQty}x ${mat.name} vào Túi Luyện Khí!", isPositive = true)
+        triggerAutoSave()
     }
 
     fun buyFood(foodId: String, qty: Int = 1) {
@@ -2475,16 +2674,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 4. Sinh trưởng 10 ô Linh Điền
+            // 4. Sinh trưởng 9 ô Linh Điền / Đại Linh Nhãn
             val newPlots = s.plots.map { plot ->
-                val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+                val isActivePlot = !s.isFarmUnifiedSpiritEye || plot.index == 0
+                val seed = if (isActivePlot) plot.plantedSeedId?.let { GameCatalog.seedById(it) } else null
                 val nextWater = (plot.waterRemainingSec - effectiveSec).coerceAtLeast(0.0)
                 val nextFert = (plot.fertilizerRemainingSec - effectiveSec).coerceAtLeast(0.0)
                 val nextFertId = if (nextFert > 0.0) plot.fertilizerId else null
 
                 if (seed != null) {
                     val baseMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel) *
-                        if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
+                        if (s.isFarmUnifiedSpiritEye || plot.isSpiritEye) {
+                            GameCatalog.UNIFIED_SPIRIT_EYE_SPEED_MULTIPLIER
+                        } else 1.0
                     val waterActiveSec = min(effectiveSec, plot.waterRemainingSec.coerceAtLeast(0.0))
                     val fertActiveSec = if (plot.fertilizerId != null) min(effectiveSec, plot.fertilizerRemainingSec.coerceAtLeast(0.0)) else 0.0
                     val waterBonusFactor = GameCatalog.WATER_GROW_SPEED_BONUS_PCT / 100.0
@@ -2911,6 +3113,155 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         triggerAutoSave()
     }
 
+    fun debugSetCurrency(targetCopper: Long) {
+        val safe = targetCopper.coerceAtLeast(0L)
+        _state.update { it.copy(totalCopper = safe) }
+        emitToast("[Test] Đã đặt Ngân lượng = ${GameFormulas.formatCurrencyCompact(safe)}.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun debugSetContribution(targetContribution: Double) {
+        val safe = targetContribution.coerceAtLeast(0.0)
+        _state.update { s ->
+            val nextRank = GameFormulas.calculateSectRankForContribution(safe)
+            val graduated = nextRank >= GameCatalog.MAX_SECT_RANK
+            val nextBiz = if (graduated && (s.businessLevels["biz_vo_quan"] ?: 0) <= 0) {
+                s.businessLevels + ("biz_vo_quan" to 1)
+            } else s.businessLevels
+            s.copy(
+                hasJoinedSect = true,
+                sectContribution = safe,
+                sectRank = nextRank,
+                sectGraduatedToEstate = graduated,
+                businessLevels = nextBiz
+            )
+        }
+        emitToast("[Test] Đã đặt Cống Hiến = ${safe.toInt()} (Cấp ${_state.value.sectRank}/10).", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun debugSetReputation(targetReputation: Int) {
+        val safe = targetReputation.coerceAtLeast(0)
+        _state.update { it.copy(reputation = safe) }
+        emitToast("[Test] Đã đặt Danh Vọng = $safe.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun debugSetAllBaseStats(value: Double) {
+        _state.update { s ->
+            val cap = GameFormulas.statCapFor(s.majorRealm, s.subRealm)
+            val v = value.coerceIn(0.0, cap)
+            val nextState = s.copy(baseStats = StatBlock(v, v, v, v, v))
+            val stats = GameFormulas.computeStats(nextState)
+            nextState.copy(
+                maxHp = stats.maxHp,
+                hp = min(stats.maxHp, nextState.hp),
+                maxStamina = stats.maxStamina,
+                stamina = min(stats.maxStamina, nextState.stamina)
+            )
+        }
+        emitToast("[Test] Đã đặt 5 căn cốt = ${GameFormulas.formatStatValue(_state.value.baseStats.lucDao)}!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun debugSetSingleBaseStat(type: RootStatType, value: Double) {
+        _state.update { s ->
+            val cap = GameFormulas.statCapFor(s.majorRealm, s.subRealm)
+            val v = value.coerceIn(0.0, cap)
+            val nextBase = when (type) {
+                RootStatType.LUC_DAO -> s.baseStats.copy(lucDao = v)
+                RootStatType.THAN_PHAP -> s.baseStats.copy(thanPhap = v)
+                RootStatType.THE_PHACH -> s.baseStats.copy(thePhach = v)
+                RootStatType.NGO_TINH -> s.baseStats.copy(ngoTinh = v)
+                RootStatType.CAN_CO -> s.baseStats.copy(canCo = v)
+            }
+            val nextState = s.copy(baseStats = nextBase)
+            val stats = GameFormulas.computeStats(nextState)
+            nextState.copy(
+                maxHp = stats.maxHp,
+                hp = min(stats.maxHp, nextState.hp),
+                maxStamina = stats.maxStamina,
+                stamina = min(stats.maxStamina, nextState.stamina)
+            )
+        }
+        emitToast("[Test] Đã đặt ${type.displayName} = ${GameFormulas.formatStatValue(value)}.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun debugSetSatiety(value: Double) {
+        _state.update { s ->
+            val nextSat = value.coerceIn(0.0, GameCatalog.SATIETY_MAX)
+            s.copy(
+                satiety = nextSat,
+                starvingDays = if (nextSat <= 0.0) max(1, s.starvingDays) else 0,
+                starvingElapsedSec = 0.0
+            )
+        }
+        emitToast("[Test] Đã đặt Độ No = ${GameFormulas.formatDecimal(_state.value.satiety, 0)}%.", isPositive = _state.value.satiety > 0.0)
+        triggerAutoSave()
+    }
+
+    fun debugSetHpAndStaminaPercent(percent: Int) {
+        val ratio = percent.coerceIn(1, 100) / 100.0
+        _state.update { s ->
+            val stats = GameFormulas.computeStats(s)
+            s.copy(
+                isDeceased = false,
+                maxHp = stats.maxHp,
+                hp = (stats.maxHp * ratio).coerceAtLeast(1.0),
+                maxStamina = stats.maxStamina,
+                stamina = stats.maxStamina * ratio
+            )
+        }
+        emitToast("[Test] Đã đặt Sinh Lực & Thể Lực = $percent%.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun debugMaxNinePlotsSoilTen() {
+        _state.update { s ->
+            s.copy(
+                isFarmUnifiedSpiritEye = false,
+                plots = s.plots.map {
+                    it.copy(unlocked = true, soilLevel = GameCatalog.MAX_SOIL_LEVEL, isSpiritEye = false)
+                }
+            )
+        }
+        emitToast("[Test] Đã mở cả 9 ô Linh Điền lên Đất Cấp 10!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun debugUnlockUnifiedSpiritEye() {
+        _state.update { s ->
+            val nextSeeds = s.seeds.toMutableMap()
+            nextSeeds["seed_tien_thao_tu_tien"] = (nextSeeds["seed_tien_thao_tu_tien"] ?: 0) + 5
+            val unifiedPlots = s.plots.map { plot ->
+                if (plot.index == 0) {
+                    plot.copy(unlocked = true, soilLevel = GameCatalog.MAX_SOIL_LEVEL, isSpiritEye = true)
+                } else {
+                    plot.copy(
+                        unlocked = true,
+                        soilLevel = GameCatalog.MAX_SOIL_LEVEL,
+                        plantedSeedId = null,
+                        elapsedSeconds = 0.0,
+                        isSpiritEye = false
+                    )
+                }
+            }
+            s.copy(
+                majorRealm = MajorRealm.TIEN_THIEN,
+                subRealm = SubRealm.TRONG_10,
+                hasJoinedSect = true,
+                hasCompletedKhaiMach = true,
+                isDeceased = false,
+                isFarmUnifiedSpiritEye = true,
+                seeds = nextSeeds,
+                plots = unifiedPlots
+            )
+        }
+        emitToast("[Test] Đã kích hoạt Cửu Điền Quy Nhất (Đại Linh Nhãn) & +5 Hạt Tiên Thảo Tu Tiên!", isPositive = true)
+        triggerAutoSave()
+    }
+
     fun debugGrantAllItemsPlus10() {
         _state.update { s ->
             val nextIngredients = s.rawIngredients.toMutableMap()
@@ -2926,6 +3277,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 nextConsumables[fert.id] = (nextConsumables[fert.id] ?: 0) + 10
             }
 
+            val nextMaterials = s.equipmentMaterials.toMutableMap()
+            GameCatalog.equipmentMaterials.forEach { mat ->
+                nextMaterials[mat.id] = (nextMaterials[mat.id] ?: 0) + 10
+            }
+
+            val nextSeeds = s.seeds.toMutableMap()
+            GameCatalog.seeds.forEach { seed ->
+                nextSeeds[seed.id] = (nextSeeds[seed.id] ?: 0) + 10
+            }
+
             val nextKhaiMach = if (s.hasCompletedKhaiMach) {
                 s.ownedKhaiMachItemIds
             } else {
@@ -2935,10 +3296,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             s.copy(
                 rawIngredients = nextIngredients,
                 consumables = nextConsumables,
+                equipmentMaterials = nextMaterials,
+                seeds = nextSeeds,
                 ownedKhaiMachItemIds = nextKhaiMach
             )
         }
-        emitToast("[Test] Đã thêm +10 Nguyên Liệu, Phân Bón, Đan Dược & Đủ Bộ Khai Mạch!", isPositive = true)
+        emitToast("[Test] Đã thêm +10 Nguyên Liệu, Khoáng/Phôi, Hạt Giống, Phân Bón, Đan Dược & Khai Mạch!", isPositive = true)
         triggerAutoSave()
     }
 

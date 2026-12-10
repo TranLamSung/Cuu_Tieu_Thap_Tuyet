@@ -66,8 +66,9 @@ class GameStateSerializerTest {
         assertEquals("eq_pt_cloth", migrated.equippedBySlot[EquipmentSlot.QUAN])
         assertEquals("eq_bt_straw", migrated.equippedBySlot[EquipmentSlot.GIAY])
         assertEquals("eq_ac_wood", migrated.equippedBySlot[EquipmentSlot.PHU_KIEN])
+        assertEquals(9, GameCatalog.TOTAL_FARM_PLOTS)
         assertEquals(GameCatalog.TOTAL_FARM_PLOTS, migrated.plots.size)
-        assertTrue(migrated.plots[GameCatalog.SPIRIT_EYE_PLOT_INDEX].isSpiritEye)
+        assertFalse(migrated.isFarmUnifiedSpiritEye)
         assertEquals(GameState().rawIngredients, migrated.rawIngredients)
         assertEquals(CourtyardActivity.IDLE, migrated.courtyardActivity)
 
@@ -116,6 +117,10 @@ class GameStateSerializerTest {
             ownedKhaiMachItemIds = setOf("km_huyet_mach_thao"),
             hasCompletedKhaiMach = true,
             estateLevel = 5,
+            equipmentMaterials = mapOf("mat_khoang_tho" to 6, "mat_phoi_pham" to 2),
+            equipmentEnhanceLevels = mapOf("eq_default_vu_khi" to 4),
+            equipmentTiers = mapOf("eq_default_vu_khi" to 3),
+            isFarmUnifiedSpiritEye = true,
             professions = mapOf("job_luc_dao" to ProfessionProgress(tier = 2, level = 4, xp = 120.0)),
             sectExamElapsedSec = 6.5
         )
@@ -154,6 +159,10 @@ class GameStateSerializerTest {
         assertEquals(setOf("km_huyet_mach_thao"), decoded.ownedKhaiMachItemIds)
         assertTrue(decoded.hasCompletedKhaiMach)
         assertEquals(5, decoded.estateLevel)
+        assertEquals(mapOf("mat_khoang_tho" to 6, "mat_phoi_pham" to 2), decoded.equipmentMaterials)
+        assertEquals(mapOf("eq_default_vu_khi" to 4), decoded.equipmentEnhanceLevels)
+        assertEquals(mapOf("eq_default_vu_khi" to 3), decoded.equipmentTiers)
+        assertTrue(decoded.isFarmUnifiedSpiritEye)
         assertEquals(ProfessionProgress(tier = 2, level = 4, xp = 120.0), decoded.professions["job_luc_dao"])
         assertEquals(6.5, decoded.sectExamElapsedSec ?: -1.0, 0.0001)
 

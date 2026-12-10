@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.ComputedStats
+import com.example.model.EquipmentSetStyle
 import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
@@ -93,6 +94,7 @@ fun TownScreen(
     onBuyMartialArt: (String) -> Unit,
     onBuyConsumable: (String, Int) -> Unit,
     onBuyEquipment: (String) -> Unit,
+    onBuyEquipmentMaterial: (String, Int) -> Unit,
     onBuyFood: (String, Int) -> Unit,
     onBuyOrUpgradeBusiness: (String) -> Unit,
     onCollectBusinessIncome: () -> Unit,
@@ -122,6 +124,7 @@ fun TownScreen(
             onBuyMartialArt = onBuyMartialArt,
             onBuyConsumable = onBuyConsumable,
             onBuyEquipment = onBuyEquipment,
+            onBuyEquipmentMaterial = onBuyEquipmentMaterial,
             onBuyFood = onBuyFood,
             onBuyOrUpgradeBusiness = onBuyOrUpgradeBusiness,
             onCollectBusinessIncome = onCollectBusinessIncome,
@@ -162,6 +165,7 @@ private fun TownBuildingDetailScreen(
     onBuyMartialArt: (String) -> Unit,
     onBuyConsumable: (String, Int) -> Unit,
     onBuyEquipment: (String) -> Unit,
+    onBuyEquipmentMaterial: (String, Int) -> Unit,
     onBuyFood: (String, Int) -> Unit,
     onBuyOrUpgradeBusiness: (String) -> Unit,
     onCollectBusinessIncome: () -> Unit,
@@ -180,8 +184,10 @@ private fun TownBuildingDetailScreen(
     var selectedLibraryFloor by remember { mutableIntStateOf(1) }
     var manualFilter by remember { mutableStateOf(ManualShopFilter.ALL) }
     var alchemyRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
+    var eqCategoryTab by remember { mutableIntStateOf(0) } // 0 = Trang Bị, 1 = Phôi & Khoáng
     var eqSlotFilter by remember { mutableStateOf<EquipmentSlot?>(null) }
     var eqRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
+    var eqStyleFilter by remember { mutableStateOf<EquipmentSetStyle?>(null) }
     var innRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
     var estateFilter by remember { mutableStateOf(EstateRealmFilter.ALL) }
     var marketTab by remember { mutableStateOf(MarketTab.SEEDS) }
@@ -243,10 +249,14 @@ private fun TownBuildingDetailScreen(
             onSelectManualFilter = { manualFilter = it },
             alchemyRealmFilter = alchemyRealmFilter,
             onSelectAlchemyRealm = { alchemyRealmFilter = it },
+            eqCategoryTab = eqCategoryTab,
+            onSelectEqCategoryTab = { eqCategoryTab = it },
             eqSlotFilter = eqSlotFilter,
             onSelectEqSlot = { eqSlotFilter = it },
             eqRealmFilter = eqRealmFilter,
             onSelectEqRealm = { eqRealmFilter = it },
+            eqStyleFilter = eqStyleFilter,
+            onSelectEqStyle = { eqStyleFilter = it },
             innRealmFilter = innRealmFilter,
             onSelectInnRealm = { innRealmFilter = it },
             estateFilter = estateFilter,
@@ -295,12 +305,20 @@ private fun TownBuildingDetailScreen(
                 }
 
                 TownBuilding.EQUIPMENT_SHOP -> {
-                    equipmentShopItems(
-                        state = state,
-                        slotFilter = eqSlotFilter,
-                        realmFilter = eqRealmFilter,
-                        onBuyEquipment = onBuyEquipment
-                    )
+                    if (eqCategoryTab == 0) {
+                        equipmentShopItems(
+                            state = state,
+                            slotFilter = eqSlotFilter,
+                            realmFilter = eqRealmFilter,
+                            styleFilter = eqStyleFilter,
+                            onBuyEquipment = onBuyEquipment
+                        )
+                    } else {
+                        equipmentMaterialShopItems(
+                            state = state,
+                            onBuyEquipmentMaterial = onBuyEquipmentMaterial
+                        )
+                    }
                 }
 
                 TownBuilding.INN -> {
@@ -445,11 +463,23 @@ private fun TownBuildingDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val tierPrefix = when {
+                                        biz.isSectEstate -> "Tông Môn • "
+                                        biz.tier > 0 -> "Cấp ${biz.tier}/10 • "
+                                        else -> ""
+                                    }
                                     Text(
-                                        text = if (lvl > 0) "${biz.name} (Cấp $lvl/${biz.maxLevel})" else biz.name,
+                                        text = tierPrefix + if (lvl > 0) "${biz.name} (Cấp $lvl/${biz.maxLevel})" else biz.name,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = if (biz.isSectEstate) jade.coinGold else MaterialTheme.colorScheme.onSurface
                                     )
+                                    if (biz.description.isNotBlank()) {
+                                        Text(
+                                            text = biz.description,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = jade.inkMuted
+                                        )
+                                    }
                                     Spacer(Modifier.height(4.dp))
                                     Text(
                                         text = "Sinh lời: +${GameFormulas.formatCurrencyCompact(biz.incomePerSecCopper)}/s mỗi cấp" +
@@ -696,9 +726,10 @@ private fun TownBuildingDetailScreen(
                                     }
                                     Spacer(Modifier.height(3.dp))
                                     Text(
-                                        text = "Đất cấp ${seed.requiredSoilLevel} • Lớn ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}-${seed.yieldMax} (${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)}/cái)",
+                                        text = "Đất cấp ${seed.requiredSoilLevel} • Lớn ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}-${seed.yieldMax} (${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)}/cái)" +
+                                            if (seed.isImmortalHerb) " • Chỉ Đại Linh Nhãn" else "",
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (seed.isImmortalHerb) jade.coinGold else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(Modifier.height(6.dp))
                                     Row(
@@ -768,10 +799,14 @@ private fun StickyBuildingControlsBar(
     onSelectManualFilter: (ManualShopFilter) -> Unit,
     alchemyRealmFilter: MajorRealm?,
     onSelectAlchemyRealm: (MajorRealm?) -> Unit,
+    eqCategoryTab: Int,
+    onSelectEqCategoryTab: (Int) -> Unit,
     eqSlotFilter: EquipmentSlot?,
     onSelectEqSlot: (EquipmentSlot?) -> Unit,
     eqRealmFilter: MajorRealm?,
     onSelectEqRealm: (MajorRealm?) -> Unit,
+    eqStyleFilter: EquipmentSetStyle?,
+    onSelectEqStyle: (EquipmentSetStyle?) -> Unit,
     innRealmFilter: MajorRealm?,
     onSelectInnRealm: (MajorRealm?) -> Unit,
     estateFilter: EstateRealmFilter,
@@ -923,29 +958,83 @@ private fun StickyBuildingControlsBar(
         TownBuilding.EQUIPMENT_SHOP -> {
             val slotOptions: List<Pair<EquipmentSlot?, String>> =
                 listOf(null to "Tất cả Vị Trí") + EquipmentSlot.entries.map { it to it.displayName }
-            Row(
+            val styleOptions: List<Pair<EquipmentSetStyle?, String>> =
+                listOf(null to "Tất cả Hệ Phái") + listOf(
+                    EquipmentSetStyle.CUONG_MANH,
+                    EquipmentSetStyle.THAN_PHAP,
+                    EquipmentSetStyle.TU_LUYEN
+                ).map { it to it.displayName }
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(jade.headerSurface)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AncientDropdownSelector(
-                    prefix = "Loại",
-                    selectedLabel = eqSlotFilter?.displayName ?: "Tất cả Vị Trí",
-                    options = slotOptions,
-                    onSelect = onSelectEqSlot,
-                    testTag = "equipment_slot_dropdown",
-                    modifier = Modifier.weight(1f)
-                )
-                AncientDropdownSelector(
-                    prefix = "Cảnh",
-                    selectedLabel = eqRealmFilter?.displayName ?: "Tất cả Cảnh Giới",
-                    options = realmOptions,
-                    onSelect = onSelectEqRealm,
-                    testTag = "equipment_realm_dropdown",
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RectangleShape)
+                        .background(jade.progressTrack)
+                        .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RectangleShape)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    listOf(
+                        0 to "Trang Bị",
+                        1 to "Phôi & Khoáng"
+                    ).forEach { (tabIdx, label) ->
+                        val selected = eqCategoryTab == tabIdx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RectangleShape)
+                                .background(if (selected) jade.glowStart.copy(alpha = 0.25f) else Color.Transparent)
+                                .border(if (selected) 0.9.dp else 0.dp, if (selected) jade.borderBright else Color.Transparent, RectangleShape)
+                                .clickable { onSelectEqCategoryTab(tabIdx) }
+                                .padding(vertical = 8.dp)
+                                .testTag("equipment_shop_tab_$tabIdx"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                color = if (selected) jade.accentText else jade.inkMuted,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                if (eqCategoryTab == 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AncientDropdownSelector(
+                            prefix = "Loại",
+                            selectedLabel = eqSlotFilter?.displayName ?: "Tất cả Vị Trí",
+                            options = slotOptions,
+                            onSelect = onSelectEqSlot,
+                            testTag = "equipment_slot_dropdown",
+                            modifier = Modifier.weight(1f)
+                        )
+                        AncientDropdownSelector(
+                            prefix = "Cảnh",
+                            selectedLabel = eqRealmFilter?.displayName ?: "Tất cả Cảnh Giới",
+                            options = realmOptions,
+                            onSelect = onSelectEqRealm,
+                            testTag = "equipment_realm_dropdown",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    AncientDropdownSelector(
+                        prefix = "Hệ Phái",
+                        selectedLabel = eqStyleFilter?.displayName ?: "Tất cả Hệ Phái",
+                        options = styleOptions,
+                        onSelect = onSelectEqStyle,
+                        testTag = "equipment_style_dropdown"
+                    )
+                }
             }
             StickyBottomDivider()
         }

@@ -19,7 +19,7 @@ object GameStateSerializer {
 
     fun toJson(state: GameState): String {
         val root = JSONObject()
-        root.put("version", 8)
+        root.put("version", 9)
         root.put("characterName", state.characterName)
         root.put("isDarkMode", state.isDarkMode)
         root.put("inGameElapsedDays", state.inGameElapsedDays)
@@ -86,6 +86,10 @@ object GameStateSerializer {
         val eqSlotObj = JSONObject()
         state.equippedBySlot.forEach { (slot, id) -> eqSlotObj.put(slot.name, id) }
         root.put("equippedBySlot", eqSlotObj)
+        root.put("equipmentMaterials", mapIntToJson(state.equipmentMaterials))
+        root.put("equipmentEnhanceLevels", mapIntToJson(state.equipmentEnhanceLevels))
+        root.put("equipmentTiers", mapIntToJson(state.equipmentTiers))
+        root.put("isFarmUnifiedSpiritEye", state.isFarmUnifiedSpiritEye)
 
         root.put("consumables", mapIntToJson(state.consumables))
         root.put("foods", mapIntToJson(state.foods))
@@ -197,23 +201,22 @@ object GameStateSerializer {
             }
         }
 
+        val isFarmUnifiedSpiritEye = root.optBoolean("isFarmUnifiedSpiritEye", false)
         val plots = mutableListOf<FarmPlot>()
         val plotsArr = root.optJSONArray("plots")
         if (plotsArr != null && plotsArr.length() > 0) {
             for (i in 0 until minOf(plotsArr.length(), GameCatalog.TOTAL_FARM_PLOTS)) {
                 val p = plotsArr.getJSONObject(i)
-                val idx = p.optInt("index", i)
                 val seedId = if (p.isNull("plantedSeedId")) null else p.optString("plantedSeedId", "").ifEmpty { null }
                 val fertId = if (p.isNull("fertilizerId")) null else p.optString("fertilizerId", "").ifEmpty { null }
-                val spiritEye = p.optBoolean("isSpiritEye", idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX) ||
-                    idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX
-                val soilLvl = p.optInt("soilLevel", if (spiritEye) 3 else 1).coerceIn(1, GameCatalog.MAX_SOIL_LEVEL)
+                val spiritEye = isFarmUnifiedSpiritEye && i == 0
+                val soilLvl = p.optInt("soilLevel", 1).coerceIn(1, GameCatalog.MAX_SOIL_LEVEL)
                 plots += FarmPlot(
-                    index = idx,
+                    index = i,
                     unlocked = p.optBoolean("unlocked", i < 2),
-                    soilLevel = if (spiritEye) maxOf(3, soilLvl) else soilLvl,
-                    plantedSeedId = seedId,
-                    elapsedSeconds = p.optDouble("elapsedSeconds", 0.0),
+                    soilLevel = soilLvl,
+                    plantedSeedId = if (isFarmUnifiedSpiritEye && i > 0) null else seedId,
+                    elapsedSeconds = if (isFarmUnifiedSpiritEye && i > 0) 0.0 else p.optDouble("elapsedSeconds", 0.0),
                     isSpiritEye = spiritEye,
                     waterRemainingSec = p.optDouble("waterRemainingSec", 0.0).coerceAtLeast(0.0),
                     fertilizerId = fertId,
@@ -221,16 +224,19 @@ object GameStateSerializer {
                 )
             }
             for (idx in plots.size until GameCatalog.TOTAL_FARM_PLOTS) {
-                val spiritEye = idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX
                 plots += FarmPlot(
                     index = idx,
                     unlocked = idx < 2,
-                    soilLevel = if (spiritEye) 3 else 1,
-                    isSpiritEye = spiritEye
+                    soilLevel = 1,
+                    isSpiritEye = isFarmUnifiedSpiritEye && idx == 0
                 )
             }
         } else {
-            plots += defaultFarmPlots()
+            plots += defaultFarmPlots().map { plot ->
+                if (isFarmUnifiedSpiritEye && plot.index == 0) {
+                    plot.copy(unlocked = true, soilLevel = GameCatalog.MAX_SOIL_LEVEL, isSpiritEye = true)
+                } else plot
+            }
         }
 
         val activeJob = if (!root.isNull("activeJob")) {
@@ -373,14 +379,19 @@ object GameStateSerializer {
             ownedKhaiMachItemIds = ownedKhaiMach,
             hasCompletedKhaiMach = hasCompletedKhaiMach,
             estateLevel = root.optInt("estateLevel", 1).coerceIn(1, GameCatalog.MAX_ESTATE_LEVEL),
-            ownedEquipmentIds = jsonArrayToStringList(root.optJSONArray("ownedEquipmentIds")).toSet(),
+            ownedEquipmentIds = jsonArrayToStringList(root.optJSONArray("ownedEquipmentIds")).toSet() +
+                GameState.DEFAULT_STARTER_EQUIPMENT_IDS,
             equippedBySlot = eqBySlot,
+            equipmentMaterials = jsonToMapInt(root.optJSONObject("equipmentMaterials")),
+            equipmentEnhanceLevels = jsonToMapInt(root.optJSONObject("equipmentEnhanceLevels")),
+            equipmentTiers = jsonToMapInt(root.optJSONObject("equipmentTiers")),
             consumables = jsonToMapInt(root.optJSONObject("consumables")),
             foods = jsonToMapInt(root.optJSONObject("foods")),
             rawIngredients = rawIngredients,
             seeds = jsonToMapInt(root.optJSONObject("seeds")),
             crops = jsonToMapInt(root.optJSONObject("crops")),
             plots = plots,
+            isFarmUnifiedSpiritEye = isFarmUnifiedSpiritEye,
             activeJob = activeJob,
             professions = professions,
             sectExamElapsedSec = sectExamElapsedSec,

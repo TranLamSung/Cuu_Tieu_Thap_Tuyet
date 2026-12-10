@@ -385,6 +385,54 @@ enum class EquipmentSlot(val displayName: String, val classicalName: String) {
     PHU_KIEN("Phụ Kiện", "Phối Sức")
 }
 
+enum class EquipmentSetStyle(val displayName: String) {
+    DEFAULT("Mặc Định"),
+    CUONG_MANH("Cương Mãnh"),
+    THAN_PHAP("Thân Pháp"),
+    TU_LUYEN("Tu Luyện")
+}
+
+data class EquipmentMaterialDef(
+    val id: String,
+    val name: String,
+    val rarity: ItemRarity,
+    val priceCopper: Long,
+    val minRealm: MajorRealm,
+    val minTier: Int,
+    val maxTier: Int,
+    val isBlank: Boolean,
+    val description: String
+)
+
+data class EquipmentEnhancePreview(
+    val canEnhance: Boolean,
+    val isMaxEnhance: Boolean,
+    val currentEnhance: Int,
+    val nextEnhance: Int,
+    val tier: Int,
+    val requiredMaterialDef: EquipmentMaterialDef?,
+    val requiredMaterialCount: Int,
+    val ownedMaterialCount: Int,
+    val copperCost: Long,
+    val reason: String = ""
+)
+
+data class EquipmentFusePreview(
+    val canFuse: Boolean,
+    val isMaxTier: Boolean,
+    val currentTier: Int,
+    val nextTier: Int,
+    val requiredBlankDef: EquipmentMaterialDef?,
+    val requiredBlankCount: Int,
+    val ownedBlankCount: Int,
+    val requiredMineralDef: EquipmentMaterialDef?,
+    val requiredMineralCount: Int,
+    val ownedMineralCount: Int,
+    val requiredRealm: MajorRealm,
+    val copperCost: Long,
+    val reason: String = ""
+)
+
 data class EquipmentDef(
     val id: String,
     val name: String,
@@ -398,7 +446,10 @@ data class EquipmentDef(
     val hpRegenBonus: Double = 0.0,
     val staminaRegenBonus: Double = 0.0,
     val description: String,
-    val setId: String? = null
+    val setId: String? = null,
+    val style: EquipmentSetStyle = EquipmentSetStyle.DEFAULT,
+    val statPriority: List<RootStatType> = emptyList(),
+    val isDefaultEvolving: Boolean = false
 )
 
 data class EquipmentSetTier(
@@ -414,7 +465,8 @@ data class EquipmentSetTier(
 data class EquipmentSetDef(
     val id: String,
     val name: String,
-    val tiers: List<EquipmentSetTier>
+    val tiers: List<EquipmentSetTier>,
+    val style: EquipmentSetStyle = EquipmentSetStyle.DEFAULT
 )
 
 data class ActiveEquipmentSetInfo(
@@ -645,7 +697,8 @@ data class SeedDef(
     val staminaRestore: Double = 0.0,
     val satietyRestore: Double = 0.0,
     val statBoost: StatBlock = StatBlock(),
-    val restoreFullVitals: Boolean = false
+    val restoreFullVitals: Boolean = false,
+    val isImmortalHerb: Boolean = false
 )
 
 data class FarmPlot(
@@ -699,7 +752,8 @@ data class BusinessDef(
     val maxLevel: Int = 10,
     val description: String,
     val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
-    val isSectEstate: Boolean = false
+    val isSectEstate: Boolean = false,
+    val tier: Int = 1
 ) {
     val incomePerSecCopper: Long
         get() = incomePerMinuteCopper / 60L
@@ -863,8 +917,11 @@ data class GameState(
     val ownedKhaiMachItemIds: Set<String> = emptySet(),
     val hasCompletedKhaiMach: Boolean = false,
     val estateLevel: Int = 1,
-    val ownedEquipmentIds: Set<String> = emptySet(),
+    val ownedEquipmentIds: Set<String> = DEFAULT_STARTER_EQUIPMENT_IDS,
     val equippedBySlot: Map<EquipmentSlot, String> = emptyMap(),
+    val equipmentMaterials: Map<String, Int> = emptyMap(),
+    val equipmentEnhanceLevels: Map<String, Int> = emptyMap(),
+    val equipmentTiers: Map<String, Int> = emptyMap(),
     val consumables: Map<String, Int> = emptyMap(),
     val foods: Map<String, Int> = emptyMap(),
     val rawIngredients: Map<String, Int> = mapOf(
@@ -878,6 +935,7 @@ data class GameState(
     ),
     val crops: Map<String, Int> = emptyMap(),
     val plots: List<FarmPlot> = defaultFarmPlots(),
+    val isFarmUnifiedSpiritEye: Boolean = false,
     val activeJob: ActiveJob? = null,
     val professions: Map<String, ProfessionProgress> = emptyMap(),
     val sectExamElapsedSec: Double? = null,
@@ -941,6 +999,16 @@ data class GameState(
             (subRealm == SubRealm.TRONG_9 || subRealm == SubRealm.TRONG_10)
 
     companion object {
+        val DEFAULT_STARTER_EQUIPMENT_IDS: Set<String> = setOf(
+            "eq_default_mu",
+            "eq_default_ao",
+            "eq_default_quan",
+            "eq_default_giay",
+            "eq_default_gang_tay",
+            "eq_default_vu_khi",
+            "eq_default_phu_kien"
+        )
+
         fun newGame(isDarkMode: Boolean = false, rng: Random = Random): GameState = GameState(
             isDarkMode = isDarkMode,
             baseStats = StatBlock.randomStarter(rng)
@@ -952,7 +1020,7 @@ fun defaultFarmPlots(): List<FarmPlot> = List(GameCatalog.TOTAL_FARM_PLOTS) { id
     FarmPlot(
         index = idx,
         unlocked = idx < 2,
-        soilLevel = if (idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX) 3 else 1,
-        isSpiritEye = idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX
+        soilLevel = 1,
+        isSpiritEye = false
     )
 }

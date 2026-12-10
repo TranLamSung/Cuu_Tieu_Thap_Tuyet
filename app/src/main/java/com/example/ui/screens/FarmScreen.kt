@@ -84,6 +84,7 @@ fun FarmScreen(
     onWaterPlot: (Int) -> Unit,
     onWaterAllPlots: () -> Unit,
     onFertilizePlot: (Int, String) -> Unit,
+    onUnifyNinePlots: () -> Unit,
     onConsumeHerb: (String) -> Unit,
     onUseConsumable: (String) -> Unit,
     onUseFood: (String) -> Unit,
@@ -94,26 +95,41 @@ fun FarmScreen(
     var showWarehouseDialog by remember { mutableStateOf(false) }
     var activePlotIndex by remember { mutableStateOf<Int?>(null) }
 
-    val readyCount = remember(state.plots) {
-        state.plots.count { plot ->
+    val activePlots = remember(state.plots, state.isFarmUnifiedSpiritEye) {
+        if (state.isFarmUnifiedSpiritEye) {
+            listOfNotNull(state.plots.firstOrNull())
+        } else {
+            state.plots.take(GameCatalog.TOTAL_FARM_PLOTS)
+        }
+    }
+    val readyCount = remember(activePlots) {
+        activePlots.count { plot ->
             val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
             plot.unlocked && seed != null && plot.elapsedSeconds >= seed.growSeconds
         }
     }
-    val emptyUnlockedPlots = remember(state.plots) {
-        state.plots.filter { it.unlocked && it.plantedSeedId == null }
+    val emptyUnlockedPlots = remember(activePlots) {
+        activePlots.filter { it.unlocked && it.plantedSeedId == null }
     }
-    val canQuickPlant = remember(emptyUnlockedPlots, state.seeds) {
+    val canQuickPlant = remember(emptyUnlockedPlots, state.seeds, state.isFarmUnifiedSpiritEye) {
         emptyUnlockedPlots.any { plot ->
             GameCatalog.seeds.any { seed ->
-                plot.soilLevel >= seed.requiredSoilLevel && (state.seeds[seed.id] ?: 0) > 0
+                plot.soilLevel >= seed.requiredSoilLevel &&
+                    (!seed.isImmortalHerb || state.isFarmUnifiedSpiritEye) &&
+                    (state.seeds[seed.id] ?: 0) > 0
             }
         }
     }
-    val needWaterCount = remember(state.plots) {
-        state.plots.count { it.unlocked && it.waterRemainingSec < GameCatalog.WATER_DURATION_SEC * 0.5 }
+    val needWaterCount = remember(activePlots) {
+        activePlots.count { it.unlocked && it.waterRemainingSec < GameCatalog.WATER_DURATION_SEC * 0.5 }
     }
     val canWaterAny = needWaterCount > 0 && state.stamina >= GameCatalog.WATER_STAMINA_COST && !state.isDeceased
+    val canUnify = remember(state.plots, state.majorRealm, state.subRealm, state.isFarmUnifiedSpiritEye) {
+        GameFormulas.canUnifyNinePlots(state)
+    }
+    val soil10Count = remember(state.plots) {
+        state.plots.take(GameCatalog.TOTAL_FARM_PLOTS).count { it.unlocked && it.soilLevel >= GameCatalog.MAX_SOIL_LEVEL }
+    }
     val totalSeeds = remember(state.seeds) { state.seeds.values.sum() }
     val totalCrops = remember(state.crops) { state.crops.values.sum() }
     val totalConsumables = remember(state.consumables) { state.consumables.values.sum() }
@@ -132,21 +148,21 @@ fun FarmScreen(
         val outerVertPad = if (isUltraTight) 2.dp else if (isTight) 4.dp else 6.dp
         val sectionGap = if (isUltraTight) 4.dp else if (isTight) 6.dp else 7.dp
         val headerHeight = if (isUltraTight) 17.dp else 19.dp
-        val spiritEyeBarHeight = if (isUltraTight) 42.dp else 46.dp
+        val unifyBarHeight = if (isUltraTight) 40.dp else 44.dp
         val actionBtnHeight = if (isUltraTight) 36.dp else if (isTight) 40.dp else 44.dp
         val warehouseBarHeight = if (isUltraTight) 42.dp else 46.dp
         val gridGap = if (isUltraTight) 4.dp else 6.dp
 
-        val regularPlots = state.plots.take(9)
-        val spiritEyePlot = state.plots.getOrNull(GameCatalog.SPIRIT_EYE_PLOT_INDEX)
+        val regularPlots = state.plots.take(GameCatalog.TOTAL_FARM_PLOTS)
+        val unifiedPlot = state.plots.firstOrNull()
 
         val chromeHeight = (outerVertPad * 2) + (sectionGap * 4) + headerHeight +
-            (if (spiritEyePlot != null) spiritEyeBarHeight + sectionGap else 0.dp) +
+            (if (!state.isFarmUnifiedSpiritEye) unifyBarHeight + sectionGap else 0.dp) +
             actionBtnHeight + warehouseBarHeight
-        val maxGridH = (availH - chromeHeight).coerceAtLeast(156.dp)
-        val maxGridW = (availW - outerHorizPad * 2).coerceAtLeast(156.dp)
+        val maxGridH = (availH - chromeHeight).coerceAtLeast(144.dp)
+        val maxGridW = (availW - outerHorizPad * 2).coerceAtLeast(144.dp)
         val gridSide = min(maxGridW, maxGridH)
-        val cellSize = ((gridSide - gridGap * 2) / 3f).coerceAtLeast(48.dp)
+        val cellSize = ((gridSide - gridGap * 2) / 3f).coerceAtLeast(44.dp)
 
         Column(
             modifier = Modifier
@@ -172,71 +188,90 @@ fun FarmScreen(
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
-                        text = "Linh Điền",
+                        text = if (state.isFarmUnifiedSpiritEye) "Linh Điền • Đại Linh Nhãn" else "Linh Điền (9 Ô)",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = if (isTight) 13.sp else 14.sp,
                             lineHeight = 16.sp
                         ),
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = if (state.isFarmUnifiedSpiritEye) jade.coinGold else MaterialTheme.colorScheme.onBackground,
                         maxLines = 1
                     )
                 }
             }
 
-            // 2. Lưới 9 Ô Vuông Mẫu Đất (3×3) + Ô thứ 10 Linh Nhãn Trung Tâm
-            Column(
-                modifier = Modifier
-                    .width(gridSide)
-                    .height(gridSide)
-                    .testTag("farm_grid_3x3"),
-                verticalArrangement = Arrangement.spacedBy(gridGap)
-            ) {
-                regularPlots.chunked(3).forEach { rowPlots ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(gridGap)
-                    ) {
-                        rowPlots.forEach { plot ->
-                            FarmGridCell(
-                                plot = plot,
-                                compact = cellSize < 88.dp,
-                                onClick = {
-                                    val planted = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
-                                    val isReady = plot.unlocked && planted != null && plot.elapsedSeconds >= planted.growSeconds
-                                    if (isReady) {
-                                        onHarvestPlot(plot.index)
-                                    } else {
-                                        activePlotIndex = plot.index
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(cellSize)
-                            )
-                        }
-                        repeat(3 - rowPlots.size) {
-                            Spacer(Modifier.weight(1f))
+            if (state.isFarmUnifiedSpiritEye && unifiedPlot != null) {
+                // 2A. Đại Linh Nhãn Duy Nhất (sau nghi thức Cửu Điền Quy Nhất)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .testTag("unified_spirit_eye_card")
+                ) {
+                    UnifiedSpiritEyePlotCard(
+                        plot = unifiedPlot,
+                        compact = isUltraTight,
+                        onClick = {
+                            val planted = unifiedPlot.plantedSeedId?.let { GameCatalog.seedById(it) }
+                            val isReady = unifiedPlot.unlocked && planted != null && unifiedPlot.elapsedSeconds >= planted.growSeconds
+                            if (isReady) {
+                                onHarvestPlot(unifiedPlot.index)
+                            } else {
+                                activePlotIndex = unifiedPlot.index
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("farm_plot_0")
+                    )
+                }
+            } else {
+                // 2B. Lưới 9 Ô Vuông Mẫu Đất (3×3)
+                Column(
+                    modifier = Modifier
+                        .width(gridSide)
+                        .height(gridSide)
+                        .testTag("farm_grid_3x3"),
+                    verticalArrangement = Arrangement.spacedBy(gridGap)
+                ) {
+                    regularPlots.chunked(3).forEach { rowPlots ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gridGap)
+                        ) {
+                            rowPlots.forEach { plot ->
+                                FarmGridCell(
+                                    plot = plot,
+                                    compact = cellSize < 88.dp,
+                                    onClick = {
+                                        val planted = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+                                        val isReady = plot.unlocked && planted != null && plot.elapsedSeconds >= planted.growSeconds
+                                        if (isReady) {
+                                            onHarvestPlot(plot.index)
+                                        } else {
+                                            activePlotIndex = plot.index
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(cellSize)
+                                )
+                            }
+                            repeat(3 - rowPlots.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
-            }
 
-            if (spiritEyePlot != null) {
-                SpiritEyePlotCard(
-                    plot = spiritEyePlot,
-                    height = spiritEyeBarHeight,
+                // Nghi thức Cửu Điền Quy Nhất (9 ô đất Cấp 10 + Tiên Thiên Thập Trọng Đỉnh Phong)
+                UnifyNinePlotsBar(
+                    soil10Count = soil10Count,
+                    canUnify = canUnify,
+                    height = unifyBarHeight,
                     compact = isUltraTight,
-                    onClick = {
-                        val planted = spiritEyePlot.plantedSeedId?.let { GameCatalog.seedById(it) }
-                        val isReady = spiritEyePlot.unlocked && planted != null && spiritEyePlot.elapsedSeconds >= planted.growSeconds
-                        if (isReady) {
-                            onHarvestPlot(spiritEyePlot.index)
-                        } else {
-                            activePlotIndex = spiritEyePlot.index
-                        }
-                    },
-                    modifier = Modifier.testTag("farm_plot_${spiritEyePlot.index}")
+                    onClick = onUnifyNinePlots,
+                    modifier = Modifier.testTag("unify_nine_plots_button")
                 )
             }
 
@@ -782,34 +817,36 @@ private fun FarmWarehouseSummaryCard(
 }
 
 @Composable
-private fun SpiritEyePlotCard(
-    plot: FarmPlot,
+private fun UnifyNinePlotsBar(
+    soil10Count: Int,
+    canUnify: Boolean,
     height: Dp,
     compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
-    val planted = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
-    val isReady = plot.unlocked && planted != null && plot.elapsedSeconds >= planted.growSeconds
-    val isGrowing = plot.unlocked && planted != null && !isReady
-    val unlockCost = GameCatalog.plotUnlockCosts.getOrNull(plot.index) ?: 0L
-
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .background(
-                if (plot.unlocked) jade.cardElevated else jade.progressTrack.copy(alpha = 0.72f),
+                if (canUnify) jade.coinGold.copy(alpha = if (jade.isDark) 0.22f else 0.14f) else jade.progressTrack.copy(alpha = 0.72f),
                 RectangleShape
             )
-            .ancientDoubleFrame(
-                outerColor = if (isReady) jade.statusSuccess else jade.coinGold,
-                innerColor = jade.coinGold.copy(alpha = 0.30f),
-                cornerAccentColor = jade.coinGold,
-                outerWidth = 1.15.dp,
-                inset = 2.dp,
-                cornerLength = 6.dp
+            .then(
+                if (canUnify) {
+                    Modifier.ancientDoubleFrame(
+                        outerColor = jade.coinGold,
+                        innerColor = jade.coinGold.copy(alpha = 0.35f),
+                        cornerAccentColor = jade.coinGold,
+                        outerWidth = 1.15.dp,
+                        inset = 2.dp,
+                        cornerLength = 6.dp
+                    )
+                } else {
+                    Modifier.border(0.85.dp, jade.borderBright.copy(alpha = 0.38f), RectangleShape)
+                }
             )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp),
@@ -821,68 +858,231 @@ private fun SpiritEyePlotCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = when {
-                    !plot.unlocked -> Icons.Filled.Lock
-                    isReady -> Icons.Filled.CheckCircle
-                    else -> Icons.Filled.AutoAwesome
-                },
-                contentDescription = "Linh Nhãn Trung Tâm",
-                tint = when {
-                    !plot.unlocked -> jade.inkMuted
-                    isReady -> jade.statusSuccess
-                    else -> jade.coinGold
-                },
-                modifier = Modifier.size(if (compact) 16.dp else 18.dp)
+                imageVector = Icons.Filled.AutoAwesome,
+                contentDescription = "Cửu Điền Quy Nhất",
+                tint = if (canUnify) jade.coinGold else jade.inkMuted,
+                modifier = Modifier.size(if (compact) 15.dp else 17.dp)
             )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Linh Nhãn Trung Tâm • Cấp ${plot.soilLevel}",
+                    text = "Cửu Điền Quy Nhất",
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = WuxiaDisplayFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 11.sp else 11.8.sp,
+                        fontSize = if (compact) 10.8.sp else 11.6.sp,
                         lineHeight = 14.sp
                     ),
-                    color = if (plot.unlocked) jade.coinGold else jade.inkMuted,
+                    color = if (canUnify) jade.coinGold else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val careTag = buildList {
-                    if (plot.isWatered) add("Ẩm")
-                    if (plot.isFertilized) add("Phân")
-                }.joinToString("+").let { if (it.isNotEmpty()) " [$it]" else "" }
-                val yieldBonus = GameFormulas.effectivePlotHarvestYieldBonus(plot)
-                val subText = when {
-                    !plot.unlocked -> "Ô thứ 10 đặc biệt (x2 tốc độ, +2 sản lượng) • Mở: ${GameFormulas.formatCurrencyCompact(unlockCost)}"
-                    isReady && planted != null -> "${planted.cropName} đã chín — Chạm thu hoạch (+$yieldBonus)"
-                    isGrowing && planted != null -> {
-                        val speedMult = GameFormulas.effectivePlotSpeedMultiplier(plot)
-                        val rem = ((planted.growSeconds - plot.elapsedSeconds) / speedMult).coerceAtLeast(0.0)
-                        "${planted.cropName}$careTag • Còn ${GameFormulas.formatDuration(rem)}"
-                    }
-                    else -> "Trống$careTag • x2 Tốc độ & +2 Sản lượng • Chạm gieo/chăm sóc"
-                }
                 Text(
-                    text = subText,
+                    text = "$soil10Count/9 Ô Đất Cấp 10 • Cần Tiên Thiên 10 Trọng",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = WuxiaMonoFamily,
-                        fontSize = if (compact) 8.6.sp else 9.2.sp,
-                        lineHeight = 12.sp
+                        fontSize = if (compact) 8.4.sp else 9.sp,
+                        lineHeight = 11.5.sp
                     ),
-                    color = if (isReady) jade.statusSuccess else jade.accentText,
+                    color = if (canUnify) jade.statusSuccess else jade.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = jade.coinGold,
-                modifier = Modifier.size(15.dp)
+            Surface(
+                color = if (canUnify) jade.coinGold else jade.cardElevated,
+                shape = RectangleShape,
+                border = BorderStroke(0.8.dp, if (canUnify) jade.coinGold else jade.borderSubtle)
+            ) {
+                Text(
+                    text = if (canUnify) "Hợp Nhất" else "Chưa Đủ",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.5.sp
+                    ),
+                    color = if (canUnify) Color(0xFF1E1B18) else jade.inkMuted,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnifiedSpiritEyePlotCard(
+    plot: FarmPlot,
+    compact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val planted = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+    val isReady = plot.unlocked && planted != null && plot.elapsedSeconds >= planted.growSeconds
+    val isGrowing = plot.unlocked && planted != null && !isReady
+    val yieldBonus = GameFormulas.effectivePlotHarvestYieldBonus(plot, isUnifiedSpiritEye = true)
+    val speedMult = GameFormulas.effectivePlotSpeedMultiplier(plot, isUnifiedSpiritEye = true)
+    val yieldMult = GameCatalog.UNIFIED_SPIRIT_EYE_YIELD_MULTIPLIER
+
+    Box(
+        modifier = modifier
+            .background(
+                if (isReady) Color(0xFF1E3A2F) else jade.cardElevated,
+                RectangleShape
             )
+            .border(2.2.dp, purpleGoldBorderBrush(), RectangleShape)
+            .padding(2.dp)
+            .border(0.85.dp, Color(0xFFFDE047).copy(alpha = 0.72f), RectangleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 14.dp)
+    ) {
+        if (plot.isWatered || plot.isFertilized) {
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (plot.isWatered) {
+                    Icon(
+                        imageVector = Icons.Filled.WaterDrop,
+                        contentDescription = "Đã tưới nước",
+                        tint = Color(0xFF0EA5E9),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                if (plot.isFertilized) {
+                    Icon(
+                        imageVector = Icons.Filled.Science,
+                        contentDescription = "Đã bón phân",
+                        tint = jade.coinGold,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = if (isReady) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
+                    contentDescription = "Đại Linh Nhãn Duy Nhất",
+                    tint = if (isReady) jade.statusSuccess else jade.coinGold,
+                    modifier = Modifier.size(if (compact) 26.dp else 32.dp)
+                )
+                Text(
+                    text = "Đại Linh Nhãn Duy Nhất",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = jade.coinGold,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "x3.0 Tốc Độ • x9 Sản Lượng • Trồng Tiên Thảo Tu Tiên",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.5.sp
+                    ),
+                    color = jade.accentText,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            when {
+                isReady && planted != null -> {
+                    val minOut = (planted.yieldMin + yieldBonus) * yieldMult
+                    val maxOut = (planted.yieldMax + yieldBonus) * yieldMult
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "${planted.cropName} đã chín viên mãn! ($minOut–$maxOut)",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFFFEF08A),
+                            textAlign = TextAlign.Center
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFFFACC15), RectangleShape)
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Chạm Thu Hoạch Ngay",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF142117)
+                            )
+                        }
+                    }
+                }
+
+                isGrowing && planted != null -> {
+                    val prog = (plot.elapsedSeconds / planted.growSeconds).toFloat().coerceIn(0f, 1f)
+                    val rem = ((planted.growSeconds - plot.elapsedSeconds) / speedMult).coerceAtLeast(0.0)
+                    val minOut = (planted.yieldMin + yieldBonus) * yieldMult
+                    val maxOut = (planted.yieldMax + yieldBonus) * yieldMult
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = "${planted.cropName} (Dự thu $minOut–$maxOut)",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = planted.rarity.color,
+                            textAlign = TextAlign.Center
+                        )
+                        GlowingProgressBar(
+                            progress = prog,
+                            startColor = jade.coinGold,
+                            endColor = jade.statusSuccess,
+                            height = 14.dp,
+                            showShimmer = true,
+                            labelLeft = "Tốc độ x${GameFormulas.formatDecimal(speedMult, 1)}",
+                            labelRight = GameFormulas.formatDuration(rem)
+                        )
+                    }
+                }
+
+                else -> {
+                    Surface(
+                        color = jade.progressTrack.copy(alpha = 0.78f),
+                        shape = RectangleShape,
+                        border = BorderStroke(0.9.dp, jade.coinGold.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Linh Nhãn Đang Trống",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = jade.coinGold
+                            )
+                            Text(
+                                text = "Chạm để gieo Tiên Thảo Tu Tiên hoặc các linh dược cấp 1–10",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

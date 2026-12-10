@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -44,8 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,13 +60,14 @@ import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MajorRealm
+import com.example.model.RootStatType
 import com.example.model.SubRealm
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 import kotlinx.coroutines.delay
 
 /**
- * Bảng Điều Khiển Thử Nghiệm (Debug / Test Panel)
+ * Bảng Điều Khiển Thử Nghiệm (Debug / Test Panel v2.0)
  * - 100% góc cạnh vuông vức 0.dp (RectangleShape)
  * - Có vùng cuộn dọc bên trong
  * - Chạm vùng tối bên ngoài hoặc nút Back để đóng (không có nút Đóng / X)
@@ -73,23 +78,55 @@ fun DebugTestDialog(
     state: GameState,
     onAddCurrency: (Long) -> Unit,
     onSetCurrencyZero: () -> Unit,
+    onSetCurrency: (Long) -> Unit,
+    onSetContribution: (Double) -> Unit,
     onAddReputation: (Int) -> Unit,
+    onSetReputation: (Int) -> Unit,
     onRestoreFullVitals: () -> Unit,
     onMakeStarving: () -> Unit,
+    onSetSatiety: (Double) -> Unit,
+    onSetHpAndStaminaPercent: (Int) -> Unit,
     onAdvanceTime: (Double, String) -> Unit,
     onSetStage1BaseStatsTen: () -> Unit,
     onMaxBaseStatsToCurrentCap: () -> Unit,
+    onSetAllBaseStats: (Double) -> Unit,
+    onSetSingleBaseStat: (RootStatType, Double) -> Unit,
     onUnlockKhaiMach: () -> Unit,
     onSetPhamTranQiBlood: (Double) -> Unit,
     onFillCurrentCultivation: () -> Unit,
     onSetRealm: (MajorRealm, SubRealm) -> Unit,
     onGrantAllItemsPlus10: () -> Unit,
     onMasterHungMartialArts: () -> Unit,
+    onMaxNinePlotsSoilTen: () -> Unit,
+    onUnlockUnifiedSpiritEye: () -> Unit,
     onResetAllData: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
     var confirmResetArmed by remember { mutableStateOf(false) }
+
+    val splitCur = remember(state.totalCopper) { GameFormulas.splitCurrency(state.totalCopper) }
+    var goldInput by remember(state.totalCopper) { mutableStateOf(splitCur.gold.toString()) }
+    var silverInput by remember(state.totalCopper) { mutableStateOf(splitCur.silver.toString()) }
+    var copperInput by remember(state.totalCopper) { mutableStateOf(splitCur.copper.toString()) }
+    var contribInput by remember(state.sectContribution) { mutableStateOf(state.sectContribution.toInt().toString()) }
+    var repInput by remember(state.reputation) { mutableStateOf(state.reputation.toString()) }
+    var satietyInput by remember(state.satiety) { mutableStateOf(state.satiety.toInt().toString()) }
+    var vitalsPctInput by remember { mutableStateOf("100") }
+    var allStatsInput by remember(state.baseStats) {
+        mutableStateOf(GameFormulas.formatStatValue(state.baseStats.lucDao))
+    }
+    var selectedRootStat by remember { mutableStateOf(RootStatType.LUC_DAO) }
+    var singleStatInput by remember(selectedRootStat, state.baseStats) {
+        val cur = when (selectedRootStat) {
+            RootStatType.LUC_DAO -> state.baseStats.lucDao
+            RootStatType.THAN_PHAP -> state.baseStats.thanPhap
+            RootStatType.THE_PHACH -> state.baseStats.thePhach
+            RootStatType.NGO_TINH -> state.baseStats.ngoTinh
+            RootStatType.CAN_CO -> state.baseStats.canCo
+        }
+        mutableStateOf(GameFormulas.formatStatValue(cur))
+    }
 
     LaunchedEffect(confirmResetArmed) {
         if (confirmResetArmed) {
@@ -128,7 +165,7 @@ fun DebugTestDialog(
                 shape = RectangleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
+                    .widthIn(max = 430.dp)
                     .heightIn(max = maxDialogHeight)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -183,7 +220,7 @@ fun DebugTestDialog(
                             border = BorderStroke(0.8.dp, jade.coinGold.copy(alpha = 0.7f))
                         ) {
                             Text(
-                                text = "DEBUG",
+                                text = "DEBUG v2.0",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontWeight = FontWeight.Bold,
@@ -242,10 +279,10 @@ fun DebugTestDialog(
                                     color = jade.coinGold
                                 )
                                 Text(
-                                    text = "Danh Vọng: ${state.reputation} • No: ${state.satiety.toInt()}/100",
+                                    text = "Cống Hiến: ${state.sectContribution.toInt()} • DV: ${state.reputation} • No: ${state.satiety.toInt()}/100",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = WuxiaMonoFamily,
-                                        fontSize = 10.sp
+                                        fontSize = 9.5.sp
                                     ),
                                     color = if (state.isStarving) jade.statusDanger else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -263,8 +300,8 @@ fun DebugTestDialog(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // 1. TIỀN TỆ & DANH VỌNG
-                        DebugSectionBlock(title = "Tiền Tệ & Danh Vọng") {
+                        // 1. TIỀN TỆ, CỐNG HIẾN & DANH VỌNG
+                        DebugSectionBlock(title = "Tiền Tệ, Cống Hiến & Danh Vọng") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -294,6 +331,102 @@ fun DebugTestDialog(
                                         .testTag("debug_add_1000_gold")
                                 )
                             }
+                            // Đặt chính xác Vàng / Bạc / Đồng
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                DebugNumberField(
+                                    value = goldInput,
+                                    onValueChange = { goldInput = it.filter(Char::isDigit).take(9) },
+                                    label = "Vàng",
+                                    isDecimal = false,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_input_gold")
+                                )
+                                DebugNumberField(
+                                    value = silverInput,
+                                    onValueChange = { silverInput = it.filter(Char::isDigit).take(3) },
+                                    label = "Bạc",
+                                    isDecimal = false,
+                                    modifier = Modifier
+                                        .weight(0.75f)
+                                        .testTag("debug_input_silver")
+                                )
+                                DebugNumberField(
+                                    value = copperInput,
+                                    onValueChange = { copperInput = it.filter(Char::isDigit).take(3) },
+                                    label = "Đồng",
+                                    isDecimal = false,
+                                    modifier = Modifier
+                                        .weight(0.75f)
+                                        .testTag("debug_input_copper")
+                                )
+                                DebugActionButton(
+                                    label = "Đặt Tiền",
+                                    accentColor = jade.coinGold,
+                                    onClick = {
+                                        val g = goldInput.toLongOrNull() ?: 0L
+                                        val s = (silverInput.toLongOrNull() ?: 0L).coerceIn(0L, 999L)
+                                        val c = (copperInput.toLongOrNull() ?: 0L).coerceIn(0L, 999L)
+                                        onSetCurrency(g * 1_000_000L + s * 1_000L + c)
+                                    },
+                                    modifier = Modifier
+                                        .width(74.dp)
+                                        .testTag("debug_set_currency_button")
+                                )
+                            }
+
+                            // Đặt Cống Hiến & Danh Vọng tùy chỉnh
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                DebugNumberField(
+                                    value = contribInput,
+                                    onValueChange = { contribInput = it.filter(Char::isDigit).take(7) },
+                                    label = "Cống Hiến",
+                                    isDecimal = false,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_input_contrib")
+                                )
+                                DebugActionButton(
+                                    label = "Đặt CH",
+                                    accentColor = jade.accentText,
+                                    onClick = {
+                                        val v = contribInput.toDoubleOrNull() ?: 0.0
+                                        onSetContribution(v)
+                                    },
+                                    modifier = Modifier
+                                        .width(66.dp)
+                                        .testTag("debug_set_contrib_button")
+                                )
+                                DebugNumberField(
+                                    value = repInput,
+                                    onValueChange = { repInput = it.filter(Char::isDigit).take(7) },
+                                    label = "Danh Vọng",
+                                    isDecimal = false,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_input_rep")
+                                )
+                                DebugActionButton(
+                                    label = "Đặt DV",
+                                    accentColor = jade.accentText,
+                                    onClick = {
+                                        val v = repInput.toIntOrNull() ?: 0
+                                        onSetReputation(v)
+                                    },
+                                    modifier = Modifier
+                                        .width(66.dp)
+                                        .testTag("debug_set_rep_button")
+                                )
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -350,6 +483,81 @@ fun DebugTestDialog(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                DebugNumberField(
+                                    value = satietyInput,
+                                    onValueChange = { satietyInput = it.filter(Char::isDigit).take(3) },
+                                    label = "Độ No (0-100)",
+                                    isDecimal = false,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_input_satiety")
+                                )
+                                DebugActionButton(
+                                    label = "Đặt No",
+                                    accentColor = jade.statusSuccess,
+                                    onClick = {
+                                        val v = (satietyInput.toDoubleOrNull() ?: 100.0).coerceIn(0.0, 100.0)
+                                        onSetSatiety(v)
+                                    },
+                                    modifier = Modifier
+                                        .width(68.dp)
+                                        .testTag("debug_set_satiety_button")
+                                )
+                                DebugNumberField(
+                                    value = vitalsPctInput,
+                                    onValueChange = { vitalsPctInput = it.filter(Char::isDigit).take(3) },
+                                    label = "HP/TL %",
+                                    isDecimal = false,
+                                    modifier = Modifier
+                                        .weight(0.9f)
+                                        .testTag("debug_input_vitals_pct")
+                                )
+                                DebugActionButton(
+                                    label = "Đặt %",
+                                    accentColor = jade.accentText,
+                                    onClick = {
+                                        val p = (vitalsPctInput.toIntOrNull() ?: 100).coerceIn(1, 100)
+                                        onSetHpAndStaminaPercent(p)
+                                    },
+                                    modifier = Modifier
+                                        .width(64.dp)
+                                        .testTag("debug_set_vitals_pct_button")
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                DebugActionButton(
+                                    label = "HP/TL 25%",
+                                    accentColor = jade.statusDanger,
+                                    onClick = { onSetHpAndStaminaPercent(25) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_vitals_25")
+                                )
+                                DebugActionButton(
+                                    label = "HP/TL 50%",
+                                    accentColor = jade.coinGold,
+                                    onClick = { onSetHpAndStaminaPercent(50) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_vitals_50")
+                                )
+                                DebugActionButton(
+                                    label = "HP/TL 100%",
+                                    accentColor = jade.statusSuccess,
+                                    onClick = { onSetHpAndStaminaPercent(100) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_vitals_100")
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 DebugActionButton(
@@ -398,12 +606,12 @@ fun DebugTestDialog(
                                 )
                                 DebugActionButton(
                                     label = "+1 Kỳ Võ Quán",
-                                    subLabel = "60s",
+                                    subLabel = "90s",
                                     accentColor = jade.coinGold,
                                     onClick = {
                                         onAdvanceTime(
                                             GameCatalog.SECT_MONTH_COOLDOWN_SEC,
-                                            "+1 Kỳ Võ Quán (60s)"
+                                            "+1 Kỳ Võ Quán (90s)"
                                         )
                                     },
                                     modifier = Modifier
@@ -438,6 +646,77 @@ fun DebugTestDialog(
                                         .testTag("debug_stats_max_cap")
                                 )
                             }
+                            // Chỉnh cả 5 chỉ số gốc (Double)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                DebugNumberField(
+                                    value = allStatsInput,
+                                    onValueChange = { allStatsInput = filterDecimalInput(it) },
+                                    label = "Đặt cả 5 Căn Cốt (Double)",
+                                    isDecimal = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_input_all_stats")
+                                )
+                                DebugActionButton(
+                                    label = "Đặt Cả 5",
+                                    accentColor = jade.coinGold,
+                                    onClick = {
+                                        val v = allStatsInput.toDoubleOrNull() ?: return@DebugActionButton
+                                        onSetAllBaseStats(v)
+                                    },
+                                    modifier = Modifier
+                                        .width(86.dp)
+                                        .testTag("debug_set_all_stats_button")
+                                )
+                            }
+
+                            // Chỉnh từng chỉ số riêng lẻ
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                RootStatType.entries.forEach { statType ->
+                                    DebugSelectorChip(
+                                        label = statType.displayName,
+                                        selected = selectedRootStat == statType,
+                                        accentColor = jade.accentText,
+                                        onClick = { selectedRootStat = statType },
+                                        modifier = Modifier.testTag("debug_select_stat_${statType.name}")
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                DebugNumberField(
+                                    value = singleStatInput,
+                                    onValueChange = { singleStatInput = filterDecimalInput(it) },
+                                    label = "${selectedRootStat.displayName} (Double)",
+                                    isDecimal = true,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_input_single_stat")
+                                )
+                                DebugActionButton(
+                                    label = "Đặt Chỉ Số",
+                                    accentColor = jade.accentText,
+                                    onClick = {
+                                        val v = singleStatInput.toDoubleOrNull() ?: return@DebugActionButton
+                                        onSetSingleBaseStat(selectedRootStat, v)
+                                    },
+                                    modifier = Modifier
+                                        .width(86.dp)
+                                        .testTag("debug_set_single_stat_button")
+                                )
+                            }
+
                             DebugActionButton(
                                 label = "Mở Khóa Khai Mạch (Mở Thanh Khí Huyết Phàm Trần)",
                                 accentColor = jade.statusSuccess,
@@ -538,8 +817,8 @@ fun DebugTestDialog(
                         // 5. VẬT PHẨM & BÍ TỊCH
                         DebugSectionBlock(title = "Vật Phẩm & Bí Tịch") {
                             DebugActionButton(
-                                label = "+10 Tất Cả Nguyên Liệu, Phân Bón & Đan Dược",
-                                subLabel = "Gồm Bộ Khai Mạch & Đan Hộ Tâm Thập Tuyệt",
+                                label = "+10 Tất Cả Nguyên Liệu, Phôi & Đan Dược",
+                                subLabel = "Gồm Khoáng/Phôi, Hạt Giống, Khai Mạch & Đan Thập Tuyệt",
                                 accentColor = jade.coinGold,
                                 onClick = onGrantAllItemsPlus10,
                                 modifier = Modifier
@@ -556,7 +835,34 @@ fun DebugTestDialog(
                             )
                         }
 
-                        // 6. ĐẶT LẠI TOÀN BỘ DỮ LIỆU (XÁC NHẬN 2 LẦN)
+                        // 6. LINH ĐIỀN 9 Ô & CỬU ĐIỀN QUY NHẤT
+                        DebugSectionBlock(title = "Linh Điền 9 Ô & Cửu Điền Quy Nhất") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                DebugActionButton(
+                                    label = "Mở 9 Ô Đất Cấp 10",
+                                    subLabel = "3×3 Tối Đa",
+                                    accentColor = jade.statusSuccess,
+                                    onClick = onMaxNinePlotsSoilTen,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_farm_max_9")
+                                )
+                                DebugActionButton(
+                                    label = "Cửu Điền Quy Nhất",
+                                    subLabel = "Đại Linh Nhãn x3 / x9",
+                                    accentColor = jade.coinGold,
+                                    onClick = onUnlockUnifiedSpiritEye,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("debug_farm_unify")
+                                )
+                            }
+                        }
+
+                        // 7. ĐẶT LẠI TOÀN BỘ DỮ LIỆU (XÁC NHẬN 2 LẦN)
                         HorizontalDivider(color = jade.statusDanger.copy(alpha = 0.35f))
                         Surface(
                             color = if (confirmResetArmed) {
@@ -614,6 +920,86 @@ fun DebugTestDialog(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun filterDecimalInput(raw: String): String {
+    var dotSeen = false
+    val sb = StringBuilder()
+    for (ch in raw) {
+        when {
+            ch.isDigit() -> sb.append(ch)
+            (ch == '.' || ch == ',') && !dotSeen -> {
+                dotSeen = true
+                sb.append('.')
+            }
+        }
+        if (sb.length >= 13) break
+    }
+    return sb.toString()
+}
+
+@Composable
+private fun DebugNumberField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    isDecimal: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RectangleShape,
+        border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.65f)),
+        modifier = modifier.heightIn(min = 48.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = jade.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = "0",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = 12.sp
+                        ),
+                        color = jade.inkMuted.copy(alpha = 0.6f)
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = SolidColor(jade.accentText),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (isDecimal) KeyboardType.Decimal else KeyboardType.Number
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

@@ -128,8 +128,10 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     }
 
     val readyHarvestCount = state.plots.count { plot ->
-        val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
-        seed != null && plot.elapsedSeconds >= seed.growSeconds
+        plot.unlocked && (!state.isFarmUnifiedSpiritEye || plot.index == 0) && run {
+            val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+            seed != null && plot.elapsedSeconds >= seed.growSeconds
+        }
     }
     val preview = GameFormulas.breakthroughPreview(state)
     val thapTuyetPreview = if (state.majorRealm != MajorRealm.PHAM_TRAN && state.subRealm == SubRealm.TRONG_9) {
@@ -207,6 +209,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 state = state,
                                 stats = stats,
                                 onEquipOrUnequip = viewModel::equipOrUnequipItem,
+                                onEnhanceEquipment = viewModel::enhanceEquipment,
+                                onFuseEquipment = viewModel::fuseEquipment,
                                 onUseConsumable = viewModel::useConsumable,
                                 onUseFood = viewModel::useFood,
                                 onGoToEquipmentShop = {
@@ -238,6 +242,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onWaterPlot = viewModel::waterPlot,
                                 onWaterAllPlots = viewModel::waterAllPlots,
                                 onFertilizePlot = viewModel::fertilizePlot,
+                                onUnifyNinePlots = viewModel::unifyNinePlots,
                                 onConsumeHerb = viewModel::consumeHerbCrop,
                                 onUseConsumable = viewModel::useConsumable,
                                 onUseFood = viewModel::useFood,
@@ -258,6 +263,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onBuyMartialArt = viewModel::buyMartialArt,
                                 onBuyConsumable = viewModel::buyConsumable,
                                 onBuyEquipment = viewModel::buyEquipment,
+                                onBuyEquipmentMaterial = viewModel::buyEquipmentMaterial,
                                 onBuyFood = viewModel::buyFood,
                                 onBuyOrUpgradeBusiness = viewModel::buyOrUpgradeBusiness,
                                 onCollectBusinessIncome = viewModel::collectBusinessIncome,
@@ -347,18 +353,27 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
             state = state,
             onAddCurrency = viewModel::debugAddCurrency,
             onSetCurrencyZero = viewModel::debugSetCurrencyZero,
+            onSetCurrency = viewModel::debugSetCurrency,
+            onSetContribution = viewModel::debugSetContribution,
             onAddReputation = viewModel::debugAddReputation,
+            onSetReputation = viewModel::debugSetReputation,
             onRestoreFullVitals = viewModel::debugRestoreFullVitals,
             onMakeStarving = viewModel::debugMakeStarving,
+            onSetSatiety = viewModel::debugSetSatiety,
+            onSetHpAndStaminaPercent = viewModel::debugSetHpAndStaminaPercent,
             onAdvanceTime = viewModel::debugAdvanceTime,
             onSetStage1BaseStatsTen = viewModel::debugSetStage1BaseStatsTen,
             onMaxBaseStatsToCurrentCap = viewModel::debugMaxBaseStatsToCurrentCap,
+            onSetAllBaseStats = viewModel::debugSetAllBaseStats,
+            onSetSingleBaseStat = viewModel::debugSetSingleBaseStat,
             onUnlockKhaiMach = viewModel::debugUnlockKhaiMach,
             onSetPhamTranQiBlood = viewModel::debugSetPhamTranQiBlood,
             onFillCurrentCultivation = viewModel::debugFillCurrentCultivation,
             onSetRealm = viewModel::debugSetRealm,
             onGrantAllItemsPlus10 = viewModel::debugGrantAllItemsPlus10,
             onMasterHungMartialArts = viewModel::debugMasterHungMartialArts,
+            onMaxNinePlotsSoilTen = viewModel::debugMaxNinePlotsSoilTen,
+            onUnlockUnifiedSpiritEye = viewModel::debugUnlockUnifiedSpiritEye,
             onResetAllData = viewModel::debugResetAllGameData,
             onDismiss = { viewModel.openDebugDialog(false) }
         )

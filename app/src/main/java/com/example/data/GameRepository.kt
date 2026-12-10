@@ -194,16 +194,19 @@ class GameRepository(private val dao: GameSaveDao) {
                 }
             }
 
-            // 4. Sinh trưởng 10 ô Linh Điền (tính chính xác thời gian hiệu lực tưới nước, bón phân & ô Linh Nhãn)
+            // 4. Sinh trưởng 9 ô Linh Điền / Đại Linh Nhãn (tính chính xác thời gian hiệu lực tưới nước & phân bón)
             val newPlots = parsed.plots.map { plot ->
-                val seed = plot.plantedSeedId?.let { GameCatalog.seedById(it) }
+                val isActivePlot = !parsed.isFarmUnifiedSpiritEye || plot.index == 0
+                val seed = if (isActivePlot) plot.plantedSeedId?.let { GameCatalog.seedById(it) } else null
                 val nextWater = (plot.waterRemainingSec - effectiveSec).coerceAtLeast(0.0)
                 val nextFert = (plot.fertilizerRemainingSec - effectiveSec).coerceAtLeast(0.0)
                 val nextFertId = if (nextFert > 0.0) plot.fertilizerId else null
 
                 if (seed != null) {
                     val baseMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel) *
-                        if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
+                        if (parsed.isFarmUnifiedSpiritEye || plot.isSpiritEye) {
+                            GameCatalog.UNIFIED_SPIRIT_EYE_SPEED_MULTIPLIER
+                        } else 1.0
                     val waterActiveSec = min(effectiveSec, plot.waterRemainingSec.coerceAtLeast(0.0))
                     val fertActiveSec = if (plot.fertilizerId != null) min(effectiveSec, plot.fertilizerRemainingSec.coerceAtLeast(0.0)) else 0.0
                     val waterBonusFactor = GameCatalog.WATER_GROW_SPEED_BONUS_PCT / 100.0

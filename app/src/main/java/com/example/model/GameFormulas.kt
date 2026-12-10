@@ -776,6 +776,236 @@ object GameFormulas {
         )
     }
 
+    fun statLineCount(stats: StatBlock): Int {
+        var count = 0
+        if (stats.lucDao > 0.0) count++
+        if (stats.thanPhap > 0.0) count++
+        if (stats.thePhach > 0.0) count++
+        if (stats.ngoTinh > 0.0) count++
+        if (stats.canCo > 0.0) count++
+        return count
+    }
+
+    fun requiredStatLinesForTier(
+        tier: Int,
+        slot: EquipmentSlot,
+        isDefaultEvolving: Boolean = false
+    ): Int = when (tier.coerceIn(1, GameCatalog.MAX_EQUIPMENT_TIER)) {
+        in 1..3 -> 1
+        in 4..6 -> 2
+        in 7..9 -> 3
+        else -> if (slot == EquipmentSlot.PHU_KIEN || isDefaultEvolving) 5 else 4
+    }
+
+    fun effectiveEquipmentTier(state: GameState, eq: EquipmentDef): Int {
+        val stored = state.equipmentTiers[eq.id] ?: eq.rarity.tier
+        return stored.coerceIn(eq.rarity.tier, GameCatalog.MAX_EQUIPMENT_TIER)
+    }
+
+    fun effectiveEquipmentEnhance(state: GameState, eqId: String): Int =
+        (state.equipmentEnhanceLevels[eqId] ?: 0).coerceIn(0, GameCatalog.MAX_EQUIPMENT_ENHANCE)
+
+    fun effectiveEquipmentRarity(state: GameState, eq: EquipmentDef): ItemRarity =
+        ItemRarity.fromTier(effectiveEquipmentTier(state, eq))
+
+    fun effectiveEquipmentStatBonus(
+        eq: EquipmentDef,
+        tier: Int = eq.rarity.tier,
+        enhanceLevel: Int = 0
+    ): StatBlock {
+        val safeTier = tier.coerceIn(eq.rarity.tier, GameCatalog.MAX_EQUIPMENT_TIER)
+        val safeEnhance = enhanceLevel.coerceIn(0, GameCatalog.MAX_EQUIPMENT_ENHANCE)
+        val reqLines = requiredStatLinesForTier(safeTier, eq.slot, eq.isDefaultEvolving)
+        if (safeTier == eq.rarity.tier && safeEnhance == 0 && statLineCount(eq.statBonus) == reqLines) {
+            return eq.statBonus
+        }
+
+        val primaryBase = maxOf(
+            eq.statBonus.lucDao,
+            eq.statBonus.thanPhap,
+            eq.statBonus.thePhach,
+            eq.statBonus.ngoTinh,
+            eq.statBonus.canCo,
+            1.0
+        )
+        val tierRatio = ItemRarity.fromTier(safeTier).multiplier / eq.rarity.multiplier.coerceAtLeast(1.0)
+        val enhanceMult = 1.0 + safeEnhance * 0.12
+        val scaledPrimary = (primaryBase * tierRatio * enhanceMult).roundToInt().toDouble().coerceAtLeast(1.0)
+
+        val orderedPriority = buildList {
+            eq.statPriority.forEach { if (it !in this) add(it) }
+            RootStatType.entries.forEach { if (it !in this) add(it) }
+        }
+        val ratios = doubleArrayOf(1.0, 0.72, 0.55, 0.42, 0.35)
+        var lucDao = 0.0
+        var thanPhap = 0.0
+        var thePhach = 0.0
+        var ngoTinh = 0.0
+        var canCo = 0.0
+
+        for (i in 0 until reqLines.coerceIn(1, 5)) {
+            val amount = if (i == 0) scaledPrimary else (scaledPrimary * ratios[i]).roundToInt().toDouble().coerceAtLeast(1.0)
+            when (orderedPriority[i]) {
+                RootStatType.LUC_DAO -> lucDao = amount
+                RootStatType.THAN_PHAP -> thanPhap = amount
+                RootStatType.THE_PHACH -> thePhach = amount
+                RootStatType.NGO_TINH -> ngoTinh = amount
+                RootStatType.CAN_CO -> canCo = amount
+            }
+        }
+        return StatBlock(
+            lucDao = lucDao,
+            thanPhap = thanPhap,
+            thePhach = thePhach,
+            ngoTinh = ngoTinh,
+            canCo = canCo
+        )
+    }
+
+    private fun equipmentVitalScale(eq: EquipmentDef, tier: Int, enhanceLevel: Int): Double {
+        val safeTier = tier.coerceIn(eq.rarity.tier, GameCatalog.MAX_EQUIPMENT_TIER)
+        val safeEnhance = enhanceLevel.coerceIn(0, GameCatalog.MAX_EQUIPMENT_ENHANCE)
+        val tierRatio = ItemRarity.fromTier(safeTier).multiplier / eq.rarity.multiplier.coerceAtLeast(1.0)
+        return tierRatio * (1.0 + safeEnhance * 0.10)
+    }
+
+    fun effectiveEquipmentMaxHpBonus(eq: EquipmentDef, tier: Int, enhanceLevel: Int): Double =
+        eq.maxHpBonus * equipmentVitalScale(eq, tier, enhanceLevel)
+
+    fun effectiveEquipmentMaxStaminaBonus(eq: EquipmentDef, tier: Int, enhanceLevel: Int): Double =
+        eq.maxStaminaBonus * equipmentVitalScale(eq, tier, enhanceLevel)
+
+    fun effectiveEquipmentHpRegenBonus(eq: EquipmentDef, tier: Int, enhanceLevel: Int): Double =
+        eq.hpRegenBonus * equipmentVitalScale(eq, tier, enhanceLevel)
+
+    fun effectiveEquipmentStaminaRegenBonus(eq: EquipmentDef, tier: Int, enhanceLevel: Int): Double =
+        eq.staminaRegenBonus * equipmentVitalScale(eq, tier, enhanceLevel)
+
+    fun enhanceEquipmentPreview(state: GameState, eqId: String): EquipmentEnhancePreview {
+        val eq = GameCatalog.equipmentById(eqId) ?: return EquipmentEnhancePreview(
+            canEnhance = false,
+            isMaxEnhance = false,
+            currentEnhance = 0,
+            nextEnhance = 1,
+            tier = 1,
+            requiredMaterialDef = null,
+            requiredMaterialCount = 0,
+            ownedMaterialCount = 0,
+            copperCost = 0L,
+            reason = "Không tìm thấy trang bị."
+        )
+        val tier = effectiveEquipmentTier(state, eq)
+        val cur = effectiveEquipmentEnhance(state, eqId)
+        if (cur >= GameCatalog.MAX_EQUIPMENT_ENHANCE) {
+            return EquipmentEnhancePreview(
+                canEnhance = false,
+                isMaxEnhance = true,
+                currentEnhance = cur,
+                nextEnhance = cur,
+                tier = tier,
+                requiredMaterialDef = null,
+                requiredMaterialCount = 0,
+                ownedMaterialCount = 0,
+                copperCost = 0L,
+                reason = "Đã đạt cường hóa tối đa +${GameCatalog.MAX_EQUIPMENT_ENHANCE}."
+            )
+        }
+        val next = cur + 1
+        val mat = GameCatalog.mineralForTier(tier)
+        val reqCount = 1 + (next - 1) / 3
+        val owned = state.equipmentMaterials[mat.id] ?: 0
+        val cost = mat.priceCopper * reqCount * 2L
+        val ownedEq = eqId in state.ownedEquipmentIds
+        val reason = when {
+            !ownedEq -> "Chưa sở hữu trang bị."
+            owned < reqCount -> "Thiếu ${reqCount - owned}x ${mat.name}."
+            state.totalCopper < cost -> "Cần ${formatCurrencyCompact(cost)}."
+            else -> "Sẵn sàng cường hóa +$next."
+        }
+        return EquipmentEnhancePreview(
+            canEnhance = ownedEq && owned >= reqCount && state.totalCopper >= cost,
+            isMaxEnhance = false,
+            currentEnhance = cur,
+            nextEnhance = next,
+            tier = tier,
+            requiredMaterialDef = mat,
+            requiredMaterialCount = reqCount,
+            ownedMaterialCount = owned,
+            copperCost = cost,
+            reason = reason
+        )
+    }
+
+    fun fuseEquipmentPreview(state: GameState, eqId: String): EquipmentFusePreview {
+        val eq = GameCatalog.equipmentById(eqId) ?: return EquipmentFusePreview(
+            canFuse = false,
+            isMaxTier = false,
+            currentTier = 1,
+            nextTier = 1,
+            requiredBlankDef = null,
+            requiredBlankCount = 0,
+            ownedBlankCount = 0,
+            requiredMineralDef = null,
+            requiredMineralCount = 0,
+            ownedMineralCount = 0,
+            requiredRealm = MajorRealm.PHAM_TRAN,
+            copperCost = 0L,
+            reason = "Không tìm thấy trang bị."
+        )
+        val curTier = effectiveEquipmentTier(state, eq)
+        if (curTier >= GameCatalog.MAX_EQUIPMENT_TIER) {
+            return EquipmentFusePreview(
+                canFuse = false,
+                isMaxTier = true,
+                currentTier = curTier,
+                nextTier = curTier,
+                requiredBlankDef = null,
+                requiredBlankCount = 0,
+                ownedBlankCount = 0,
+                requiredMineralDef = null,
+                requiredMineralCount = 0,
+                ownedMineralCount = 0,
+                requiredRealm = MajorRealm.TIEN_THIEN,
+                copperCost = 0L,
+                reason = "Đã đạt Thập Tuyệt (10 Phẩm) tối thượng."
+            )
+        }
+        val nextTier = curTier + 1
+        val blankDef = GameCatalog.blankForTargetTier(nextTier)
+        val mineralDef = GameCatalog.mineralForTier(nextTier)
+        val reqBlank = 1
+        val reqMineral = 1 + (nextTier / 3)
+        val ownedBlank = state.equipmentMaterials[blankDef.id] ?: 0
+        val ownedMineral = state.equipmentMaterials[mineralDef.id] ?: 0
+        val reqRealm = GameCatalog.minRealmForEquipmentTier(nextTier)
+        val cost = (blankDef.priceCopper + mineralDef.priceCopper * reqMineral) * 2L
+        val ownedEq = eqId in state.ownedEquipmentIds
+        val realmMet = state.majorRealm.order >= reqRealm.order
+        val reason = when {
+            !ownedEq -> "Chưa sở hữu trang bị."
+            !realmMet -> "Cần cảnh giới ${reqRealm.displayName}."
+            ownedBlank < reqBlank -> "Thiếu ${blankDef.name}."
+            ownedMineral < reqMineral -> "Thiếu ${reqMineral - ownedMineral}x ${mineralDef.name}."
+            state.totalCopper < cost -> "Cần ${formatCurrencyCompact(cost)}."
+            else -> "Sẵn sàng dung hợp lên ${ItemRarity.fromTier(nextTier).displayName}."
+        }
+        return EquipmentFusePreview(
+            canFuse = ownedEq && realmMet && ownedBlank >= reqBlank && ownedMineral >= reqMineral && state.totalCopper >= cost,
+            isMaxTier = false,
+            currentTier = curTier,
+            nextTier = nextTier,
+            requiredBlankDef = blankDef,
+            requiredBlankCount = reqBlank,
+            ownedBlankCount = ownedBlank,
+            requiredMineralDef = mineralDef,
+            requiredMineralCount = reqMineral,
+            ownedMineralCount = ownedMineral,
+            requiredRealm = reqRealm,
+            copperCost = cost,
+            reason = reason
+        )
+    }
+
     fun computeStats(state: GameState): ComputedStats {
         val realmDef = RealmRegistry.fromMajorRealm(state.majorRealm)
         val cap = statCapFor(state.majorRealm, state.subRealm)
@@ -793,13 +1023,15 @@ object GameFormulas {
         var eqStamRegen = 0.0
         val eqCountBySet = mutableMapOf<String, Int>()
 
-        // Equipped equipment (7 slots)
+        // Equipped equipment (7 slots — scaled by effective Tier + Cường Hóa)
         state.equippedBySlot.values.forEach { eqId ->
             GameCatalog.equipmentById(eqId)?.let { eq ->
-                flatBonus += eq.statBonus
-                eqHpBonus += eq.maxHpBonus
-                eqHpRegen += eq.hpRegenBonus
-                eqStamRegen += eq.staminaRegenBonus
+                val tier = effectiveEquipmentTier(state, eq)
+                val enh = effectiveEquipmentEnhance(state, eq.id)
+                flatBonus += effectiveEquipmentStatBonus(eq, tier, enh)
+                eqHpBonus += effectiveEquipmentMaxHpBonus(eq, tier, enh)
+                eqHpRegen += effectiveEquipmentHpRegenBonus(eq, tier, enh)
+                eqStamRegen += effectiveEquipmentStaminaRegenBonus(eq, tier, enh)
                 eq.setId?.let { setId ->
                     eqCountBySet[setId] = (eqCountBySet[setId] ?: 0) + 1
                 }
@@ -1135,9 +1367,18 @@ object GameFormulas {
         return true to "Đã mở khóa ${def.name}."
     }
 
-    fun effectivePlotSpeedMultiplier(plot: FarmPlot): Double {
+    fun canUnifyNinePlots(state: GameState): Boolean =
+        !state.isFarmUnifiedSpiritEye &&
+            state.majorRealm == MajorRealm.TIEN_THIEN &&
+            state.subRealm == SubRealm.TRONG_10 &&
+            state.plots.size >= GameCatalog.TOTAL_FARM_PLOTS &&
+            state.plots.take(GameCatalog.TOTAL_FARM_PLOTS).all {
+                it.unlocked && it.soilLevel >= GameCatalog.MAX_SOIL_LEVEL
+            }
+
+    fun effectivePlotSpeedMultiplier(plot: FarmPlot, isUnifiedSpiritEye: Boolean = false): Double {
         val soilMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel)
-        val spiritMult = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
+        val spiritMult = if (isUnifiedSpiritEye || plot.isSpiritEye) GameCatalog.UNIFIED_SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
         val waterMult = if (plot.isWatered) 1.0 + GameCatalog.WATER_GROW_SPEED_BONUS_PCT / 100.0 else 1.0
         val fertPct = if (plot.isFertilized) {
             GameCatalog.fertilizerById(plot.fertilizerId!!)?.speedBonusPct ?: 0.0
@@ -1146,13 +1387,28 @@ object GameFormulas {
         return soilMult * spiritMult * waterMult * fertMult
     }
 
-    fun effectivePlotHarvestYieldBonus(plot: FarmPlot): Int {
+    fun effectivePlotHarvestYieldBonus(plot: FarmPlot, isUnifiedSpiritEye: Boolean = false): Int {
         val soilBonus = GameCatalog.soilYieldBonus(plot.soilLevel)
-        val spiritBonus = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_EXTRA_YIELD else 0
         val fertBonus = if (plot.isFertilized) {
             GameCatalog.fertilizerById(plot.fertilizerId!!)?.yieldBonus ?: 0
         } else 0
-        return soilBonus + spiritBonus + fertBonus
+        return soilBonus + fertBonus
+    }
+
+    fun calculateFarmHarvestQty(
+        seed: SeedDef,
+        plot: FarmPlot,
+        isUnifiedSpiritEye: Boolean = false,
+        rng: kotlin.random.Random = kotlin.random.Random
+    ): Int {
+        val baseQty = rng.nextInt(seed.yieldMin, seed.yieldMax + 1)
+        val bonus = effectivePlotHarvestYieldBonus(plot, isUnifiedSpiritEye)
+        val rawTotal = baseQty + bonus
+        return if (isUnifiedSpiritEye || plot.isSpiritEye) {
+            rawTotal * GameCatalog.UNIFIED_SPIRIT_EYE_YIELD_MULTIPLIER
+        } else {
+            rawTotal
+        }
     }
 
     fun voQuanTrainingBuff(state: GameState): Double =
