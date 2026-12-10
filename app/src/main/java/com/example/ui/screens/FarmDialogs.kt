@@ -163,20 +163,23 @@ internal fun buildSeedEffectSummary(seed: SeedDef): String {
         if (seed.hpRestore > 0.0) parts += "HP +${seed.hpRestore.toInt()}"
         if (seed.staminaRestore > 0.0) parts += "TL +${seed.staminaRestore.toInt()}"
     }
+    if (seed.satietyRestore > 0.0) {
+        parts += "Độ No +${seed.satietyRestore.toInt()}"
+    }
     if (seed.qiBloodEatGain > 0.0) {
         parts += "Tu vi +${GameFormulas.formatDecimal(seed.qiBloodEatGain, 0)}"
     }
     val sb = seed.statBoost
-    if (sb.strength > 0 && sb.strength == sb.vitality && sb.strength == sb.agility &&
-        sb.strength == sb.spirit && sb.strength == sb.comprehension
+    if (sb.lucDao > 0 && sb.lucDao == sb.thePhach && sb.lucDao == sb.thanPhap &&
+        sb.lucDao == sb.canCo && sb.lucDao == sb.ngoTinh
     ) {
-        parts += "Ngũ căn +${sb.strength}"
+        parts += "Ngũ căn +${sb.lucDao}"
     } else {
-        if (sb.strength > 0) parts += "SM +${sb.strength}"
-        if (sb.vitality > 0) parts += "TC +${sb.vitality}"
-        if (sb.agility > 0) parts += "TP +${sb.agility}"
-        if (sb.spirit > 0) parts += "TT +${sb.spirit}"
-        if (sb.comprehension > 0) parts += "NT +${sb.comprehension}"
+        if (sb.lucDao > 0) parts += "LĐ +${sb.lucDao}"
+        if (sb.thePhach > 0) parts += "TPh +${sb.thePhach}"
+        if (sb.thanPhap > 0) parts += "TP +${sb.thanPhap}"
+        if (sb.canCo > 0) parts += "CC +${sb.canCo}"
+        if (sb.ngoTinh > 0) parts += "NT +${sb.ngoTinh}"
     }
     return parts.joinToString(" • ")
 }
@@ -262,6 +265,8 @@ internal fun PlotDetailDialog(
     val isReady = plot.unlocked && planted != null && plot.elapsedSeconds >= planted.growSeconds
     val speedPct = GameCatalog.soilSpeedBonusPercent(plot.soilLevel)
     val yieldBonus = GameCatalog.soilYieldBonus(plot.soilLevel)
+    val spiritExtraYield = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_EXTRA_YIELD else 0
+    val spiritSpeedMult = if (plot.isSpiritEye) GameCatalog.SPIRIT_EYE_SPEED_MULTIPLIER else 1.0
     val nextLevel = (plot.soilLevel + 1).coerceAtMost(GameCatalog.MAX_SOIL_LEVEL)
     val upgradeCost = GameCatalog.soilUpgradeCost(plot.soilLevel)
     val canUpgrade = plot.unlocked && plot.soilLevel < GameCatalog.MAX_SOIL_LEVEL && state.totalCopper >= upgradeCost
@@ -348,12 +353,12 @@ internal fun PlotDetailDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Mẫu Đất ${plot.index + 1}",
+                            text = if (plot.isSpiritEye) "Linh Nhãn Trung Tâm" else "Mẫu Đất ${plot.index + 1}",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = WuxiaDisplayFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = if (plot.isSpiritEye) jade.coinGold else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -369,6 +374,17 @@ internal fun PlotDetailDialog(
                                 jade.inkMuted
                             },
                             maxLines = 1
+                        )
+                    }
+
+                    if (plot.isSpiritEye) {
+                        Text(
+                            text = "Linh Nhãn Đặc Biệt: x2 Tốc độ sinh trưởng • +2 Sản lượng thu hoạch",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                fontSize = 10.sp
+                            ),
+                            color = jade.coinGold
                         )
                     }
 
@@ -589,7 +605,7 @@ internal fun PlotDetailDialog(
                         // Đang trồng / Đã chín / Danh sách chọn hạt giống có chiều cao cố định + thanh cuộn
                         if (planted != null) {
                             val prog = (plot.elapsedSeconds / planted.growSeconds).toFloat().coerceIn(0f, 1f)
-                            val speedMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel)
+                            val speedMult = GameCatalog.soilSpeedMultiplier(plot.soilLevel) * spiritSpeedMult
                             val remRealSec = ((planted.growSeconds - plot.elapsedSeconds) / speedMult).coerceAtLeast(0.0)
                             Surface(
                                 color = jade.cardElevated,
@@ -629,7 +645,7 @@ internal fun PlotDetailDialog(
                                         RarityBadge(planted.rarity)
                                     }
                                     Text(
-                                        text = "Dược lực: ${buildSeedEffectSummary(planted)} • Dự thu ${planted.yieldMin + yieldBonus}–${planted.yieldMax + yieldBonus}",
+                                        text = "Dược lực: ${buildSeedEffectSummary(planted)} • Dự thu ${planted.yieldMin + yieldBonus + spiritExtraYield}–${planted.yieldMax + yieldBonus + spiritExtraYield}",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = WuxiaMonoFamily,
                                             fontSize = 10.sp,
@@ -750,7 +766,7 @@ internal fun PlotDetailDialog(
                                     ) {
                                         items(availableSeeds, key = { it.first.id }) { (seed, qty) ->
                                             val canPlant = plot.soilLevel >= seed.requiredSoilLevel
-                                            val effSec = seed.growSeconds / GameCatalog.soilSpeedMultiplier(plot.soilLevel)
+                                            val effSec = seed.growSeconds / (GameCatalog.soilSpeedMultiplier(plot.soilLevel) * spiritSpeedMult)
                                             Surface(
                                                 color = if (canPlant) jade.cardElevated else jade.progressTrack.copy(alpha = 0.55f),
                                                 shape = RectangleShape,
@@ -803,7 +819,7 @@ internal fun PlotDetailDialog(
                                                         )
                                                         Text(
                                                             text = if (canPlant) {
-                                                                "Đất C${seed.requiredSoilLevel} • ${GameFormulas.formatDuration(effSec)} • Thu ${seed.yieldMin + yieldBonus}–${seed.yieldMax + yieldBonus}"
+                                                                "Đất C${seed.requiredSoilLevel} • ${GameFormulas.formatDuration(effSec)} • Thu ${seed.yieldMin + yieldBonus + spiritExtraYield}–${seed.yieldMax + yieldBonus + spiritExtraYield}"
                                                             } else {
                                                                 "Yêu cầu Đất Cấp ${seed.requiredSoilLevel} (hiện Cấp ${plot.soilLevel})"
                                                             },

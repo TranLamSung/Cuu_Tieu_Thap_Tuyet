@@ -83,6 +83,8 @@ fun TownScreen(
     onJoinMartialHall: () -> Unit,
     onPracticeMartialHall: () -> Unit,
     onPayMonthlyTuition: () -> Unit,
+    onBuyKhaiMachItem: (String) -> Unit,
+    onCompleteKhaiMach: () -> Unit,
     onBuyMartialArt: (String) -> Unit,
     onBuyConsumable: (String, Int) -> Unit,
     onBuyEquipment: (String) -> Unit,
@@ -107,6 +109,8 @@ fun TownScreen(
             onJoinMartialHall = onJoinMartialHall,
             onPracticeMartialHall = onPracticeMartialHall,
             onPayMonthlyTuition = onPayMonthlyTuition,
+            onBuyKhaiMachItem = onBuyKhaiMachItem,
+            onCompleteKhaiMach = onCompleteKhaiMach,
             onBuyMartialArt = onBuyMartialArt,
             onBuyConsumable = onBuyConsumable,
             onBuyEquipment = onBuyEquipment,
@@ -142,6 +146,8 @@ private fun TownBuildingDetailScreen(
     onJoinMartialHall: () -> Unit,
     onPracticeMartialHall: () -> Unit,
     onPayMonthlyTuition: () -> Unit,
+    onBuyKhaiMachItem: (String) -> Unit,
+    onCompleteKhaiMach: () -> Unit,
     onBuyMartialArt: (String) -> Unit,
     onBuyConsumable: (String, Int) -> Unit,
     onBuyEquipment: (String) -> Unit,
@@ -248,7 +254,9 @@ private fun TownBuildingDetailScreen(
                         state = state,
                         onJoinMartialHall = onJoinMartialHall,
                         onPracticeMartialHall = onPracticeMartialHall,
-                        onPayMonthlyTuition = onPayMonthlyTuition
+                        onPayMonthlyTuition = onPayMonthlyTuition,
+                        onBuyKhaiMachItem = onBuyKhaiMachItem,
+                        onCompleteKhaiMach = onCompleteKhaiMach
                     )
                 }
 
@@ -325,7 +333,9 @@ private fun TownBuildingDetailScreen(
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "+${food.hpRestore.toInt()} Sinh Lực • +${food.staminaRestore.toInt()} Thể Lực$qiNote",
+                                    text = "+${food.hpRestore.toInt()} Sinh Lực • +${food.staminaRestore.toInt()} Thể Lực" +
+                                        (if (food.satietyRestore > 0.0) " • +${food.satietyRestore.toInt()} Độ No" else "") +
+                                        qiNote,
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                                     color = jade.staminaEnd
                                 )
@@ -1062,7 +1072,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
     state: GameState,
     onJoinMartialHall: () -> Unit,
     onPracticeMartialHall: () -> Unit,
-    onPayMonthlyTuition: () -> Unit
+    onPayMonthlyTuition: () -> Unit,
+    onBuyKhaiMachItem: (String) -> Unit,
+    onCompleteKhaiMach: () -> Unit
 ) {
     item {
         val jade = JadeTheme.colors
@@ -1083,11 +1095,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Truyền thụ Tâm Pháp: Bát Đoạn Cẩm (Phàm Phẩm Hạ)",
+                text = "Truyền thụ Tâm Pháp: Bát Đoạn Cẩm (Nhất Phẩm)",
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_NHAN) {
+            if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_TRAN) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Buff Rèn Luyện: +${GameFormulas.voQuanTrainingBuff(state).toInt()} Khí Huyết/lần (theo Cấp ${state.sectRank})",
@@ -1177,6 +1189,143 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // ==================== BỘ VẬT PHẨM KHAI MẠCH (MỞ KHÓA KHÍ HUYẾT) ====================
+    item(key = "khai_mach_card") {
+        val jade = JadeTheme.colors
+        val ownedCount = state.ownedKhaiMachItemIds.size
+        val totalCount = GameCatalog.khaiMachItems.size
+
+        JadeCard(
+            highlighted = state.hasJoinedSect && !state.hasCompletedKhaiMach,
+            borderColor = if (state.hasCompletedKhaiMach) jade.statusSuccess.copy(alpha = 0.7f) else jade.borderBright.copy(alpha = 0.65f),
+            contentPadding = PaddingValues(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Bộ Vật Phẩm Khai Mạch",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (state.hasCompletedKhaiMach) jade.statusSuccess else jade.accentText
+                )
+                Text(
+                    text = if (state.hasCompletedKhaiMach) "Đã Khai Mạch" else "$ownedCount/$totalCount món",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = if (state.hasCompletedKhaiMach) jade.statusSuccess else jade.coinGold
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Thu thập đủ 3 bảo vật & nhập môn Võ Quán để đả thông kinh mạch, chính thức mở khóa thanh Khí Huyết.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                GameCatalog.khaiMachItems.forEach { item ->
+                    val isOwned = item.id in state.ownedKhaiMachItemIds
+                    val canBuy = !isOwned && !state.hasCompletedKhaiMach && state.totalCopper >= item.priceCopper
+                    Surface(
+                        color = jade.progressTrack.copy(alpha = 0.7f),
+                        shape = RectangleShape,
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (isOwned) jade.statusSuccess.copy(alpha = 0.6f) else item.rarity.color.copy(alpha = 0.45f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isOwned) jade.statusSuccess else item.rarity.color
+                                    )
+                                    RarityBadge(item.rarity)
+                                }
+                                Text(
+                                    text = item.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = jade.inkMuted
+                                )
+                                Text(
+                                    text = "Giá: ${GameFormulas.formatCurrencyCompact(item.priceCopper)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = WuxiaMonoFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = jade.coinGold
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            if (isOwned || state.hasCompletedKhaiMach) {
+                                Text(
+                                    text = "Đã có",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = jade.statusSuccess
+                                )
+                            } else {
+                                Button(
+                                    onClick = { onBuyKhaiMachItem(item.id) },
+                                    enabled = canBuy,
+                                    shape = RectangleShape,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = jade.glowStart,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        disabledContainerColor = jade.cardElevated,
+                                        disabledContentColor = jade.inkMuted
+                                    ),
+                                    modifier = Modifier.testTag("buy_khai_mach_${item.id}")
+                                ) {
+                                    Text("Mua", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!state.hasCompletedKhaiMach) {
+                Spacer(Modifier.height(10.dp))
+                val canActivate = state.hasJoinedSect && state.hasFullKhaiMachSet && !state.isDeceased
+                JadeGlowButton(
+                    text = "Đả Thông Kinh Mạch (Khai Mạch)",
+                    enabled = canActivate,
+                    accentStart = jade.coinGold,
+                    accentEnd = Color(0xFFFDE68A),
+                    onClick = onCompleteKhaiMach,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("complete_khai_mach_button")
+                )
+                if (!state.hasJoinedSect) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "* Cần nộp 10 Bạc nhập môn Võ Quán trước khi Khai Mạch.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = jade.coinGold
+                    )
                 }
             }
         }

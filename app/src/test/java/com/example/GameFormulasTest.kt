@@ -1,14 +1,25 @@
 package com.example
 
+import com.example.data.GameRepository
+import com.example.model.ActiveJob
+import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MajorRealm
+import com.example.model.MartialGrade
+import com.example.model.MartialType
 import com.example.model.OwnedMartialArt
+import com.example.model.RealmDefinition
+import com.example.model.RealmRegistry
 import com.example.model.RealmResourceType
+import com.example.model.RealmSystemCategory
 import com.example.model.StatBlock
+import com.example.model.SubRealm
+import com.example.model.defaultFarmPlots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,13 +50,23 @@ class GameFormulasTest {
     fun starterState_matchesSpecification() {
         val state = GameState()
         assertEquals(100L, state.totalCopper)
-        assertEquals(MajorRealm.PHAM_NHAN, state.majorRealm)
+        assertEquals(MajorRealm.PHAM_TRAN, state.majorRealm)
+        assertEquals(SubRealm.HA, state.subRealm)
+        assertEquals(StatBlock(1, 1, 1, 1, 1), state.baseStats)
+        assertEquals(100.0, state.hp, 0.0001)
+        assertEquals(100.0, state.stamina, 0.0001)
+        assertEquals(100.0, state.satiety, 0.0001)
+        assertEquals(0.0, state.cultivationProgress, 0.0001)
+        assertEquals(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, state.cultivationMax, 0.0001)
+        assertFalse(state.isDeceased)
         assertFalse(state.isQiBloodUnlocked)
         assertEquals(RealmResourceType.LOCKED, state.activeResourceType)
 
         val stats = GameFormulas.computeStats(state)
         assertEquals(0.09, stats.hpRegenPerSec, 0.0001)
         assertEquals(0.09, stats.staminaRegenPerSec, 0.0001)
+        assertEquals(100.0, stats.maxStamina, 0.0001)
+        assertEquals(100.0, stats.maxSatiety, 0.0001)
         assertEquals(10, stats.statCap)
     }
 
@@ -53,46 +74,109 @@ class GameFormulasTest {
     fun qiBloodCompressionAndConversion_isAccurate() {
         val stateAt100 = GameState(
             hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
-            qiBlood = 100.0
+            cultivationProgress = 100.0
         )
         assertTrue(stateAt100.isQiBloodUnlocked)
         assertEquals(RealmResourceType.QI_BLOOD, stateAt100.activeResourceType)
         assertEquals(0.0, GameFormulas.activeQiBloodBonusPercent(stateAt100), 0.0001)
 
-        val stateAt999 = stateAt100.copy(qiBlood = 999.0)
+        val stateAt999 = stateAt100.copy(cultivationProgress = 999.0)
         assertEquals(89.9, GameFormulas.activeQiBloodBonusPercent(stateAt999), 0.0001)
         assertEquals(1.0, GameFormulas.convertQiBloodToInternalForce(999.0), 0.00001)
         assertEquals(100.0 / 999.0, GameFormulas.convertQiBloodToInternalForce(100.0), 0.00001)
     }
 
     @Test
-    fun phamNhanBaseStats_clampedAt10WithBonusFormat() {
+    fun phamTranBaseStats_clampedAt10WithBonusFormat() {
         val state = GameState(
             hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
             equippedCongPhapIds = listOf("vk_bat_doan_cam"),
             baseStats = StatBlock(15, 14, 13, 12, 11),
-            qiBlood = 999.0 // +89.9% -> floor(10 * 0.899) = +8 to all base stats
+            cultivationProgress = 999.0 // +89.9% -> floor(10 * 0.899) = +8 to all 5 base stats
         )
         val computed = GameFormulas.computeStats(state)
-        assertEquals(10, computed.base.strength)
-        assertEquals(10, computed.base.vitality)
-        assertTrue(computed.totalBonus.strength >= 9) // +8 from QiBlood + 1 from Bát Đoạn Cẩm
-        assertEquals("10 (+${computed.totalBonus.strength})", GameFormulas.formatStatWithBonus(computed.base.strength, computed.totalBonus.strength))
+        assertEquals(10, computed.base.lucDao)
+        assertEquals(10, computed.base.thePhach)
+        assertEquals(10, computed.base.thanPhap)
+        assertEquals(10, computed.base.ngoTinh)
+        assertEquals(10, computed.base.canCo)
+        assertTrue(computed.totalBonus.lucDao >= 9) // +8 from QiBlood + 1 from Bát Đoạn Cẩm
+        assertEquals(
+            "10 (+${computed.totalBonus.lucDao})",
+            GameFormulas.formatStatWithBonus(computed.base.lucDao, computed.totalBonus.lucDao)
+        )
     }
 
     @Test
-    fun sevenRealms_mapToExpectedResources() {
+    fun sevenRealmsAndRealmRegistry_mapToExpectedResourcesLifespansAndCaps() {
         assertEquals(7, MajorRealm.entries.size)
-        assertEquals(RealmResourceType.QI_BLOOD, MajorRealm.PHAM_NHAN.resourceType)
+        assertEquals(7, RealmRegistry.voDaoRealms.size)
+
+        assertEquals(RealmResourceType.QI_BLOOD, MajorRealm.PHAM_TRAN.resourceType)
         assertEquals(RealmResourceType.INTERNAL_FORCE, MajorRealm.MINH_KINH.resourceType)
         assertEquals(RealmResourceType.INTERNAL_FORCE, MajorRealm.AM_KINH.resourceType)
         assertEquals(RealmResourceType.TRANSFORM_FORCE, MajorRealm.TONG_SU.resourceType)
         assertEquals(RealmResourceType.TRANSFORM_FORCE, MajorRealm.DAI_TONG_SU.resourceType)
         assertEquals(RealmResourceType.TRUE_QI, MajorRealm.HAU_THIEN.resourceType)
         assertEquals(RealmResourceType.TRUE_QI, MajorRealm.TIEN_THIEN.resourceType)
+
+        assertEquals(80, MajorRealm.PHAM_TRAN.lifespanYears)
+        assertEquals(90, MajorRealm.MINH_KINH.lifespanYears)
+        assertEquals(105, MajorRealm.AM_KINH.lifespanYears)
+        assertEquals(125, MajorRealm.TONG_SU.lifespanYears)
+        assertEquals(150, MajorRealm.DAI_TONG_SU.lifespanYears)
+        assertEquals(200, MajorRealm.HAU_THIEN.lifespanYears)
+        assertEquals(300, MajorRealm.TIEN_THIEN.lifespanYears)
+
+        assertEquals(10, MajorRealm.PHAM_TRAN.baseStatCap)
+        assertEquals(20, MajorRealm.MINH_KINH.baseStatCap)
+        assertEquals(30, MajorRealm.AM_KINH.baseStatCap)
+        assertEquals(40, MajorRealm.TONG_SU.baseStatCap)
+        assertEquals(50, MajorRealm.DAI_TONG_SU.baseStatCap)
+        assertEquals(60, MajorRealm.HAU_THIEN.baseStatCap)
+        assertEquals(70, MajorRealm.TIEN_THIEN.baseStatCap)
+
+        // SubRealms: HA -> TRUNG -> HAU -> DINH_PHONG -> (hidden) THAP_TUYET
+        assertEquals(SubRealm.TRUNG, SubRealm.HA.next())
+        assertEquals(SubRealm.HAU, SubRealm.TRUNG.next())
+        assertEquals(SubRealm.DINH_PHONG, SubRealm.HAU.next())
+        assertEquals(null, SubRealm.DINH_PHONG.next(includeHidden = false))
+        assertEquals(SubRealm.THAP_TUYET, SubRealm.DINH_PHONG.next(includeHidden = true))
+        assertTrue(SubRealm.THAP_TUYET.isHiddenExtreme)
+
+        // RealmRegistry chaining extensibility
+        val tienThienDef = RealmRegistry.byId("TIEN_THIEN")
+        assertNotNull(tienThienDef)
+        assertEquals("MINH_KINH", RealmRegistry.nextRealm("PHAM_TRAN")?.id)
+        try {
+            RealmRegistry.registerTuTienRealms(
+                listOf(
+                    RealmDefinition(
+                        id = "LUYEN_KHI",
+                        category = RealmSystemCategory.TU_TIEN,
+                        order = 7,
+                        displayName = "Luyện Khí",
+                        resourceType = RealmResourceType.TRUE_QI,
+                        baseStatCap = 100,
+                        lifespanYears = 450,
+                        baseMaxHp = 10_000.0,
+                        baseMaxStamina = 100.0,
+                        hasSubRealms = true,
+                        shortLore = "Bước vào Tu Tiên Giới."
+                    )
+                )
+            )
+            assertEquals("LUYEN_KHI", RealmRegistry.nextRealm("TIEN_THIEN")?.id)
+        } finally {
+            RealmRegistry.registerTuTienRealms(emptyList())
+        }
+
         assertEquals(9.0, GameCatalog.CHU_THIEN_DURATION_SEC, 0.0001)
+        assertEquals(24.0, GameCatalog.REAL_SECONDS_PER_GAME_DAY, 0.0001)
     }
 
     @Test
@@ -106,14 +190,21 @@ class GameFormulasTest {
         assertEquals(16, cal0.ageYears)
         assertEquals(80, cal0.lifespanYears)
 
-        // 360 days later -> Year 2, Month 1, Day 1, Age 17
+        // 360 days later -> Year 2, Month 2, Day 6, Age 17; Minh Kình lifespan = 90
         val later = fresh.copy(inGameElapsedDays = 360.0 + 35.0, majorRealm = MajorRealm.MINH_KINH)
         val calLater = GameFormulas.calendarInfo(later)
         assertEquals(2, calLater.year)
         assertEquals(2, calLater.month)
         assertEquals(6, calLater.day)
         assertEquals(17, calLater.ageYears)
-        assertEquals(100, calLater.lifespanYears)
+        assertEquals(90, calLater.lifespanYears)
+
+        // Lifespan clamp in PHAM_TRAN (max = (80 - 16) * 360 = 23,040 days)
+        val atMaxLife = fresh.copy(inGameElapsedDays = 30_000.0)
+        val calCapped = GameFormulas.calendarInfo(atMaxLife)
+        assertEquals(80, calCapped.ageYears)
+        assertEquals(80, calCapped.lifespanYears)
+        assertTrue(GameFormulas.hasExhaustedLifespan(atMaxLife))
 
         // Exact integer passive income per second
         val withBiz = fresh.copy(businessLevels = mapOf("biz_tea_stall" to 2, "biz_guild" to 1))
@@ -125,25 +216,26 @@ class GameFormulasTest {
         assertEquals(1_000_000L, firstPack.copperCost)
         assertEquals(60.0, firstPack.durationSec, 0.0001)
 
-        // Unjoined Phàm Nhân lists unmet breakthrough conditions
+        // Unjoined Phàm Trần lists 4 unmet breakthrough conditions (incl. Khai Mạch)
         val preview = GameFormulas.breakthroughPreview(fresh)
         assertFalse(preview.canBreakthrough)
-        assertEquals(3, preview.conditions.size)
+        assertEquals(4, preview.conditions.size)
         assertTrue(preview.conditions.none { it.met })
     }
 
     @Test
     fun vienManPermanentStatsAndSetBonus_applyEvenWhenUnequippedAndNoDoubleCount() {
-        // Bát Đoạn Cẩm mastered (1000 XP) while UNEQUIPPED -> +1 SM, +2 TC, +0.02/s HP regen permanently
+        // Bát Đoạn Cẩm mastered (1000 XP) while UNEQUIPPED -> +1 Lực Đạo, +2 Thể Phách, +0.02/s HP regen permanently
         val unequippedMastered = GameState(
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 1000.0)),
             equippedCongPhapIds = emptyList(),
             equippedVoKyIds = emptyList()
         )
         val statsUnequipped = GameFormulas.computeStats(unequippedMastered)
-        assertEquals(1, statsUnequipped.totalBonus.strength)
-        assertEquals(2, statsUnequipped.totalBonus.vitality)
-        assertEquals(0.09 + 0.02, statsUnequipped.hpRegenPerSec, 0.0001)
+        assertEquals(1, statsUnequipped.totalBonus.lucDao)
+        assertEquals(2, statsUnequipped.totalBonus.thePhach)
+        // Base 0.09 + 0.02 martial permanent + (total.thePhach(3) - 1) * 0.004 (= 0.008)
+        assertEquals(0.09 + 0.02 + 0.008, statsUnequipped.hpRegenPerSec, 0.0001)
         assertTrue("vk_bat_doan_cam" in statsUnequipped.permanentMasterySummary.masteredArtIds)
 
         // Same mastered manual still equipped -> must NOT double-count stats
@@ -164,39 +256,39 @@ class GameFormulasTest {
         assertTrue("set_thanh_phong" in setStats.permanentMasterySummary.completedSetIds)
         assertEquals(10.0, setStats.cultivationSpeedBonusPct, 0.0001)
         assertEquals(10.0, setStats.maxHpPercentBonus, 0.0001)
-        // Individual Viên Mãn (SM: 1+0+3=4, TC: 2+2+0=4, TP: 2, TT: 2) + Set Bonus (SM:+2, TC:+2, TT:+2)
-        assertEquals(6, setStats.totalBonus.strength)
-        assertEquals(6, setStats.totalBonus.vitality)
-        assertEquals(2, setStats.totalBonus.agility)
-        assertEquals(4, setStats.totalBonus.spirit)
+        // Individual Viên Mãn (LĐ:1+0+3=4, TP:2+2+0=4, TPh:2, CC:2) + Set Bonus (LĐ:+2, TP:+2, CC:+2)
+        assertEquals(6, setStats.totalBonus.lucDao)
+        assertEquals(6, setStats.totalBonus.thePhach)
+        assertEquals(2, setStats.totalBonus.thanPhap)
+        assertEquals(4, setStats.totalBonus.canCo)
     }
 
     @Test
-    fun equipmentSetBonuses246AndRegenBreakdown_areAccurate() {
-        // 2 pieces of Bộ Thanh Phong: eq_wp_bamboo (+2 SM, +1 TP) + eq_hm_cloth (+2 TT, +1 NT, +15 HP)
-        // 2-piece set bonus: +2 SM, +2 TC
+    fun equipmentSetBonuses2467AndRegenBreakdown_areAccurate() {
+        // 2 pieces of Bộ Thanh Phong: eq_wp_bamboo (+2 LĐ, +1 TP) + eq_hm_cloth (+2 CC, +1 NT, +15 HP)
+        // 2-piece set bonus: +2 LĐ, +2 TPh
         val twoPieces = GameState(
             equippedBySlot = mapOf(
-                com.example.model.EquipmentSlot.WEAPON to "eq_wp_bamboo",
-                com.example.model.EquipmentSlot.HELMET to "eq_hm_cloth"
+                EquipmentSlot.VU_KHI to "eq_wp_bamboo",
+                EquipmentSlot.MU to "eq_hm_cloth"
             )
         )
         val stats2 = GameFormulas.computeStats(twoPieces)
         assertEquals(1, stats2.activeEquipmentSets.size)
         assertEquals(2, stats2.activeEquipmentSets.first().equippedCount)
-        assertEquals(4, stats2.totalBonus.strength) // 2 + 2
-        assertEquals(2, stats2.totalBonus.vitality) // 0 + 2
-        assertEquals(1, stats2.totalBonus.agility)
-        assertEquals(2, stats2.totalBonus.spirit)
-        assertEquals(1, stats2.totalBonus.comprehension)
+        assertEquals(4, stats2.totalBonus.lucDao) // 2 + 2
+        assertEquals(2, stats2.totalBonus.thePhach) // 0 + 2
+        assertEquals(1, stats2.totalBonus.thanPhap)
+        assertEquals(2, stats2.totalBonus.canCo)
+        assertEquals(1, stats2.totalBonus.ngoTinh)
         assertEquals(0.0, stats2.hpRegenBreakdown.fromEquipmentSet, 0.0001)
 
-        // 4 pieces: add eq_ar_cloth (+2 TC, +25 HP, +0.02/s HP regen) + eq_pt_cloth (+1 TC, +2 TP, +15 Stam)
+        // 4 pieces: add eq_ar_cloth (+2 TPh, +25 HP, +0.02/s HP regen) + eq_pt_cloth (+1 TPh, +2 TP, +15 Stam)
         // 4-piece set bonus: +35 maxHP, +0.04/s HP regen
         val fourPieces = twoPieces.copy(
             equippedBySlot = twoPieces.equippedBySlot + mapOf(
-                com.example.model.EquipmentSlot.ARMOR to "eq_ar_cloth",
-                com.example.model.EquipmentSlot.PANTS to "eq_pt_cloth"
+                EquipmentSlot.AO to "eq_ar_cloth",
+                EquipmentSlot.QUAN to "eq_pt_cloth"
             )
         )
         val stats4 = GameFormulas.computeStats(fourPieces)
@@ -204,47 +296,66 @@ class GameFormulasTest {
         assertEquals(0.09, stats4.hpRegenBreakdown.base, 0.0001)
         assertEquals(0.02, stats4.hpRegenBreakdown.fromEquipment, 0.0001)
         assertEquals(0.04, stats4.hpRegenBreakdown.fromEquipmentSet, 0.0001)
-        assertEquals(0.09 + 0.02 + 0.04, stats4.hpRegenPerSec, 0.0001)
+        // total.thePhach = base(1) + bonus(5) = 6 -> fromRealm = 5 * 0.004 = 0.02
+        assertEquals(0.02, stats4.hpRegenBreakdown.fromRealm, 0.0001)
+        assertEquals(0.09 + 0.02 + 0.04 + 0.02, stats4.hpRegenPerSec, 0.0001)
         assertEquals(stats4.hpRegenBreakdown.total, stats4.hpRegenPerSec, 0.0001)
 
-        // 6 pieces: add eq_bt_straw (+2 TP, +15 Stam, +0.02/s Stam) + eq_ac_wood (+2 TT, +2 NT, +0.03/s Stam)
-        // 6-piece set bonus: +4 all stats, +25 Stam, +0.05/s Stam regen
+        // 6 pieces: add eq_bt_straw (+2 TP, +15 Stam, +0.02/s Stam) + eq_ac_wood (+2 CC, +2 NT, +0.03/s Stam)
+        // 6-piece set bonus: +4 all 5 stats, +25 Stam, +0.05/s Stam regen
         val sixPieces = fourPieces.copy(
             equippedBySlot = fourPieces.equippedBySlot + mapOf(
-                com.example.model.EquipmentSlot.BOOTS to "eq_bt_straw",
-                com.example.model.EquipmentSlot.ACCESSORY to "eq_ac_wood"
+                EquipmentSlot.GIAY to "eq_bt_straw",
+                EquipmentSlot.PHU_KIEN to "eq_ac_wood"
             )
         )
         val stats6 = GameFormulas.computeStats(sixPieces)
         assertEquals(6, stats6.activeEquipmentSets.first().equippedCount)
-        // Base items: SM 2, TC 3, TP 5, TT 4, NT 3 + Set 2 (+2 SM,+2 TC) + Set 6 (+4 all)
-        assertEquals(8, stats6.totalBonus.strength)
-        assertEquals(9, stats6.totalBonus.vitality)
-        assertEquals(9, stats6.totalBonus.agility)
-        assertEquals(8, stats6.totalBonus.spirit)
-        assertEquals(7, stats6.totalBonus.comprehension)
+        assertEquals(8, stats6.totalBonus.lucDao)
+        assertEquals(9, stats6.totalBonus.thePhach)
+        assertEquals(9, stats6.totalBonus.thanPhap)
+        assertEquals(8, stats6.totalBonus.canCo)
+        assertEquals(7, stats6.totalBonus.ngoTinh)
         assertEquals(0.09, stats6.staminaRegenBreakdown.base, 0.0001)
         assertEquals(0.05, stats6.staminaRegenBreakdown.fromEquipment, 0.0001)
         assertEquals(0.05, stats6.staminaRegenBreakdown.fromEquipmentSet, 0.0001)
-        assertEquals(0.09 + 0.05 + 0.05, stats6.staminaRegenPerSec, 0.0001)
+        // total.thanPhap = base(1) + bonus(9) = 10 -> fromRealm = 9 * 0.005 = 0.045
+        assertEquals(0.045, stats6.staminaRegenBreakdown.fromRealm, 0.0001)
+        assertEquals(0.09 + 0.05 + 0.05 + 0.045, stats6.staminaRegenPerSec, 0.0001)
         assertEquals(stats6.staminaRegenBreakdown.total, stats6.staminaRegenPerSec, 0.0001)
+
+        // 7 pieces: add eq_gt_thanh_phong (+2 LĐ, +1 TPh, +0.02/s Stam)
+        // 7-piece set bonus: +3 all 5 stats, +30 maxHP, +0.04/s HP regen
+        val sevenPieces = sixPieces.copy(
+            equippedBySlot = sixPieces.equippedBySlot + (EquipmentSlot.GANG_TAY to "eq_gt_thanh_phong")
+        )
+        val stats7 = GameFormulas.computeStats(sevenPieces)
+        assertEquals(7, stats7.activeEquipmentSets.first().equippedCount)
+        assertEquals(13, stats7.totalBonus.lucDao)
+        assertEquals(13, stats7.totalBonus.thePhach)
+        assertEquals(12, stats7.totalBonus.thanPhap)
+        assertEquals(11, stats7.totalBonus.canCo)
+        assertEquals(10, stats7.totalBonus.ngoTinh)
     }
 
     @Test
-    fun farmNinePlotsAndTenSoilLevels_areAccurate() {
+    fun farmTenPlotsInclSpiritEyeAndTenSoilLevels_areAccurate() {
         val fresh = GameState()
-        assertEquals(9, fresh.plots.size)
+        assertEquals(10, fresh.plots.size)
         assertEquals(2, fresh.plots.count { it.unlocked })
-        assertEquals(9, GameCatalog.plotUnlockCosts.size)
+        assertEquals(10, GameCatalog.plotUnlockCosts.size)
         assertEquals(10, GameCatalog.MAX_SOIL_LEVEL)
 
-        // All soil upgrades 1..9 have positive costs; level 10 has 0 cost
+        val spiritPlot = fresh.plots[GameCatalog.SPIRIT_EYE_PLOT_INDEX]
+        assertTrue(spiritPlot.isSpiritEye)
+        assertEquals(3, spiritPlot.soilLevel)
+        assertFalse(spiritPlot.unlocked)
+
         for (lvl in 1..9) {
             assertTrue(GameCatalog.soilUpgradeCost(lvl) > 0L)
         }
         assertEquals(0L, GameCatalog.soilUpgradeCost(10))
 
-        // Speed & yield bonuses across soil tiers
         assertEquals(1.0, GameCatalog.soilSpeedMultiplier(1), 0.0001)
         assertEquals(0, GameCatalog.soilYieldBonus(3))
         assertEquals(1, GameCatalog.soilYieldBonus(4))
@@ -253,42 +364,44 @@ class GameFormulasTest {
         assertEquals(2.35, GameCatalog.soilSpeedMultiplier(10), 0.0001)
         assertEquals(135, GameCatalog.soilSpeedBonusPercent(10))
 
-        // Default farm plots list matches 9 slots with first 2 unlocked at level 1
-        val defaults = com.example.model.defaultFarmPlots()
-        assertEquals(9, defaults.size)
+        val defaults = defaultFarmPlots()
+        assertEquals(10, defaults.size)
         assertTrue(defaults[0].unlocked && defaults[1].unlocked)
         assertFalse(defaults[2].unlocked)
         assertFalse(defaults[8].unlocked)
+        assertTrue(defaults[9].isSpiritEye)
         assertEquals(1, defaults[0].soilLevel)
     }
 
     @Test
     fun martialGradeCapAndExpandedTownCatalog_workCorrectly() {
-        // Phàm Phẩm Hạ (Bát Đoạn Cẩm - Tâm Pháp) supports up to Phàm Nhân -> blocks breaking through to Minh Kình
-        val phamHaState = GameState(
+        // Nhất Phẩm (Bát Đoạn Cẩm) supports up to Phàm Trần -> blocks breaking through to Minh Kình
+        val nhatPhamState = GameState(
             hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
             sectRank = 1,
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
             equippedCongPhapIds = listOf("vk_bat_doan_cam"),
-            qiBlood = 150.0
+            cultivationProgress = 150.0
         )
-        assertEquals(com.example.model.MartialType.CONG_PHAP, GameCatalog.martialArtById("vk_bat_doan_cam")?.type)
-        assertEquals(MajorRealm.PHAM_NHAN, GameFormulas.maxSupportedRealmForEquippedMartial(phamHaState))
-        assertFalse(GameFormulas.breakthroughPreview(phamHaState).canBreakthrough)
+        assertEquals(MartialType.CONG_PHAP, GameCatalog.martialArtById("vk_bat_doan_cam")?.type)
+        assertEquals(MajorRealm.PHAM_TRAN, GameFormulas.maxSupportedRealmForEquippedMartial(nhatPhamState))
+        assertFalse(GameFormulas.breakthroughPreview(nhatPhamState).canBreakthrough)
 
-        // Switching/adding Phàm Phẩm Trung (Thanh Phong Thổ Nạp Quyết) unlocks Minh Kình breakthrough
-        val phamTrungState = phamHaState.copy(
-            ownedMartialArts = phamHaState.ownedMartialArts + ("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet")),
+        // Switching to Nhị Phẩm unlocks Minh Kình breakthrough
+        val nhiPhamState = nhatPhamState.copy(
+            ownedMartialArts = nhatPhamState.ownedMartialArts + ("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet")),
             equippedCongPhapIds = listOf("cp_duong_sinh_quyet")
         )
-        assertEquals(MajorRealm.MINH_KINH, GameFormulas.maxSupportedRealmForEquippedMartial(phamTrungState))
-        assertTrue(GameFormulas.breakthroughPreview(phamTrungState).canBreakthrough)
+        assertEquals(MajorRealm.MINH_KINH, GameFormulas.maxSupportedRealmForEquippedMartial(nhiPhamState))
+        assertTrue(GameFormulas.breakthroughPreview(nhiPhamState).canBreakthrough)
 
-        // Minh Kình Viên mãn requires Hoàng Phẩm+ to break into Ám Kình
-        val minhKinhBlocked = phamTrungState.copy(
+        // Minh Kình Đỉnh Phong requires Tam Phẩm+ to break into Ám Kình (with core tier 1 < 3)
+        val minhKinhBlocked = nhiPhamState.copy(
             majorRealm = MajorRealm.MINH_KINH,
-            subRealm = com.example.model.SubRealm.VIEN_MAN,
-            internalForce = 500.0
+            subRealm = SubRealm.DINH_PHONG,
+            coreMartialTier = 1,
+            cultivationProgress = 500.0
         )
         assertFalse(GameFormulas.breakthroughPreview(minhKinhBlocked).canBreakthrough)
 
@@ -304,21 +417,22 @@ class GameFormulasTest {
         assertEquals(9_000L, GameCatalog.SECT_PRACTICE_COST_COPPER)
         assertEquals(3, GameCatalog.MAX_TUITION_DEBT_MONTHS)
         assertTrue(GameCatalog.businesses.size >= 10)
-        assertTrue(GameCatalog.foods.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
-        assertTrue(GameCatalog.equipments.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
-        assertTrue(GameCatalog.villageJobs.map { it.minRealm }.toSet().size == MajorRealm.entries.size)
+        assertEquals(MajorRealm.entries.size, GameCatalog.foods.map { it.minRealm }.toSet().size)
+        assertEquals(MajorRealm.entries.size, GameCatalog.equipments.map { it.minRealm }.toSet().size)
+        assertEquals(MajorRealm.entries.size, GameCatalog.villageJobs.map { it.minRealm }.toSet().size)
 
-        // All 7 MartialGrades and both Công Pháp & Võ Kỹ exist across grades
-        assertEquals(com.example.model.MartialGrade.entries.size, GameCatalog.martialArts.map { it.grade }.toSet().size)
+        // All 10 MartialGrades & all 3 MartialTypes exist
+        assertEquals(MartialGrade.entries.size, GameCatalog.martialArts.map { it.grade }.toSet().size)
+        assertEquals(MartialType.entries.toSet(), GameCatalog.martialArts.map { it.type }.toSet())
         GameCatalog.martialSets.forEach { set ->
             assertTrue(set.martialArtIds.all { GameCatalog.martialArtById(it) != null })
         }
 
-        // All 7 equipment sets have all 6 equipment slots covered
+        // All 7 equipment sets have all 7 equipment slots covered
         assertEquals(7, GameCatalog.equipmentSets.size)
         GameCatalog.equipmentSets.forEach { setDef ->
             val slots = GameCatalog.equipments.filter { it.setId == setDef.id }.map { it.slot }.toSet()
-            assertEquals(com.example.model.EquipmentSlot.entries.size, slots.size)
+            assertEquals(EquipmentSlot.entries.size, slots.size)
         }
 
         // All 10 soil levels have seeds & all villageJob bonus IDs exist in GameCatalog
@@ -328,12 +442,12 @@ class GameFormulasTest {
             assertTrue(sell in 1L until seed.seedPriceCopper)
         }
         GameCatalog.villageJobs.forEach { job ->
-            job.rewardConsumableId?.let { assertTrue(GameCatalog.consumableById(it) != null) }
-            job.rewardSeedId?.let { assertTrue(GameCatalog.seedById(it) != null) }
+            job.rewardConsumableId?.let { assertNotNull(GameCatalog.consumableById(it)) }
+            job.rewardSeedId?.let { assertNotNull(GameCatalog.seedById(it)) }
         }
 
-        // Dynamic primary cultivation action labels & Phàm Nhân Rèn Luyện costs + Võ Quán buff
-        assertEquals("Rèn Luyện", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.PHAM_NHAN))
+        // Dynamic primary cultivation action labels & Phàm Trần Rèn Luyện costs + Võ Quán buff
+        assertEquals("Rèn Luyện", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.PHAM_TRAN))
         assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.MINH_KINH))
         assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.AM_KINH))
         assertEquals("Vận Kình", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.TONG_SU))
@@ -341,13 +455,13 @@ class GameFormulasTest {
         assertEquals("Chu Thiên", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.HAU_THIEN))
         assertEquals("Chu Thiên", com.example.ui.components.primaryCultivationActionLabel(MajorRealm.TIEN_THIEN))
 
-        val phamStats = GameFormulas.computeStats(phamHaState)
+        val phamStats = GameFormulas.computeStats(nhatPhamState)
         assertEquals(0.0, phamStats.cycleStaminaCost, 0.0001)
         assertEquals(2.0, phamStats.cycleYieldEstimate, 0.0001) // 1.0 base + 1.0 Võ Quán Cấp 1 buff
-        val rank5Stats = GameFormulas.computeStats(phamHaState.copy(sectRank = 5))
+        val rank5Stats = GameFormulas.computeStats(nhatPhamState.copy(sectRank = 5))
         assertEquals(6.0, rank5Stats.cycleYieldEstimate, 0.0001) // 1.0 base + 5.0 Võ Quán Cấp 5 buff
-        val unjoinedOrExpelledStats = GameFormulas.computeStats(phamHaState.copy(hasJoinedSect = false))
-        assertEquals(1.0, unjoinedOrExpelledStats.cycleYieldEstimate, 0.0001) // 0 buff when unjoined/expelled
+        val unjoinedOrExpelledStats = GameFormulas.computeStats(nhatPhamState.copy(hasJoinedSect = false))
+        assertEquals(1.0, unjoinedOrExpelledStats.cycleYieldEstimate, 0.0001)
     }
 
     @Test
@@ -356,7 +470,6 @@ class GameFormulasTest {
         assertEquals("Ký Danh Đệ Tử", GameCatalog.sectRankDef(1).title)
         assertEquals("Quán Chủ", GameCatalog.sectRankDef(10).title)
 
-        // Ranks 1..6 pay strictly escalating monthly tuition
         for (rank in 1..5) {
             val cur = GameCatalog.sectRankDef(rank).monthlyTuitionCopper
             val next = GameCatalog.sectRankDef(rank + 1).monthlyTuitionCopper
@@ -365,7 +478,6 @@ class GameFormulasTest {
         }
         assertTrue(GameCatalog.sectRankDef(6).monthlyTuitionCopper > 0L)
 
-        // Ranks 7..9 pay 0 tuition and grant silver stipend + elixirs & precious beast meat
         for (rank in 7..9) {
             val tier = GameCatalog.sectRankDef(rank)
             assertEquals(0L, tier.monthlyTuitionCopper)
@@ -374,17 +486,129 @@ class GameFormulasTest {
             assertTrue(tier.rewardConsumableIds.all { (id, _) -> GameCatalog.consumableById(id) != null })
         }
 
-        // Rank calculation and Võ Quán estate linkage
         assertEquals(1, GameFormulas.calculateSectRankForContribution(0.0))
         assertEquals(2, GameFormulas.calculateSectRankForContribution(60.0))
         assertEquals(10, GameFormulas.calculateSectRankForContribution(2_600.0))
         assertTrue(GameCatalog.businessById("biz_vo_quan")?.isSectEstate == true)
 
-        // All martial arts boost 1-2 specialized stats (max 2 non-zero stats per manual)
         GameCatalog.martialArts.forEach { art ->
             val sb = art.statBonus
-            val nonZeroStats = listOf(sb.strength, sb.vitality, sb.agility, sb.spirit, sb.comprehension).count { it > 0 }
+            val nonZeroStats = listOf(sb.lucDao, sb.thanPhap, sb.thePhach, sb.ngoTinh, sb.canCo).count { it > 0 }
             assertTrue("Manual ${art.id} has $nonZeroStats stats", nonZeroStats in 1..2)
         }
+    }
+
+    @Test
+    fun offlineCatchup_advancesAgeFarmIncomeSatietyAndStopsAtLifespanCap() {
+        val firstJob = GameCatalog.villageJobs.first()
+        val firstSeed = GameCatalog.seeds.first()
+        val basePlots = defaultFarmPlots().toMutableList()
+        basePlots[0] = basePlots[0].copy(plantedSeedId = firstSeed.id, elapsedSeconds = 0.0)
+
+        val startMs = 1_000_000L
+        val state = GameState(
+            totalCopper = 500L,
+            satiety = 100.0,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
+            isCultivating = true,
+            cycleElapsedSec = 0.0,
+            hp = 150.0,
+            maxHp = 150.0,
+            plots = basePlots,
+            activeJob = ActiveJob(jobId = firstJob.id, elapsedSeconds = 0.0),
+            businessLevels = mapOf("biz_tea_stall" to 1),
+            lastUpdatedEpochMs = startMs
+        )
+
+        // Advance 240 seconds = 10 in-game days
+        val (caughtUp, effectiveSec) = GameRepository.applyOfflineCatchup(state, startMs + 240_000L)
+        assertEquals(240.0, effectiveSec, 0.0001)
+        assertEquals(10.0, caughtUp.inGameElapsedDays, 0.0001)
+        assertFalse(caughtUp.isDeceased)
+        // Satiety decays 10/day -> 100 - 10 * 10 = 0
+        assertEquals(0.0, caughtUp.satiety, 0.0001)
+        // Farm plot advanced up to growSeconds
+        assertEquals(minOf(firstSeed.growSeconds, 240.0), caughtUp.plots[0].elapsedSeconds, 0.0001)
+        // Pending business income: biz_tea_stall = 15/sec * 240 = 3600 copper
+        assertEquals(15.0 * 240.0, caughtUp.pendingBusinessCopper, 0.1)
+        // 1 cycle completed offline (since effectiveSec = 240s >= 9s)
+        assertEquals(1, caughtUp.totalCyclesCompleted)
+        assertTrue(caughtUp.cultivationProgress > 0.0)
+        // Job completed if 240s >= durationSeconds
+        if (240.0 >= firstJob.durationSeconds) {
+            assertEquals(null, caughtUp.activeJob)
+            assertEquals(500L + firstJob.rewardCopper, caughtUp.totalCopper)
+        }
+
+        // Approaching lifespan cap (only 5 game days left = 120s)
+        val maxDays = GameFormulas.maxLifespanElapsedDays(state)
+        val nearDeath = state.copy(
+            inGameElapsedDays = maxDays - 5.0,
+            pendingBusinessCopper = 0.0,
+            lastUpdatedEpochMs = startMs
+        )
+        val (deceasedState, usedDeathSec) = GameRepository.applyOfflineCatchup(nearDeath, startMs + 600_000L)
+        assertTrue(deceasedState.isDeceased)
+        assertFalse(deceasedState.isCultivating)
+        assertFalse(deceasedState.autoCultivate)
+        assertEquals(null, deceasedState.activeJob)
+        assertEquals(120.0, usedDeathSec, 0.001)
+        assertEquals(maxDays, deceasedState.inGameElapsedDays, 0.0001)
+        assertEquals(80, GameFormulas.calendarInfo(deceasedState).ageYears)
+    }
+
+    @Test
+    fun banMenhNineSlotsTenTierMasteryKhaiMachAndTenLevelEstate_workCorrectly() {
+        // 1. Khai Mạch gating
+        val joinedOnly = GameState(hasJoinedSect = true, hasCompletedKhaiMach = false)
+        assertFalse(joinedOnly.isQiBloodUnlocked)
+        assertEquals(RealmResourceType.LOCKED, joinedOnly.activeResourceType)
+        val unlocked = joinedOnly.copy(hasCompletedKhaiMach = true)
+        assertTrue(unlocked.isQiBloodUnlocked)
+        assertEquals(RealmResourceType.QI_BLOOD, unlocked.activeResourceType)
+
+        // 2. 10-tier mastery (Tầng 1..9 + Tầng 10 Viên Mãn)
+        assertEquals("Tầng 1", GameFormulas.masteryStage(0.0).label)
+        assertEquals("Tầng 9", GameFormulas.masteryStage(850.0).label)
+        val mastered = GameFormulas.masteryStage(1000.0)
+        assertTrue(mastered.isMastered)
+        assertEquals("Tầng 10 • Viên Mãn", mastered.label)
+
+        // 3. Cửu Tiêu Thập Tuyệt Quyết & 9 slots (3 + 4 + 2)
+        assertEquals(3, GameCatalog.MAX_CONG_PHAP_SLOTS)
+        assertEquals(4, GameCatalog.MAX_VO_KY_SLOTS)
+        assertEquals(2, GameCatalog.MAX_BI_THUAT_SLOTS)
+        val coreTier1 = GameCatalog.coreMartialDefForTier(1)
+        val coreTier9 = GameCatalog.coreMartialDefForTier(9)
+        assertTrue(coreTier9.baseCycleYield > coreTier1.baseCycleYield)
+
+        val minhKinhCore = GameState(
+            majorRealm = MajorRealm.MINH_KINH,
+            coreMartialTier = 4,
+            equippedBiThuatIds = listOf("bt_tuc_tinh_phap", "bt_huyen_linh_cam_ngoc"),
+            ownedMartialArts = mapOf(
+                "bt_tuc_tinh_phap" to OwnedMartialArt("bt_tuc_tinh_phap", 100.0),
+                "bt_huyen_linh_cam_ngoc" to OwnedMartialArt("bt_huyen_linh_cam_ngoc", 200.0)
+            )
+        )
+        assertTrue(GameFormulas.isCoreBanMenhActive(minhKinhCore))
+        assertEquals(MajorRealm.AM_KINH, GameFormulas.maxSupportedRealmForEquippedMartial(minhKinhCore))
+        assertEquals(
+            MajorRealm.TIEN_THIEN,
+            GameFormulas.maxSupportedRealmForEquippedMartial(minhKinhCore.copy(coreMartialTier = 9))
+        )
+
+        // 4. Tiểu Viện 10 cấp
+        assertEquals(10, GameCatalog.estateLevels.size)
+        val estate1 = GameCatalog.estateLevelDef(1)
+        val estate10 = GameCatalog.estateLevelDef(10)
+        assertEquals("Lều Tranh", estate1.tierGroup)
+        assertEquals("Cửu Tiêu Trạch Viện", estate10.tierGroup)
+        val statsEstate10 = GameFormulas.computeStats(GameState(estateLevel = 10))
+        assertEquals(estate10.hpRegenBonus, statsEstate10.hpRegenBreakdown.fromEstate, 0.0001)
+        assertEquals(estate10.staminaRegenBonus, statsEstate10.staminaRegenBreakdown.fromEstate, 0.0001)
+        assertEquals(0.50, statsEstate10.satietyDecayMultiplier, 0.0001)
     }
 }

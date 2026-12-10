@@ -212,11 +212,11 @@ internal fun Modifier.sharpVerticalScrollbar(
  */
 internal fun buildPermanentStatBadges(summary: PermanentMasterySummary): List<String> = buildList {
     val s = summary.statBonus
-    if (s.strength > 0) add("SM +${s.strength}")
-    if (s.vitality > 0) add("TC +${s.vitality}")
-    if (s.agility > 0) add("TP +${s.agility}")
-    if (s.spirit > 0) add("TT +${s.spirit}")
-    if (s.comprehension > 0) add("NT +${s.comprehension}")
+    if (s.lucDao > 0) add("LĐ +${s.lucDao}")
+    if (s.thePhach > 0) add("TPh +${s.thePhach}")
+    if (s.thanPhap > 0) add("TP +${s.thanPhap}")
+    if (s.canCo > 0) add("CC +${s.canCo}")
+    if (s.ngoTinh > 0) add("NT +${s.ngoTinh}")
     if (summary.hpRegenBonus > 0) add("Hồi HP +${GameFormulas.formatDecimal(summary.hpRegenBonus, 2)}/s")
     if (summary.staminaRegenBonus > 0) add("Hồi TL +${GameFormulas.formatDecimal(summary.staminaRegenBonus, 2)}/s")
     if (summary.cultivationSpeedBonusPct > 0) add("Tốc Tu +${summary.cultivationSpeedBonusPct.roundToInt()}%")
@@ -235,10 +235,22 @@ internal fun MartialSelectionPopup(
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
-    val currentEquippedId = if (targetType == MartialType.CONG_PHAP) {
-        state.equippedCongPhapIds.firstOrNull()
-    } else {
-        state.equippedVoKyIds.firstOrNull()
+    val equippedIds = remember(
+        state.equippedCongPhapIds,
+        state.equippedVoKyIds,
+        state.equippedBiThuatIds,
+        targetType
+    ) {
+        when (targetType) {
+            MartialType.CONG_PHAP -> state.equippedCongPhapIds.toSet()
+            MartialType.VO_KY -> state.equippedVoKyIds.toSet()
+            MartialType.BI_THUAT -> state.equippedBiThuatIds.toSet()
+        }
+    }
+    val maxSlots = when (targetType) {
+        MartialType.CONG_PHAP -> GameCatalog.MAX_CONG_PHAP_SLOTS
+        MartialType.VO_KY -> GameCatalog.MAX_VO_KY_SLOTS
+        MartialType.BI_THUAT -> GameCatalog.MAX_BI_THUAT_SLOTS
     }
 
     // Only owned manuals of matching type that are NOT yet 100% (chưa Viên Mãn)
@@ -308,11 +320,7 @@ internal fun MartialSelectionPopup(
                     // Header (tối giản — không nút X, chạm vùng tối bên ngoài để đóng)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = if (targetType == MartialType.CONG_PHAP) {
-                                "Chọn Tâm Pháp Chủ Tu"
-                            } else {
-                                "Chọn Võ Kỹ Chủ Tu"
-                            },
+                            text = "Chọn ${targetType.displayName} Chủ Tu",
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = WuxiaDisplayFamily,
                                 fontWeight = FontWeight.Bold,
@@ -321,7 +329,7 @@ internal fun MartialSelectionPopup(
                             color = jade.accentText
                         )
                         Text(
-                            text = "Hiển thị bí tịch đã sở hữu & chưa đạt Viên Mãn (${candidates.size})",
+                            text = "Đang gắn ${equippedIds.size}/$maxSlots ô • Chưa Viên Mãn (${candidates.size})",
                             style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
                             color = jade.inkMuted
                         )
@@ -382,7 +390,7 @@ internal fun MartialSelectionPopup(
                             MartialPickerCandidateCard(
                                 def = def,
                                 owned = owned,
-                                isEquipped = def.id == currentEquippedId,
+                                isEquipped = def.id in equippedIds,
                                 onClick = { onSelectManual(def.id) }
                             )
                         }
@@ -405,7 +413,7 @@ internal fun MartialSelectionPopup(
                                     MartialPickerCandidateCard(
                                         def = def,
                                         owned = owned,
-                                        isEquipped = def.id == currentEquippedId,
+                                        isEquipped = def.id in equippedIds,
                                         onClick = { onSelectManual(def.id) }
                                     )
                                 }
@@ -761,7 +769,9 @@ private fun MartialSetCard(
                     val def = GameCatalog.martialArtById(artId) ?: return@forEach
                     val owned = state.ownedMartialArts[artId]
                     val isMastered = owned != null && GameFormulas.isMartialMastered(owned.masteryXp)
-                    val isEquipped = artId in state.equippedCongPhapIds || artId in state.equippedVoKyIds
+                    val isEquipped = artId in state.equippedCongPhapIds ||
+                        artId in state.equippedVoKyIds ||
+                        artId in state.equippedBiThuatIds
                     val pct = owned?.let { GameFormulas.masteryStage(it.masteryXp).percentTotal } ?: 0
 
                     MartialSetMemberRow(
@@ -852,7 +862,7 @@ private fun MartialSetMemberRow(
                         .padding(horizontal = 4.dp, vertical = 1.dp)
                 ) {
                     Text(
-                        text = if (def.type == MartialType.CONG_PHAP) "Tâm Pháp" else "Võ Kỹ",
+                        text = def.type.displayName,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 8.5.sp,
                             lineHeight = 12.sp

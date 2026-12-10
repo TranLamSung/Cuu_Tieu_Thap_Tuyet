@@ -414,44 +414,45 @@ fun MartialChronicleDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ChronicleSectionTitle("I. Tu Luyện & Bế Quan")
+                ChronicleSectionTitle("I. Tu Luyện, Thời Gian & Thọ Nguyên")
                 ChronicleCard {
+                    ChronicleRuleLine("Thời gian chuẩn: 24 giây thực tế = 1 ngày (30 ngày/tháng, 12 tháng/năm). Cạn Thọ Nguyên sẽ rơi vào trạng thái Tọa Hóa.")
                     ChronicleRuleLine("Tiền tệ hệ 1.000: 1.000 Đồng = 1 Bạc • 1.000 Bạc = 1 Vàng.")
-                    ChronicleRuleLine("Rèn Luyện (Phàm Nhân): Mỗi chu kỳ 9 giây tiêu hao 99 Sinh Lực để rèn +1 Khí Huyết (cộng thêm buff theo cấp bậc Võ Quán khi đang là đệ tử) và tăng độ thuần thục bí tịch.")
-                    ChronicleRuleLine("Vận Kình (Minh Kình → Đại Tông Sư): Tiêu hao Thể Lực mỗi 9 giây để ngưng tụ Nội Kình / Hóa Kình.")
+                    ChronicleRuleLine("Rèn Luyện (Phàm Trần): Mỗi chu kỳ 9 giây tiêu hao 99 Sinh Mệnh để rèn +1 Khí Huyết (cộng thêm buff theo cấp bậc Võ Quán khi đang là đệ tử) và tăng độ thuần thục bí tịch.")
+                    ChronicleRuleLine("Vận Kình (Minh Kình → Đại Tông Sư): Tiêu hao Thể Lực (0–100) mỗi 9 giây để ngưng tụ Nội Kình / Hóa Kình.")
                     ChronicleRuleLine("Chu Thiên (Hậu Thiên & Tiên Thiên): Dẫn thiên địa linh khí hành đại chu thiên mỗi 9 giây để tích lũy Chân Khí.")
                     ChronicleRuleLine("Nén Khí Huyết (101–999): Đạt tối thiểu 100 Khí Huyết có thể đột phá. Mỗi điểm vượt ngưỡng 100 cộng +0.1% vĩnh viễn vào Ngũ Đại Căn Cốt (tối đa +89.9% ở 999); khi lên Minh Kình quy đổi 999 Khí Huyết = 1.000 Nội Kình.")
-                    ChronicleRuleLine("Bế Quan: Tiêu hao Sinh Lực rèn trực tiếp hoặc dùng Vàng mở khóa thời gian Tự Động treo máy (1 Vàng = 60 giây).")
+                    ChronicleRuleLine("Bế Quan & Độ No: Thanh Độ No (0–100) giảm dần mỗi ngày, hồi qua ẩm thực tại Tửu Quán hoặc linh thảo.")
                 }
 
-                ChronicleSectionTitle("II. Cơ Chế 10 Cấp Bậc Võ Quán")
+                ChronicleSectionTitle("II. Võ Quán, Khai Mạch & Tiểu Viện 10 Cấp")
                 ChronicleCard {
-                    ChronicleRuleLine("Nhập Môn: Đến Địa Đồ → Võ Quán nộp 10 Bạc nhận Tâm Pháp Bát Đoạn Cẩm (Phàm Phẩm Hạ) để khai mở tầng Khí Huyết.")
+                    ChronicleRuleLine("Chặng 1 Phàm Trần: Làm thuê rèn Ngũ Đại Căn Cốt, nộp 10 Bạc vào Thanh Vân Võ Quán nhận Bát Đoạn Cẩm (Nhất Phẩm) và thu thập đủ 3 món Bộ Vật Phẩm Khai Mạch để mở khóa thanh Khí Huyết.")
                     ChronicleRuleLine("Khảo Hạch (9 Bạc/lần): Điểm Cống Hiến thăng cấp từ Cấp 1 đến Cấp 10 chỉ nhận duy nhất qua nút Khảo Hạch. Cấp bậc càng cao, Rèn Luyện càng nhận thêm buff Khí Huyết.")
-                    ChronicleRuleLine("Học Phí & Nợ Học Phí: Mỗi tháng tự động trừ học phí kỳ mới (giữ nguyên nợ cũ nếu có). Nợ tối đa 3/3 tháng; nếu sang tháng mới khi đang nợ 3/3 mà vẫn thiếu bạc sẽ bị trục xuất lập tức.")
+                    ChronicleRuleLine("Tiểu Viện 10 Cấp (Lều Tranh → Nhà Gỗ → Tĩnh Viện Đá Xanh → Cửu Tiêu Trạch Viện): Tăng hồi Sinh Lực/Thể Lực, tốc độ tu luyện và giảm tốc độ hao Độ No.")
                 }
 
-                ChronicleSectionTitle("III. Phẩm Cấp Công Pháp & Võ Kỹ")
+                ChronicleSectionTitle("III. Cửu Tiêu Thập Tuyệt Quyết & 9 Ô Võ Học")
                 ChronicleCard {
-                    ChronicleRuleLine("Thất Phẩm Bí Tịch: Phàm Hạ → Phàm Trung → Hoàng Phẩm → Linh Phẩm → Huyền Phẩm → Địa Phẩm → Thiên Phẩm.")
-                    ChronicleRuleLine("Giới Hạn Cảnh Giới: Bí tịch đang gắn quyết định cảnh giới đột phá tối đa (ví dụ Phàm Hạ chỉ hỗ trợ tới Phàm Nhân; phải thỉnh Phàm Trung mới lên Minh Kình).")
-                    ChronicleRuleLine("Tham Ngộ & Viên Mãn: Lĩnh ngộ bí tịch tới 100% (Viên Mãn) sẽ khắc cốt vĩnh viễn toàn bộ thuộc tính, và đủ Bộ Bí Tịch sẽ kích hoạt Cộng Hưởng Bộ.")
+                    ChronicleRuleLine("Quy luật 9–10: Trang bị & Bí tịch chia thành Nhất Phẩm → Cửu Phẩm cùng bậc 10 tối thượng Thập Tuyệt. Mỗi cuốn bí tịch luyện 9 tầng thường + Tầng 10 (Thập Tuyệt Viên Mãn).")
+                    ChronicleRuleLine("Công Pháp Bản Mệnh: Cửu Tiêu Thập Tuyệt Quyết tự động khai mở khi lên Minh Kình và có thể tiến hóa từ Nhất Phẩm → Cửu Phẩm.")
+                    ChronicleRuleLine("9 Ô Chủ Tu: Gắn tối đa 3 Công Pháp, 4 Võ Kỹ và 2 Bí Thuật; luyện lên Tầng 10 Viên Mãn để khắc cốt vĩnh viễn và kích hoạt Cộng Hưởng Bộ.")
                 }
 
-                ChronicleSectionTitle("IV. Linh Điền, Sản Nghiệp & Trang Bị")
+                ChronicleSectionTitle("IV. Linh Điền 10 Ô, Sản Nghiệp & Trang Bị 7 Ô")
                 ChronicleCard {
-                    ChronicleRuleLine("Linh Điền (9 ô, Đất 10 cấp): Khai hoang ruộng và nâng cấp linh thổ giúp tăng tốc độ sinh trưởng lẫn sản lượng linh thảo thu hoạch.")
+                    ChronicleRuleLine("Linh Điền (9 ô thường + Ô thứ 10 Linh Nhãn): Đất 10 cấp cùng 10 bậc hạt giống (từ lương thực nấu ăn tới thần thảo cấp 10). Linh Nhãn cho x2 tốc độ và +2 sản lượng.")
                     ChronicleRuleLine("Sản Nghiệp: Đầu tư trà quán, dược đường, chú kiếm lò, tiêu cục, khoáng mạch... để nhận đồng bạc thụ động mỗi giây.")
-                    ChronicleRuleLine("Trang Bị 6 Ô: Vũ Khí, Hộ Giáp, Mão Khôi, Hộ Thối, Hài Lý, Ngọc Bội — mặc đủ 2 / 4 / 6 món cùng Bộ để kích hoạt hiệu ứng cộng hưởng.")
+                    ChronicleRuleLine("Trang Bị 7 Ô: Mũ, Áo, Quần, Giày, Găng Tay, Vũ Khí, Phụ Kiện — mặc đủ 2 / 4 / 6 / 7 món cùng Bộ để kích hoạt cộng hưởng.")
                 }
 
                 ChronicleSectionTitle("V. Ngũ Đại Căn Cốt & Khóa Trần")
                 ChronicleCard {
-                    ChronicleRuleLine("Sức Mạnh: Tăng uy lực ngoại công & quyền cước thực chiến.")
-                    ChronicleRuleLine("Thể Chất: Tăng Sinh Lực tối đa (+6/điểm) & độ bền gân cốt.")
-                    ChronicleRuleLine("Thân Pháp: Tăng Thể Lực tối đa (+3/điểm) & độ linh hoạt né tránh.")
-                    ChronicleRuleLine("Tinh Thần: Tăng hiệu suất vận kình chu thiên (+1.5%/điểm).")
-                    ChronicleRuleLine("Ngộ Tính: Tăng tốc lĩnh ngộ bí tịch & hiệu suất chu thiên (+2.5%/điểm).")
+                    ChronicleRuleLine("Lực Đạo: Tăng uy lực ngoại công & lực công phá thực chiến.")
+                    ChronicleRuleLine("Thân Pháp: Tăng tốc độ hồi Thể Lực (+0.005/s mỗi điểm) & độ linh hoạt né tránh.")
+                    ChronicleRuleLine("Thể Phách: Tăng Sinh Mệnh tối đa (+6/điểm) & hồi Sinh Mệnh (+0.004/s mỗi điểm).")
+                    ChronicleRuleLine("Ngộ Tính: Tăng tốc lĩnh ngộ bí tịch (+1.5%/điểm) & hiệu suất tu luyện (+2.2%/điểm).")
+                    ChronicleRuleLine("Căn Cơ: Tăng hiệu suất vận kình chu thiên (+1.3%/điểm) & nền tảng võ đạo.")
                 }
 
                 Surface(
@@ -464,7 +465,7 @@ fun MartialChronicleDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Mỗi Đại Cảnh Giới giới hạn mức trần của 5 chỉ số gốc (khởi đầu Trần 10 tại Phàm Nhân). Đột phá lên Đại Cảnh Giới mới sẽ mở trần cao hơn; phần cộng thêm từ Bí Tịch, Trang Bị và Khí Huyết không bị khóa trần.",
+                            text = "Mỗi Đại Cảnh Giới giới hạn mức trần của 5 chỉ số gốc (khởi đầu Trần 10 tại Phàm Trần). Đột phá lên Đại Cảnh Giới mới sẽ mở trần cao hơn; phần cộng thêm từ Bí Tịch, Trang Bị và Khí Huyết không bị khóa trần.",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 11.sp,
                                 lineHeight = 15.5.sp
@@ -545,7 +546,7 @@ fun MartialChronicleDialog(
                             )
                             Text(
                                 text = "Thọ nguyên: ${realm.lifespanYears} tuổi • Trần căn cốt: ${realm.baseStatCap}" +
-                                    if (realm.hasSubRealms) " • 4 tiểu cảnh" else " • Nén 100–999",
+                                    if (realm.hasSubRealms) " • Hạ / Trung / Hậu / Đỉnh Phong (Thập Tuyệt)" else " • Nén 100–999",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontSize = 9.5.sp

@@ -8,16 +8,29 @@ object GameCatalog {
     const val CHU_THIEN_DURATION_SEC: Double = 9.0        // Chu thiên chuẩn 9 giây
     const val BASE_HP_REGEN_PER_SEC: Double = 0.09        // Hồi 0.09 HP/s
     const val BASE_STAMINA_REGEN_PER_SEC: Double = 0.09   // Hồi 0.09 Thể lực/s
-    const val MAX_CONG_PHAP_SLOTS: Int = 1
-    const val MAX_VO_KY_SLOTS: Int = 1
+    const val MAX_CONG_PHAP_SLOTS: Int = 3
+    const val MAX_VO_KY_SLOTS: Int = 4
+    const val MAX_BI_THUAT_SLOTS: Int = 2
+    const val CORE_MARTIAL_ID: String = "cp_cuu_tieu_thap_tuyet_quyet"
+    const val MAX_CORE_MARTIAL_TIER: Int = 9
+    const val MAX_ESTATE_LEVEL: Int = 10
     const val THAM_NGO_BASE_XP: Double = 50.0
     const val MAX_SOIL_LEVEL: Int = 10
-    const val TOTAL_FARM_PLOTS: Int = 9
-    const val PHAM_NHAN_BREAKTHROUGH_MIN: Double = 100.0
-    const val PHAM_NHAN_MAX_QI_BLOOD: Double = 999.0
+    const val TOTAL_FARM_PLOTS: Int = 10
+    const val SPIRIT_EYE_PLOT_INDEX: Int = 9
+    const val SPIRIT_EYE_SPEED_MULTIPLIER: Double = 2.0
+    const val SPIRIT_EYE_EXTRA_YIELD: Int = 2
+    const val PHAM_TRAN_BREAKTHROUGH_MIN: Double = 100.0
+    const val PHAM_TRAN_MAX_QI_BLOOD: Double = 999.0
     const val QI_BLOOD_PER_INTERNAL_FORCE: Double = 999.0 // 999 Khí Huyết = 1 Nội Kình
     const val QI_BLOOD_BONUS_PCT_PER_POINT: Double = 0.1  // Mỗi điểm 101..999 cộng +0.1%
-    const val REAL_SECONDS_PER_GAME_DAY: Double = 6.0     // 6 giây thực = 1 ngày trong giang hồ
+    const val REAL_SECONDS_PER_GAME_DAY: Double = 24.0    // 24 giây thực tế = 1 ngày trong game
+    const val DAYS_PER_MONTH: Int = 30
+    const val MONTHS_PER_YEAR: Int = 12
+    const val DAYS_PER_YEAR: Int = DAYS_PER_MONTH * MONTHS_PER_YEAR // 360 ngày / năm
+    const val STAMINA_MAX: Double = 100.0
+    const val SATIETY_MAX: Double = 100.0
+    const val SATIETY_DECAY_PER_GAME_DAY: Double = 10.0   // Hao 10 Độ No / ngày game
 
     // Gói thời gian Tự Động Vận Công (tiêu tốn Vàng: 1 Vàng = 60 giây)
     val autoCultivatePacks: List<AutoCultivatePack> = listOf(
@@ -137,8 +150,98 @@ object GameCatalog {
         110_000L,   // Ô 6: 110 Bạc
         260_000L,   // Ô 7: 260 Bạc
         620_000L,   // Ô 8: 620 Bạc
-        1_400_000L  // Ô 9: 1 Vàng 400 Bạc
+        1_400_000L, // Ô 9: 1 Vàng 400 Bạc
+        3_000_000L  // Ô 10 (Linh Nhãn Trung Tâm): 3 Vàng
     )
+
+    // ==================== BỘ VẬT PHẨM KHAI MẠCH (CHẶNG 1 PHÀM TRẦN) ====================
+    val khaiMachItems: List<KhaiMachItemDef> = listOf(
+        KhaiMachItemDef(
+            id = "km_huyet_mach_thao",
+            name = "Huyết Mạch Thảo",
+            rarity = ItemRarity.NHAT_PHAM,
+            priceCopper = 1_500L, // 1 Bạc 500 Đồng
+            description = "Dược thảo ôn hòa dẫn huyết khí lưu thông thập nhị kinh mạch."
+        ),
+        KhaiMachItemDef(
+            id = "km_thong_khieu_dan",
+            name = "Thông Khiếu Khai Mạch Đan",
+            rarity = ItemRarity.NHI_PHAM,
+            priceCopper = 3_500L, // 3 Bạc 500 Đồng
+            description = "Linh đan sơ cấp đả thông huyệt đạo quan trọng cho người bước vào võ đạo."
+        ),
+        KhaiMachItemDef(
+            id = "km_tinh_tam_huong",
+            name = "Tĩnh Tâm Ngưng Khí Hương",
+            rarity = ItemRarity.NHI_PHAM,
+            priceCopper = 2_000L, // 2 Bạc
+            description = "Hương trầm trấn tĩnh tâm thần, bảo hộ kinh mạch lúc khai mở tầng Khí Huyết."
+        )
+    )
+
+    fun khaiMachItemById(id: String): KhaiMachItemDef? = khaiMachItems.find { it.id == id }
+
+    // ==================== TIỂU VIỆN 10 CẤP ĐỘ ====================
+    val estateLevels: List<EstateLevelDef> = listOf(
+        EstateLevelDef(1, "Lều Tranh Sơ Khai", "Lều Tranh", 0L, 0.00, 0.00, 0.0, 0.0, "Mái lều đơn sơ che nắng mưa nơi đầu thôn."),
+        EstateLevelDef(2, "Lều Tranh Kiên Cố", "Lều Tranh", 2_500L, 0.02, 0.02, 3.0, 5.0, "Gia cố phên tre tường đất, tĩnh tâm nghỉ ngơi tốt hơn."),
+        EstateLevelDef(3, "Lều Tranh Tĩnh Tâm", "Lều Tranh", 8_000L, 0.05, 0.04, 6.0, 10.0, "Có bàn gỗ tọa thiền và bếp sưởi ấm, giảm hao Độ No."),
+        EstateLevelDef(4, "Nhà Gỗ Thanh Trúc", "Nhà Gỗ", 28_000L, 0.10, 0.09, 10.0, 15.0, "Nhà gỗ thông thoáng dựng từ trúc thanh sơn."),
+        EstateLevelDef(5, "Nhà Gỗ Song Hiên", "Nhà Gỗ", 85_000L, 0.18, 0.16, 15.0, 20.0, "Hai gian rộng rãi có sân luyện quyền riêng biệt."),
+        EstateLevelDef(6, "Mộc Các Tĩnh Tu", "Nhà Gỗ", 240_000L, 0.30, 0.26, 22.0, 25.0, "Lầu gỗ hai tầng tụ linh khí nhẹ nhàng."),
+        EstateLevelDef(7, "Thanh Thạch Tĩnh Viện", "Tĩnh Viện Đá Xanh", 750_000L, 0.48, 0.40, 30.0, 30.0, "Xây bằng đá xanh mát lạnh giúp kình lực vận hành thông suốt."),
+        EstateLevelDef(8, "Ngọc Thạch Biệt Viện", "Tĩnh Viện Đá Xanh", 2_200_000L, 0.75, 0.60, 40.0, 35.0, "Khảm thạch tụ linh nơi tĩnh thất, đẩy nhanh Chu Thiên."),
+        EstateLevelDef(9, "Huyền Thạch Đạo Viện", "Tĩnh Viện Đá Xanh", 6_500_000L, 1.15, 0.90, 52.0, 42.0, "Đạo viện huyền thạch khắc trận văn dưỡng nguyên khí."),
+        EstateLevelDef(10, "Cửu Tiêu Trạch Viện", "Cửu Tiêu Trạch Viện", 20_000_000L, 1.80, 1.40, 70.0, 50.0, "Đỉnh cao động phủ nhân gian tụ hội linh mạch Cửu Tiêu.")
+    )
+
+    fun estateLevelDef(level: Int): EstateLevelDef =
+        estateLevels.find { it.level == level.coerceIn(1, MAX_ESTATE_LEVEL) } ?: estateLevels.first()
+
+    fun estateUpgradeCost(currentLevel: Int): Long {
+        if (currentLevel >= MAX_ESTATE_LEVEL) return 0L
+        return estateLevels.find { it.level == currentLevel + 1 }?.upgradeCostCopper ?: 0L
+    }
+
+    // ==================== CÔNG PHÁP BẢN MỆNH: CỬU TIÊU THẬP TUYỆT QUYẾT ====================
+    fun coreMartialDefForTier(tier: Int): MartialArtDef {
+        val safeTier = tier.coerceIn(1, MAX_CORE_MARTIAL_TIER)
+        val rarity = ItemRarity.fromTier(safeTier)
+        val statScale = safeTier * safeTier
+        return MartialArtDef(
+            id = CORE_MARTIAL_ID,
+            name = "Cửu Tiêu Thập Tuyệt Quyết",
+            type = MartialType.CONG_PHAP,
+            rarity = rarity,
+            priceCopper = 0L,
+            minRealm = MajorRealm.PHAM_TRAN,
+            baseCycleYield = 3.5 * rarity.multiplier,
+            statBonus = StatBlock(
+                lucDao = 1 + statScale,
+                thanPhap = 1 + statScale,
+                thePhach = 1 + statScale,
+                ngoTinh = 1 + statScale,
+                canCo = 2 + statScale
+            ),
+            hpRegenBonus = 0.03 * safeTier,
+            staminaRegenBonus = 0.03 * safeTier,
+            description = "Công pháp bản mệnh xuyên suốt Cửu Tiêu (Bậc $safeTier/9 — ${rarity.displayName}).",
+            grade = MartialGrade.fromRarity(rarity),
+            isCoreBanMenh = true
+        )
+    }
+
+    fun coreMartialUpgradeCost(currentTier: Int): Long = when (currentTier) {
+        1 -> 5_000L       // lên Nhị Phẩm: 5 Bạc
+        2 -> 25_000L      // lên Tam Phẩm: 25 Bạc
+        3 -> 90_000L      // lên Tứ Phẩm: 90 Bạc
+        4 -> 280_000L     // lên Ngũ Phẩm: 280 Bạc
+        5 -> 850_000L     // lên Lục Phẩm: 850 Bạc
+        6 -> 2_400_000L   // lên Thất Phẩm: 2 Vàng 400 Bạc
+        7 -> 6_500_000L   // lên Bát Phẩm: 6 Vàng 500 Bạc
+        8 -> 18_000_000L  // lên Cửu Phẩm: 18 Vàng
+        else -> 0L
+    }
 
     fun soilUpgradeCost(currentLevel: Int): Long = when (currentLevel) {
         1 -> 4_500L       // 4 Bạc 500 Đồng -> Cấp 2
@@ -167,485 +270,515 @@ object GameCatalog {
     fun seedUnlockedAtSoilLevel(soilLevel: Int): SeedDef? =
         seeds.find { it.requiredSoilLevel == soilLevel }
 
-    // ==================== CÔNG PHÁP & VÕ KỸ ====================
+    // ==================== CÔNG PHÁP, VÕ KỸ & BÍ THUẬT (10 PHẨM CHẤT) ====================
     val martialArts: List<MartialArtDef> = listOf(
-        // Phàm Phẩm Hạ (giới hạn Phàm Nhân)
+        // Nhất Phẩm (giới hạn Phàm Nhân)
         MartialArtDef(
             id = "vk_bat_doan_cam",
             name = "Bát Đoạn Cẩm",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 0L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 2.0,
-            statBonus = StatBlock(strength = 1, vitality = 2),
+            statBonus = StatBlock(lucDao = 1, thePhach = 2),
             hpRegenBonus = 0.02,
-            description = "Tâm pháp nhập môn Thanh Vân Võ Quán (Phàm Phẩm Hạ), điều hòa gân cốt và khai mở tầng Khí Huyết.",
-            isSectStarter = true,
-            grade = MartialGrade.PHAM_HA
+            description = "Tâm pháp nhập môn Thanh Vân Võ Quán (Nhất Phẩm), điều hòa gân cốt và khai mở tầng Khí Huyết.",
+            isSectStarter = true
         ),
         MartialArtDef(
             id = "cp_dan_khi_tho_nap",
             name = "Thổ Nạp Dẫn Khí Quyết",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 600L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 3.8,
-            statBonus = StatBlock(vitality = 1, spirit = 2),
+            statBonus = StatBlock(thePhach = 1, canCo = 2),
             staminaRegenBonus = 0.02,
-            description = "Công pháp nhập môn sơ cấp giúp ổn định nhịp thở và tụ Khí Huyết.",
-            grade = MartialGrade.PHAM_HA
+            description = "Công pháp nhập môn sơ cấp giúp ổn định nhịp thở và tụ Khí Huyết."
         ),
         MartialArtDef(
             id = "cp_tinh_tam_quyet",
             name = "Tĩnh Tâm Tụ Huyết Quyết",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_100L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 4.4,
-            statBonus = StatBlock(vitality = 2, spirit = 2),
+            statBonus = StatBlock(thePhach = 2, canCo = 2),
             hpRegenBonus = 0.02,
-            description = "Tâm pháp Phàm Phẩm Hạ giữ tâm tĩnh lặng, tăng lượng Khí Huyết hấp thu mỗi chu thiên.",
-            grade = MartialGrade.PHAM_HA
+            description = "Tâm pháp Nhất Phẩm giữ tâm tĩnh lặng, tăng lượng Khí Huyết hấp thu mỗi chu thiên."
         ),
         MartialArtDef(
             id = "vk_thiet_quyen_co",
             name = "Thôn Trang Thiết Quyền",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 850L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 2.4,
-            statBonus = StatBlock(strength = 2, agility = 1),
-            description = "Quyền pháp dân gian đánh chắc từng bộ vị, rèn gân cốt Phàm Nhân.",
-            grade = MartialGrade.PHAM_HA
+            statBonus = StatBlock(lucDao = 2, thanPhap = 1),
+            description = "Quyền pháp dân gian đánh chắc từng bộ vị, rèn gân cốt Phàm Nhân."
         ),
-        // Phàm Phẩm Trung (hỗ trợ đột phá & tu luyện tới Minh Kình)
+        // Nhị Phẩm (hỗ trợ đột phá & tu luyện tới Minh Kình)
         MartialArtDef(
             id = "cp_duong_sinh_quyet",
             name = "Thanh Phong Thổ Nạp Quyết",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 2_000L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 5.5,
-            statBonus = StatBlock(vitality = 2, spirit = 2),
+            statBonus = StatBlock(thePhach = 2, canCo = 2),
             staminaRegenBonus = 0.03,
-            description = "Tâm pháp hít thở cơ bản giúp tụ khí huyết và đột phá lên Minh Kình.",
-            grade = MartialGrade.PHAM_TRUNG
+            description = "Tâm pháp hít thở cơ bản giúp tụ khí huyết và đột phá lên Minh Kình."
         ),
         MartialArtDef(
             id = "cp_xich_huyet_tam_phap",
             name = "Xích Huyết Dưỡng Nguyên Pháp",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 3_200L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 6.2,
-            statBonus = StatBlock(vitality = 5, spirit = 2),
+            statBonus = StatBlock(thePhach = 5, canCo = 2),
             hpRegenBonus = 0.03,
-            description = "Luyện hóa khí huyết tuần hoàn tứ chi, trợ lực tiến nhập Minh Kình.",
-            grade = MartialGrade.PHAM_TRUNG
+            description = "Luyện hóa khí huyết tuần hoàn tứ chi, trợ lực tiến nhập Minh Kình."
         ),
         MartialArtDef(
             id = "vk_thai_to_quyen",
             name = "Thái Tổ Trường Quyền",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 3_500L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 3.2,
-            statBonus = StatBlock(strength = 3, agility = 2),
-            description = "Quyền pháp cương mãnh lưu truyền rộng rãi, tăng mạnh sức mạnh và nén huyết.",
-            grade = MartialGrade.PHAM_TRUNG
+            statBonus = StatBlock(lucDao = 3, thanPhap = 2),
+            description = "Quyền pháp cương mãnh lưu truyền rộng rãi, tăng mạnh sức mạnh và nén huyết."
         ),
         MartialArtDef(
             id = "vk_thanh_phong_cuoc",
             name = "Thanh Phong Liên Hoàn Cước",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 4_100L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 3.5,
-            statBonus = StatBlock(agility = 6),
+            statBonus = StatBlock(thanPhap = 6),
             staminaRegenBonus = 0.02,
-            description = "Cước pháp linh hoạt nhanh nhẹn, chuyên cường hóa thân pháp.",
-            grade = MartialGrade.PHAM_TRUNG
+            description = "Cước pháp linh hoạt nhanh nhẹn, chuyên cường hóa thân pháp."
         ),
-        // Phàm Phẩm Thượng (hỗ trợ tối đa Minh Kình)
+        // Tam Phẩm (hỗ trợ tối đa Minh Kình)
         MartialArtDef(
             id = "cp_cuong_thach_cong",
             name = "Cương Thạch Luyện Kình Công",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.TAM_PHAM,
             priceCopper = 6_500L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 7.4,
-            statBonus = StatBlock(strength = 4, vitality = 5),
+            statBonus = StatBlock(lucDao = 4, thePhach = 5),
             hpRegenBonus = 0.04,
-            description = "Công pháp Phàm Phẩm thượng thừa chuyên rèn gân cốt đả thông Minh Kình.",
-            grade = MartialGrade.PHAM_THUONG
+            description = "Công pháp Tam Phẩm chuyên rèn gân cốt đả thông Minh Kình."
         ),
         MartialArtDef(
             id = "cp_bach_luyen_kinh",
             name = "Bách Luyện Minh Kình Quyết",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.TAM_PHAM,
             priceCopper = 8_200L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 8.4,
-            statBonus = StatBlock(vitality = 6, spirit = 5),
+            statBonus = StatBlock(thePhach = 6, canCo = 5),
             hpRegenBonus = 0.04,
             staminaRegenBonus = 0.04,
-            description = "Tôi luyện thể phách và nội tức, tụ Nội Kình nhanh chóng.",
-            grade = MartialGrade.PHAM_THUONG
+            description = "Tôi luyện thể phách và nội tức, tụ Nội Kình nhanh chóng."
         ),
         MartialArtDef(
             id = "vk_toai_thach_chuong",
             name = "Toái Thạch Chưởng",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.TAM_PHAM,
             priceCopper = 7_500L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 4.2,
-            statBonus = StatBlock(strength = 8),
-            description = "Chưởng lực phá đá nứt bia, phát huy cực đại Sức Mạnh ở Minh Kình.",
-            grade = MartialGrade.PHAM_THUONG
+            statBonus = StatBlock(lucDao = 8),
+            description = "Chưởng lực phá đá nứt bia, phát huy cực đại Lực Đạo ở Minh Kình."
         ),
         MartialArtDef(
             id = "vk_ho_hinh_quyen",
             name = "Mãnh Hổ Phá Sơn Quyền",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.TAM_PHAM,
             priceCopper = 9_500L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 4.8,
-            statBonus = StatBlock(strength = 6, vitality = 4),
-            description = "Quyền thế như hổ xuống núi, chấn động kình lực ngoại da.",
-            grade = MartialGrade.PHAM_THUONG
+            statBonus = StatBlock(lucDao = 6, thePhach = 4),
+            description = "Quyền thế như hổ xuống núi, chấn động kình lực ngoại da."
         ),
-        // Hoàng Phẩm (hỗ trợ tối đa Ám Kình)
+        // Tứ Phẩm (hỗ trợ tối đa Ám Kình)
         MartialArtDef(
             id = "cp_huyen_ngoc_cong",
             name = "Huyền Ngọc Dưỡng Khí Công",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 15_000L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 10.0,
-            statBonus = StatBlock(spirit = 6, comprehension = 4),
+            statBonus = StatBlock(canCo = 6, ngoTinh = 4),
             hpRegenBonus = 0.06,
             staminaRegenBonus = 0.06,
-            description = "Công pháp dẫn khí thanh minh, tăng mạnh Tinh Thần & Ngộ Tính tới Ám Kình.",
-            grade = MartialGrade.HOANG
+            description = "Công pháp dẫn khí thanh minh, tăng mạnh Căn Cơ & Ngộ Tính tới Ám Kình."
         ),
         MartialArtDef(
             id = "cp_liet_hoa_hoang_kinh",
             name = "Liệt Hỏa Phần Kình Quyết",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 26_000L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 12.2,
-            statBonus = StatBlock(strength = 10, spirit = 8),
+            statBonus = StatBlock(lucDao = 10, canCo = 8),
             staminaRegenBonus = 0.08,
-            description = "Tâm pháp thuần dương rực cháy, thúc đẩy Nội Kình vận chuyển mãnh liệt.",
-            grade = MartialGrade.HOANG
+            description = "Tâm pháp thuần dương rực cháy, thúc đẩy Nội Kình vận chuyển mãnh liệt."
         ),
         MartialArtDef(
             id = "cp_hoang_sa_am_kinh",
             name = "Hoàng Sa Ám Kình Quyết",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 32_000L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 13.5,
-            statBonus = StatBlock(vitality = 11, spirit = 12),
+            statBonus = StatBlock(thePhach = 11, canCo = 12),
             hpRegenBonus = 0.09,
             staminaRegenBonus = 0.09,
-            description = "Tâm pháp Hoàng Phẩm chuyên luyện Nội Kình ẩn tàng tới Ám Kình Viên Mãn.",
-            grade = MartialGrade.HOANG
+            description = "Tâm pháp Tứ Phẩm chuyên luyện Nội Kình ẩn tàng tới Ám Kình Viên Mãn."
         ),
         MartialArtDef(
             id = "vk_thanh_van_kiem",
             name = "Thanh Vân Tam Kiếm",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 18_000L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 5.8,
-            statBonus = StatBlock(agility = 8, comprehension = 6),
-            description = "Ba thức kiếm nhanh như mây trôi, mài giũa Thân Pháp và Ngộ Tính.",
-            grade = MartialGrade.HOANG
+            statBonus = StatBlock(thanPhap = 8, ngoTinh = 6),
+            description = "Ba thức kiếm nhanh như mây trôi, mài giũa Thân Pháp và Ngộ Tính."
         ),
         MartialArtDef(
             id = "vk_thiet_bo_sam",
             name = "Thiết Bố Sam",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 22_000L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 4.6,
-            statBonus = StatBlock(vitality = 12),
+            statBonus = StatBlock(thePhach = 12),
             hpRegenBonus = 0.08,
-            description = "Hoành luyện ngoại công hộ thể, chuyên cường hóa Thể Chất và hồi phục.",
-            grade = MartialGrade.HOANG
+            description = "Hoành luyện ngoại công hộ thể, chuyên cường hóa Thể Phách và hồi phục."
         ),
         MartialArtDef(
             id = "vk_toai_phong_kiem",
             name = "Toái Phong Đoạt Mệnh Kiếm",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 34_000L,
             minRealm = MajorRealm.AM_KINH,
             baseCycleYield = 7.4,
-            statBonus = StatBlock(strength = 11, agility = 11),
-            description = "Kiếm ảnh phân tách kình phong, phát huy Sức Mạnh & Thân Pháp ở Ám Kình.",
-            grade = MartialGrade.HOANG
+            statBonus = StatBlock(lucDao = 11, thanPhap = 11),
+            description = "Kiếm ảnh phân tách kình phong, phát huy Lực Đạo & Thân Pháp ở Ám Kình."
         ),
-        // Huyền Phẩm (hỗ trợ tối đa Tông Sư)
+        // Ngũ Phẩm (hỗ trợ tối đa Tông Sư)
         MartialArtDef(
             id = "cp_bich_hai_trieu_sinh",
             name = "Bích Hải Triều Sinh Quyết",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 65_000L,
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 19.0,
-            statBonus = StatBlock(spirit = 14, comprehension = 10),
+            statBonus = StatBlock(canCo = 14, ngoTinh = 10),
             hpRegenBonus = 0.14,
             staminaRegenBonus = 0.16,
-            description = "Nội kình cuồn cuộn như sóng biển, khai mở Tinh Thần & Ngộ Tính tới Tông Sư.",
-            grade = MartialGrade.HUYEN
+            description = "Nội kình cuồn cuộn như sóng biển, khai mở Căn Cơ & Ngộ Tính tới Tông Sư."
         ),
         MartialArtDef(
             id = "cp_tu_ha_huyen_cong",
             name = "Tử Hà Huyền Chân Công",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 88_000L,
             minRealm = MajorRealm.AM_KINH,
             baseCycleYield = 23.0,
-            statBonus = StatBlock(vitality = 16, spirit = 19),
+            statBonus = StatBlock(thePhach = 16, canCo = 19),
             hpRegenBonus = 0.18,
             staminaRegenBonus = 0.18,
-            description = "Hấp thu tử khí bình minh, luyện Nội Kình chuyển hóa Hóa Kình Tông Sư.",
-            grade = MartialGrade.HUYEN
+            description = "Hấp thu tử khí bình minh, luyện Nội Kình chuyển hóa Hóa Kình Tông Sư."
         ),
         MartialArtDef(
             id = "cp_van_kiem_quy_tong",
             name = "Vạn Kiếm Quy Tông Tâm Pháp",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 125_000L,
             minRealm = MajorRealm.TONG_SU,
             baseCycleYield = 27.5,
-            statBonus = StatBlock(spirit = 28, comprehension = 24),
+            statBonus = StatBlock(canCo = 28, ngoTinh = 24),
             hpRegenBonus = 0.20,
             staminaRegenBonus = 0.22,
-            description = "Tâm pháp Huyền Phẩm ngưng luyện Hóa Kình sắc bén qua thần thức.",
-            grade = MartialGrade.HUYEN
+            description = "Tâm pháp Ngũ Phẩm ngưng luyện Hóa Kình sắc bén qua thần thức."
         ),
         MartialArtDef(
             id = "vk_du_van_bo",
             name = "Du Vân Đạp Tuyết Bộ",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 58_000L,
             minRealm = MajorRealm.AM_KINH,
             baseCycleYield = 9.5,
-            statBonus = StatBlock(agility = 22),
+            statBonus = StatBlock(thanPhap = 22),
             staminaRegenBonus = 0.12,
-            description = "Thân pháp khinh công thượng thừa, tập trung tuyệt đối vào Thân Pháp.",
-            grade = MartialGrade.HUYEN
+            description = "Thân pháp khinh công thượng thừa, tập trung tuyệt đối vào Thân Pháp."
         ),
         MartialArtDef(
             id = "vk_huyen_am_chi",
             name = "Huyền Âm Thấu Cốt Chỉ",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 92_000L,
             minRealm = MajorRealm.AM_KINH,
             baseCycleYield = 12.0,
-            statBonus = StatBlock(strength = 18, comprehension = 16),
-            description = "Chỉ kình âm nhu xuyên giáp, trợ lực ngưng tụ Hóa Kình Tông Sư.",
-            grade = MartialGrade.HUYEN
+            statBonus = StatBlock(lucDao = 18, ngoTinh = 16),
+            description = "Chỉ kình âm nhu xuyên giáp, trợ lực ngưng tụ Hóa Kình Tông Sư."
         ),
         MartialArtDef(
             id = "vk_huyen_thiet_thuong",
             name = "Huyền Thiết Bát Quái Thương",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 115_000L,
             minRealm = MajorRealm.TONG_SU,
             baseCycleYield = 14.5,
-            statBonus = StatBlock(strength = 24, vitality = 18),
+            statBonus = StatBlock(lucDao = 24, thePhach = 18),
             hpRegenBonus = 0.10,
-            description = "Thương pháp xoay chuyển bát phương, kết hợp Sức Mạnh & Thể Chất.",
-            grade = MartialGrade.HUYEN
+            description = "Thương pháp xoay chuyển bát phương, kết hợp Lực Đạo & Thể Phách."
         ),
-        // Địa Phẩm (hỗ trợ tối đa Hậu Thiên)
+        // Lục Phẩm (hỗ trợ tối đa Đại Tông Sư)
         MartialArtDef(
             id = "cp_thai_cuc_hoa_kinh",
             name = "Thái Cực Hóa Kình Kinh",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 260_000L,
             minRealm = MajorRealm.TONG_SU,
             baseCycleYield = 38.0,
-            statBonus = StatBlock(spirit = 42, comprehension = 38),
+            statBonus = StatBlock(canCo = 42, ngoTinh = 38),
             hpRegenBonus = 0.30,
             staminaRegenBonus = 0.30,
-            description = "Chuyển cương thành nhu, khai thông Tinh Thần & Ngộ Tính tới Hậu Thiên.",
-            grade = MartialGrade.DIA
+            description = "Chuyển cương thành nhu, khai thông Căn Cơ & Ngộ Tính tới Đại Tông Sư."
         ),
         MartialArtDef(
             id = "cp_dia_sat_chan_kinh",
             name = "Địa Sát Hỗn Nguyên Công",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 420_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 48.0,
-            statBonus = StatBlock(vitality = 50, spirit = 42),
+            statBonus = StatBlock(thePhach = 50, canCo = 42),
             hpRegenBonus = 0.40,
             staminaRegenBonus = 0.35,
-            description = "Dẫn địa mạch linh khí nhập thể, đặt nền móng Thể Chất cho Chân Khí.",
-            grade = MartialGrade.DIA
-        ),
-        MartialArtDef(
-            id = "cp_thien_canh_dia_sat",
-            name = "Thiên Cương Địa Sát Quyết",
-            type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.DIA,
-            priceCopper = 580_000L,
-            minRealm = MajorRealm.DAI_TONG_SU,
-            baseCycleYield = 56.0,
-            statBonus = StatBlock(strength = 62, vitality = 64),
-            hpRegenBonus = 0.46,
-            staminaRegenBonus = 0.42,
-            description = "Hợp nhất thiên cương địa sát, đẩy Sức Mạnh & Thể Chất lên đỉnh Hậu Thiên.",
-            grade = MartialGrade.DIA
+            description = "Dẫn địa mạch linh khí nhập thể, đặt nền móng Thể Phách cho Đại Tông Sư."
         ),
         MartialArtDef(
             id = "vk_pha_khong_chuong",
             name = "Phá Không Thập Bát Chưởng",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 220_000L,
             minRealm = MajorRealm.TONG_SU,
             baseCycleYield = 18.0,
-            statBonus = StatBlock(strength = 54),
-            description = "Chưởng phong chấn nát không trung, dồn toàn lực vào Sức Mạnh.",
-            grade = MartialGrade.DIA
+            statBonus = StatBlock(lucDao = 54),
+            description = "Chưởng phong chấn nát không trung, dồn toàn lực vào Lực Đạo."
         ),
         MartialArtDef(
             id = "vk_thap_phuong_tram",
             name = "Thập Phương Phá Quân Trảm",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 380_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 24.0,
-            statBonus = StatBlock(strength = 44, agility = 32),
-            description = "Đao khí hoành tảo thiên quân, sắc bén về Sức Mạnh & Thân Pháp.",
-            grade = MartialGrade.DIA
+            statBonus = StatBlock(lucDao = 44, thanPhap = 32),
+            description = "Đao khí hoành tảo thiên quân, sắc bén về Lực Đạo & Thân Pháp."
+        ),
+        // Thất Phẩm (hỗ trợ tối đa Hậu Thiên)
+        MartialArtDef(
+            id = "cp_thien_canh_dia_sat",
+            name = "Thiên Cương Địa Sát Quyết",
+            type = MartialType.CONG_PHAP,
+            rarity = ItemRarity.THAT_PHAM,
+            priceCopper = 580_000L,
+            minRealm = MajorRealm.DAI_TONG_SU,
+            baseCycleYield = 56.0,
+            statBonus = StatBlock(lucDao = 62, thePhach = 64),
+            hpRegenBonus = 0.46,
+            staminaRegenBonus = 0.42,
+            description = "Hợp nhất thiên cương địa sát, đẩy Lực Đạo & Thể Phách lên đỉnh Hậu Thiên."
         ),
         MartialArtDef(
             id = "vk_dia_long_chuan_quyen",
             name = "Địa Long Phiên Thiên Quyền",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 490_000L,
             minRealm = MajorRealm.HAU_THIEN,
             baseCycleYield = 30.0,
-            statBonus = StatBlock(strength = 48, vitality = 42),
+            statBonus = StatBlock(lucDao = 48, thePhach = 42),
             hpRegenBonus = 0.25,
-            description = "Quyền kình chấn động sơn xuyên, chuyên dùng ở cảnh giới Hậu Thiên.",
-            grade = MartialGrade.DIA
+            description = "Quyền kình chấn động sơn xuyên, chuyên dùng ở cảnh giới Hậu Thiên."
         ),
-        // Thiên Phẩm (hỗ trợ tối đa Tiên Thiên)
+        // Bát Phẩm (hỗ trợ tối đa Hậu Thiên Đỉnh Phong)
         MartialArtDef(
             id = "cp_thai_co_hon_don",
             name = "Thái Cổ Hỗn Độn Kinh",
             type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.BAT_PHAM,
             priceCopper = 920_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 68.0,
-            statBonus = StatBlock(spirit = 88, comprehension = 78),
+            statBonus = StatBlock(canCo = 88, ngoTinh = 78),
             hpRegenBonus = 0.62,
             staminaRegenBonus = 0.62,
-            description = "Thần công thượng cổ khai mở cực hạn Tinh Thần & Ngộ Tính tới Tiên Thiên.",
-            grade = MartialGrade.THIEN
-        ),
-        MartialArtDef(
-            id = "cp_cuu_tieu_thap_tuyet",
-            name = "Cửu Tiêu Thập Tuyệt Chân Kinh",
-            type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.THIEN,
-            priceCopper = 1_200_000L, // 1 Vàng 200 Bạc
-            minRealm = MajorRealm.HAU_THIEN,
-            baseCycleYield = 82.0,
-            statBonus = StatBlock(spirit = 104, comprehension = 98),
-            hpRegenBonus = 0.75,
-            staminaRegenBonus = 0.75,
-            description = "Trấn thế kỳ thư tụ Chân Khí Tiên Thiên, tăng mạnh Tinh Thần & Ngộ Tính.",
-            grade = MartialGrade.THIEN
-        ),
-        MartialArtDef(
-            id = "cp_van_co_thanh_thanh",
-            name = "Vạn Cổ Trường Thanh Đạo Quyết",
-            type = MartialType.CONG_PHAP,
-            rarity = ItemRarity.THIEN,
-            priceCopper = 1_650_000L,
-            minRealm = MajorRealm.TIEN_THIEN,
-            baseCycleYield = 98.0,
-            statBonus = StatBlock(vitality = 128, spirit = 110),
-            hpRegenBonus = 0.95,
-            staminaRegenBonus = 0.95,
-            description = "Đạo quyết vô thượng bồi dưỡng Thể Chất trường sinh và Chân Khí vô tận.",
-            grade = MartialGrade.THIEN
+            description = "Thần công thượng cổ Bát Phẩm khai mở cực hạn Căn Cơ & Ngộ Tính tới Hậu Thiên."
         ),
         MartialArtDef(
             id = "vk_thien_ngoai_phi_tien",
             name = "Thiên Ngoại Thanh Ngọc Kiếm",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.BAT_PHAM,
             priceCopper = 950_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 40.0,
-            statBonus = StatBlock(agility = 78, comprehension = 58),
-            description = "Nhất kiếm xé mây xanh, chuyên luyện Thân Pháp và Ngộ Tính cực hạn.",
-            grade = MartialGrade.THIEN
+            statBonus = StatBlock(thanPhap = 78, ngoTinh = 58),
+            description = "Nhất kiếm xé mây xanh, chuyên luyện Thân Pháp và Ngộ Tính cực hạn."
+        ),
+        // Cửu Phẩm (hỗ trợ tối đa Tiên Thiên)
+        MartialArtDef(
+            id = "cp_cuu_tieu_thap_tuyet",
+            name = "Cửu Tiêu Thập Tuyệt Chân Kinh",
+            type = MartialType.CONG_PHAP,
+            rarity = ItemRarity.CUU_PHAM,
+            priceCopper = 1_200_000L, // 1 Vàng 200 Bạc
+            minRealm = MajorRealm.HAU_THIEN,
+            baseCycleYield = 82.0,
+            statBonus = StatBlock(canCo = 104, ngoTinh = 98),
+            hpRegenBonus = 0.75,
+            staminaRegenBonus = 0.75,
+            description = "Trấn thế kỳ thư Cửu Phẩm tụ Chân Khí Tiên Thiên, tăng mạnh Căn Cơ & Ngộ Tính."
+        ),
+        MartialArtDef(
+            id = "cp_van_co_thanh_thanh",
+            name = "Vạn Cổ Trường Thanh Đạo Quyết",
+            type = MartialType.CONG_PHAP,
+            rarity = ItemRarity.CUU_PHAM,
+            priceCopper = 1_650_000L,
+            minRealm = MajorRealm.TIEN_THIEN,
+            baseCycleYield = 98.0,
+            statBonus = StatBlock(thePhach = 128, canCo = 110),
+            hpRegenBonus = 0.95,
+            staminaRegenBonus = 0.95,
+            description = "Đạo quyết Cửu Phẩm bồi dưỡng Thể Phách trường sinh và Chân Khí vô tận."
         ),
         MartialArtDef(
             id = "vk_cuu_tieu_kiem_quyet",
             name = "Cửu Tiêu Vô Cực Kiếm Pháp",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.CUU_PHAM,
             priceCopper = 1_500_000L,
             minRealm = MajorRealm.HAU_THIEN,
             baseCycleYield = 52.0,
-            statBonus = StatBlock(strength = 88, agility = 80),
+            statBonus = StatBlock(lucDao = 88, thanPhap = 80),
             hpRegenBonus = 0.45,
-            description = "Thập thức kiếm ý vô song, tập trung vào Sức Mạnh & Thân Pháp đỉnh cao.",
-            grade = MartialGrade.THIEN
+            description = "Thập thức kiếm ý vô song bậc Cửu Phẩm, tập trung Lực Đạo & Thân Pháp đỉnh cao."
         ),
+        // Thập Tuyệt (bậc 10 tối thượng)
         MartialArtDef(
             id = "vk_thien_loi_cuu_phap",
             name = "Cửu Tiêu Thần Lôi Chỉ",
             type = MartialType.VO_KY,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.THAP_TUYET,
             priceCopper = 1_850_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             baseCycleYield = 62.0,
-            statBonus = StatBlock(strength = 104, agility = 94),
+            statBonus = StatBlock(lucDao = 104, thanPhap = 94),
             staminaRegenBonus = 0.55,
-            description = "Dẫn cửu thiên thần lôi tụ nơi đầu ngón tay, tuyệt kỹ đỉnh cao Tiên Thiên.",
-            grade = MartialGrade.THIEN
+            description = "Dẫn cửu thiên thần lôi tụ nơi đầu ngón tay, tuyệt kỹ Thập Tuyệt đỉnh cao Tiên Thiên."
+        ),
+        // ==================== BÍ THUẬT (2 Ô HỖ TRỢ ĐẶC BIỆT) ====================
+        MartialArtDef(
+            id = "bt_tuc_tinh_phap",
+            name = "Tức Tĩnh Quy Nguyên Bí Thuật",
+            type = MartialType.BI_THUAT,
+            rarity = ItemRarity.NHI_PHAM,
+            priceCopper = 3_800L,
+            minRealm = MajorRealm.PHAM_TRAN,
+            baseCycleYield = 2.6,
+            statBonus = StatBlock(canCo = 3, ngoTinh = 2),
+            hpRegenBonus = 0.04,
+            staminaRegenBonus = 0.04,
+            description = "Bí thuật điều tức hộ tâm giúp ổn định nhịp thở và hồi phục gân cốt."
+        ),
+        MartialArtDef(
+            id = "bt_huyen_linh_cam_ngoc",
+            name = "Huyền Linh Cảm Ngọc Thuật",
+            type = MartialType.BI_THUAT,
+            rarity = ItemRarity.TU_PHAM,
+            priceCopper = 24_000L,
+            minRealm = MajorRealm.MINH_KINH,
+            baseCycleYield = 6.2,
+            statBonus = StatBlock(ngoTinh = 9, canCo = 8),
+            staminaRegenBonus = 0.09,
+            description = "Bí thuật cảm ứng linh mạch giúp gia tăng tốc độ lĩnh ngộ võ học."
+        ),
+        MartialArtDef(
+            id = "bt_cuu_chuyen_thoi_huyet",
+            name = "Cửu Chuyển Thôi Huyết Bí Pháp",
+            type = MartialType.BI_THUAT,
+            rarity = ItemRarity.LUC_PHAM,
+            priceCopper = 145_000L,
+            minRealm = MajorRealm.TONG_SU,
+            baseCycleYield = 18.0,
+            statBonus = StatBlock(thePhach = 24, lucDao = 18),
+            hpRegenBonus = 0.25,
+            description = "Bí thuật kích phát tiềm năng khí huyết, đẩy mạnh thể phách trong chiến đấu."
+        ),
+        MartialArtDef(
+            id = "bt_thai_huyen_an_khieu",
+            name = "Thái Huyền Ẩn Khiếu Bí Thuật",
+            type = MartialType.BI_THUAT,
+            rarity = ItemRarity.BAT_PHAM,
+            priceCopper = 640_000L,
+            minRealm = MajorRealm.HAU_THIEN,
+            baseCycleYield = 38.0,
+            statBonus = StatBlock(thanPhap = 46, ngoTinh = 44),
+            staminaRegenBonus = 0.45,
+            description = "Bí thuật ẩn tàng khí tức đạt cảnh giới thân pháp quỷ mị."
+        ),
+        MartialArtDef(
+            id = "bt_thap_tuyet_vo_hinh",
+            name = "Thập Tuyệt Vô Hình Đạo Thuật",
+            type = MartialType.BI_THUAT,
+            rarity = ItemRarity.THAP_TUYET,
+            priceCopper = 2_200_000L,
+            minRealm = MajorRealm.TIEN_THIEN,
+            baseCycleYield = 85.0,
+            statBonus = StatBlock(ngoTinh = 95, canCo = 95),
+            hpRegenBonus = 0.85,
+            staminaRegenBonus = 0.85,
+            description = "Bí thuật tối thượng bậc Thập Tuyệt, dung hợp vạn pháp quy nhất."
         )
     )
 
@@ -655,7 +788,7 @@ object GameCatalog {
             id = "set_thanh_phong",
             name = "Bộ Thanh Phong Nhập Môn",
             martialArtIds = listOf("vk_bat_doan_cam", "cp_duong_sinh_quyet", "vk_thai_to_quyen"),
-            statBonus = StatBlock(strength = 2, vitality = 2, spirit = 2),
+            statBonus = StatBlock(lucDao = 2, thePhach = 2, canCo = 2),
             cultivationSpeedBonusPct = 10.0,
             maxHpBonusPct = 10.0,
             effectSummary = "+10% Tốc độ vận công • +10% Sinh lực tối đa • +2 SM, TC, TT"
@@ -664,7 +797,7 @@ object GameCatalog {
             id = "set_tho_nap_co",
             name = "Bộ Tĩnh Tâm Thổ Nạp",
             martialArtIds = listOf("cp_dan_khi_tho_nap", "cp_tinh_tam_quyet", "vk_thiet_quyen_co"),
-            statBonus = StatBlock(strength = 3, vitality = 4, spirit = 3),
+            statBonus = StatBlock(lucDao = 3, thePhach = 4, canCo = 3),
             hpRegenBonus = 0.05,
             cultivationSpeedBonusPct = 10.0,
             maxStaminaBonusPct = 8.0,
@@ -674,7 +807,7 @@ object GameCatalog {
             id = "set_khai_son_pham",
             name = "Bộ Cương Thạch Khai Sơn",
             martialArtIds = listOf("cp_xich_huyet_tam_phap", "vk_thanh_phong_cuoc", "cp_cuong_thach_cong", "vk_toai_thach_chuong"),
-            statBonus = StatBlock(strength = 6, vitality = 6, agility = 4),
+            statBonus = StatBlock(lucDao = 6, thePhach = 6, thanPhap = 4),
             hpRegenBonus = 0.08,
             cultivationSpeedBonusPct = 12.0,
             maxHpBonusPct = 10.0,
@@ -684,7 +817,7 @@ object GameCatalog {
             id = "set_thanh_van",
             name = "Bộ Thanh Vân Hoàng Ngọc",
             martialArtIds = listOf("cp_huyen_ngoc_cong", "vk_thiet_bo_sam", "vk_thanh_van_kiem", "cp_hoang_sa_am_kinh"),
-            statBonus = StatBlock(vitality = 6, spirit = 5, comprehension = 5),
+            statBonus = StatBlock(thePhach = 6, canCo = 5, ngoTinh = 5),
             staminaRegenBonus = 0.12,
             cultivationSpeedBonusPct = 14.0,
             maxStaminaBonusPct = 12.0,
@@ -694,7 +827,7 @@ object GameCatalog {
             id = "set_liet_hoa_hoang",
             name = "Bộ Liệt Hỏa Toái Phong",
             martialArtIds = listOf("cp_bach_luyen_kinh", "vk_ho_hinh_quyen", "cp_liet_hoa_hoang_kinh", "vk_toai_phong_kiem"),
-            statBonus = StatBlock(strength = 10, vitality = 8, agility = 8),
+            statBonus = StatBlock(lucDao = 10, thePhach = 8, thanPhap = 8),
             hpRegenBonus = 0.12,
             cultivationSpeedBonusPct = 15.0,
             maxHpBonusPct = 14.0,
@@ -704,7 +837,7 @@ object GameCatalog {
             id = "set_bich_hai",
             name = "Bộ Bích Hải Du Vân",
             martialArtIds = listOf("cp_bich_hai_trieu_sinh", "vk_du_van_bo", "vk_huyen_am_chi"),
-            statBonus = StatBlock(agility = 10, spirit = 10, comprehension = 8),
+            statBonus = StatBlock(thanPhap = 10, canCo = 10, ngoTinh = 8),
             hpRegenBonus = 0.15,
             cultivationSpeedBonusPct = 16.0,
             maxHpBonusPct = 15.0,
@@ -714,7 +847,7 @@ object GameCatalog {
             id = "set_tu_ha_huyen",
             name = "Bộ Tử Hà Vạn Kiếm",
             martialArtIds = listOf("cp_tu_ha_huyen_cong", "cp_van_kiem_quy_tong", "vk_huyen_thiet_thuong"),
-            statBonus = StatBlock(strength = 14, vitality = 14, spirit = 16, comprehension = 12),
+            statBonus = StatBlock(lucDao = 14, thePhach = 14, canCo = 16, ngoTinh = 12),
             hpRegenBonus = 0.22,
             staminaRegenBonus = 0.22,
             cultivationSpeedBonusPct = 18.0,
@@ -725,7 +858,7 @@ object GameCatalog {
             id = "set_thai_cuc",
             name = "Bộ Thái Cực Địa Sát",
             martialArtIds = listOf("cp_thai_cuc_hoa_kinh", "vk_pha_khong_chuong", "cp_dia_sat_chan_kinh", "vk_thap_phuong_tram"),
-            statBonus = StatBlock(strength = 18, vitality = 18, comprehension = 14),
+            statBonus = StatBlock(lucDao = 18, thePhach = 18, ngoTinh = 14),
             hpRegenBonus = 0.30,
             staminaRegenBonus = 0.30,
             cultivationSpeedBonusPct = 20.0,
@@ -736,7 +869,7 @@ object GameCatalog {
             id = "set_thien_cuong_long",
             name = "Bộ Thiên Cương Địa Long",
             martialArtIds = listOf("cp_thien_canh_dia_sat", "vk_dia_long_chuan_quyen", "cp_thai_co_hon_don"),
-            statBonus = StatBlock(strength = 26, vitality = 26, spirit = 26, comprehension = 22),
+            statBonus = StatBlock(lucDao = 26, thePhach = 26, canCo = 26, ngoTinh = 22),
             hpRegenBonus = 0.45,
             staminaRegenBonus = 0.45,
             cultivationSpeedBonusPct = 24.0,
@@ -747,7 +880,7 @@ object GameCatalog {
             id = "set_cuu_tieu",
             name = "Bộ Cửu Tiêu Thập Tuyệt",
             martialArtIds = listOf("cp_cuu_tieu_thap_tuyet", "cp_van_co_thanh_thanh", "vk_thien_ngoai_phi_tien", "vk_cuu_tieu_kiem_quyet", "vk_thien_loi_cuu_phap"),
-            statBonus = StatBlock(strength = 36, vitality = 36, agility = 36, spirit = 36, comprehension = 36),
+            statBonus = StatBlock(lucDao = 36, thePhach = 36, thanPhap = 36, canCo = 36, ngoTinh = 36),
             hpRegenBonus = 0.70,
             staminaRegenBonus = 0.70,
             cultivationSpeedBonusPct = 30.0,
@@ -758,11 +891,16 @@ object GameCatalog {
     )
 
     fun thamNgoCost(rarity: ItemRarity): Long = when (rarity) {
-        ItemRarity.PHAM -> 650L
-        ItemRarity.LINH -> 2_000L
-        ItemRarity.HUYEN -> 6_800L
-        ItemRarity.DIA -> 20_000L
-        ItemRarity.THIEN -> 58_000L
+        ItemRarity.NHAT_PHAM -> 500L
+        ItemRarity.NHI_PHAM -> 1_100L
+        ItemRarity.TAM_PHAM -> 2_200L
+        ItemRarity.TU_PHAM -> 4_500L
+        ItemRarity.NGU_PHAM -> 8_800L
+        ItemRarity.LUC_PHAM -> 16_000L
+        ItemRarity.THAT_PHAM -> 28_000L
+        ItemRarity.BAT_PHAM -> 46_000L
+        ItemRarity.CUU_PHAM -> 72_000L
+        ItemRarity.THAP_TUYET -> 120_000L
     }
 
     // ==================== ĐAN DƯỢC & THUỐC (ĐỦ MỌI CẤP CẢNH GIỚI) ====================
@@ -771,25 +909,25 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_kim_sang",
             name = "Kim Sang Dược",
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 320L,
             hpRestore = 55.0,
             description = "Linh tán trị thương cổ phương, hồi nhanh 55 Sinh Lực.",
-            minRealm = MajorRealm.PHAM_NHAN
+            minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
             id = "pill_hoi_luc",
             name = "Hồi Lực Hoàn",
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 380L,
             staminaRestore = 60.0,
             description = "Bổ sung 60 Thể Lực để tiếp tục rèn luyện hoặc hành tẩu.",
-            minRealm = MajorRealm.PHAM_NHAN
+            minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
             id = "pill_tieu_hoan_dan",
             name = "Tiểu Hoàn Đan",
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 2_100L,
             hpRestore = 240.0,
             staminaRestore = 140.0,
@@ -799,7 +937,7 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_dai_hoan_dan",
             name = "Đại Hoàn Đan",
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 12_500L,
             hpRestore = 850.0,
             staminaRestore = 320.0,
@@ -809,7 +947,7 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_sinh_sinh_tao_hoa",
             name = "Sinh Sinh Tạo Hóa Đan",
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 68_000L,
             hpRestore = 2_800.0,
             staminaRestore = 800.0,
@@ -821,42 +959,42 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_khi_huyet_so",
             name = "Tráng Cốt Khí Huyết Đan",
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_800L,
             targetResource = RealmResourceType.QI_BLOOD,
             resourceGain = 45.0,
             description = "Nén thêm +45 Khí Huyết (hiệu lực đến cực hạn 999 cho Phàm Nhân).",
-            minRealm = MajorRealm.PHAM_NHAN
+            minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
             id = "pill_long_huyet",
             name = "Xích Huyết Ngưng Tủy Đan",
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 7_200L,
             targetResource = RealmResourceType.QI_BLOOD,
             resourceGain = 180.0,
             hpRestore = 60.0,
             description = "Linh đan thượng hạng nén +180 Khí Huyết một lần dùng.",
-            minRealm = MajorRealm.PHAM_NHAN
+            minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
             id = "pill_pha_minh_dan",
             name = "Trúc Cơ Phá Kình Đan",
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TAM_PHAM,
             priceCopper = 14_000L,
             targetResource = RealmResourceType.QI_BLOOD,
             resourceGain = 400.0,
             hpRestore = 100.0,
             staminaRestore = 80.0,
             description = "Phá Cảnh Đan sơ cấp giúp Phàm Nhân nhanh chóng đạt 999 Khí Huyết tiến vào Minh Kình.",
-            minRealm = MajorRealm.PHAM_NHAN
+            minRealm = MajorRealm.PHAM_TRAN
         ),
 
         // Đan Nội Kình & Phá Cảnh (Minh Kình -> Ám Kình -> Tông Sư)
         ConsumableDef(
             id = "pill_tu_kinh",
             name = "Tụ Kình Đan",
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 6_500L,
             targetResource = RealmResourceType.INTERNAL_FORCE,
             resourceGain = 32.0,
@@ -866,7 +1004,7 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_ngung_am_pha_canh",
             name = "Ngưng Ám Phá Cảnh Đan",
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 22_000L,
             targetResource = RealmResourceType.INTERNAL_FORCE,
             resourceGain = 140.0,
@@ -880,7 +1018,7 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_hoa_kinh",
             name = "Ngọc Lộ Hóa Kình Đan",
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 35_000L,
             targetResource = RealmResourceType.TRANSFORM_FORCE,
             resourceGain = 140.0,
@@ -890,7 +1028,7 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_tong_su_pha_canh",
             name = "Long Hổ Phá Cảnh Đan",
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 95_000L,
             targetResource = RealmResourceType.TRANSFORM_FORCE,
             resourceGain = 480.0,
@@ -904,7 +1042,7 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_chan_khi",
             name = "Cửu Chuyển Chân Khí Đan",
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 160_000L,
             targetResource = RealmResourceType.TRUE_QI,
             resourceGain = 420.0,
@@ -916,13 +1054,13 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_thai_at_chan_khi",
             name = "Thái Ất Quy Chân Đan",
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.CUU_PHAM,
             priceCopper = 420_000L,
             targetResource = RealmResourceType.TRUE_QI,
             resourceGain = 1_350.0,
             hpRestore = 2_200.0,
             staminaRestore = 650.0,
-            description = "Thần đan Thiên Phẩm tăng +1350 Chân Khí, hộ tâm đột phá Tiên Thiên Viên Mãn.",
+            description = "Thần đan Cửu Phẩm tăng +1350 Chân Khí, hộ tâm đột phá Tiên Thiên Viên Mãn.",
             minRealm = MajorRealm.TIEN_THIEN
         ),
 
@@ -930,16 +1068,16 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_tay_tuy",
             name = "Dịch Cân Tẩy Tủy Tán",
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 3_200L,
             statTemperAll = 1,
             description = "Tăng +1 vĩnh viễn Ngũ Đại Căn Cốt (không vượt trần cảnh giới hiện tại).",
-            minRealm = MajorRealm.PHAM_NHAN
+            minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
             id = "pill_tay_tuy_kim",
             name = "Tẩy Tủy Kim Đan",
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 18_000L,
             statTemperAll = 3,
             hpRestore = 200.0,
@@ -949,18 +1087,18 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_thien_dia_tay_tuy",
             name = "Thiên Địa Tạo Hóa Tẩy Tủy Đan",
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 75_000L,
             statTemperAll = 6,
             hpRestore = 600.0,
             staminaRestore = 250.0,
-            description = "Linh đan Địa Phẩm tăng +6 vĩnh viễn Ngũ Đại Căn Cốt.",
+            description = "Linh đan Lục Phẩm tăng +6 vĩnh viễn Ngũ Đại Căn Cốt.",
             minRealm = MajorRealm.DAI_TONG_SU
         ),
         ConsumableDef(
             id = "pill_cuu_tieu_can_cot",
             name = "Cửu Tiêu Căn Cốt Thần Đan",
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.CUU_PHAM,
             priceCopper = 240_000L,
             statTemperAll = 12,
             hpRestore = 1_500.0,
@@ -971,17 +1109,17 @@ object GameCatalog {
         ConsumableDef(
             id = "pill_ngo_dao",
             name = "Thanh Tâm Ngộ Võ Trà",
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 9_000L,
             masteryXpBoost = 95.0,
             staminaRestore = 40.0,
-            description = "Tăng +95 độ thuần thục cho tất cả Công Pháp & Võ Kỹ đang gắn.",
+            description = "Tăng +95 độ thuần thục cho tất cả Công Pháp, Võ Kỹ & Bí Thuật đang gắn.",
             minRealm = MajorRealm.MINH_KINH
         ),
         ConsumableDef(
             id = "pill_hon_nguyen_ngo_dao",
             name = "Hỗn Nguyên Ngộ Đạo Đan",
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.BAT_PHAM,
             priceCopper = 85_000L,
             masteryXpBoost = 320.0,
             staminaRestore = 200.0,
@@ -993,19 +1131,19 @@ object GameCatalog {
         ConsumableDef(
             id = "meat_ho_cot",
             name = "Thịt Hổ Cốt Quý",
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TAM_PHAM,
             priceCopper = 9_500L,
             resourceGain = 48.0,
             hpRestore = 320.0,
             staminaRestore = 180.0,
             description = "Thịt linh thú núi cao, bồi bổ Khí Huyết/Kình Lực tùy cảnh giới cùng Sinh & Thể Lực.",
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             isPreciousMeat = true
         ),
         ConsumableDef(
             id = "meat_huyen_giao",
             name = "Thịt Huyền Giao Long",
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 38_000L,
             resourceGain = 145.0,
             hpRestore = 950.0,
@@ -1017,7 +1155,7 @@ object GameCatalog {
         ConsumableDef(
             id = "meat_ky_lan",
             name = "Thịt Kỳ Lân Thượng Cổ",
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 140_000L,
             resourceGain = 420.0,
             hpRestore = 2_600.0,
@@ -1028,7 +1166,7 @@ object GameCatalog {
         )
     )
 
-    // ==================== BỘ TRANG BỊ VÕ LÂM (7 BỘ ĐỦ 6 MÓN CHO 7 CẢNH GIỚI) ====================
+    // ==================== BỘ TRANG BỊ VÕ LÂM (7 BỘ ĐỦ 7 MÓN CHO 7 CẢNH GIỚI) ====================
     val equipmentSets: List<EquipmentSetDef> = listOf(
         EquipmentSetDef(
             id = "eq_set_thanh_phong",
@@ -1036,8 +1174,8 @@ object GameCatalog {
             tiers = listOf(
                 EquipmentSetTier(
                     requiredCount = 2,
-                    statBonus = StatBlock(strength = 2, vitality = 2),
-                    description = "+2 Sức Mạnh, +2 Thể Chất"
+                    statBonus = StatBlock(lucDao = 2, thePhach = 2),
+                    description = "+2 Lực Đạo, +2 Thể Phách"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
@@ -1047,10 +1185,17 @@ object GameCatalog {
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
-                    statBonus = StatBlock(strength = 4, vitality = 4, agility = 4, spirit = 4, comprehension = 4),
+                    statBonus = StatBlock(lucDao = 4, thePhach = 4, thanPhap = 4, canCo = 4, ngoTinh = 4),
                     maxStaminaBonus = 25.0,
                     staminaRegenBonus = 0.05,
                     description = "+4 Ngũ Đại Căn Cốt, +25 Thể Lực, +0.05/s Hồi Thể Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 7,
+                    statBonus = StatBlock(lucDao = 3, thePhach = 3, thanPhap = 3, canCo = 3, ngoTinh = 3),
+                    maxHpBonus = 30.0,
+                    hpRegenBonus = 0.04,
+                    description = "Đủ 7 món: +3 Ngũ Đại Căn Cốt, +30 Sinh Lực, +0.04/s Hồi Sinh Lực"
                 )
             )
         ),
@@ -1060,8 +1205,8 @@ object GameCatalog {
             tiers = listOf(
                 EquipmentSetTier(
                     requiredCount = 2,
-                    statBonus = StatBlock(strength = 6, agility = 6),
-                    description = "+6 Sức Mạnh, +6 Thân Pháp"
+                    statBonus = StatBlock(lucDao = 6, thanPhap = 6),
+                    description = "+6 Lực Đạo, +6 Thân Pháp"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
@@ -1071,10 +1216,17 @@ object GameCatalog {
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
-                    statBonus = StatBlock(strength = 10, vitality = 10, agility = 10, spirit = 10, comprehension = 10),
+                    statBonus = StatBlock(lucDao = 10, thePhach = 10, thanPhap = 10, canCo = 10, ngoTinh = 10),
                     maxStaminaBonus = 80.0,
                     staminaRegenBonus = 0.15,
                     description = "+10 Ngũ Đại Căn Cốt, +80 Thể Lực, +0.15/s Hồi Thể Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 7,
+                    statBonus = StatBlock(lucDao = 8, thePhach = 8, thanPhap = 8, canCo = 8, ngoTinh = 8),
+                    maxHpBonus = 120.0,
+                    hpRegenBonus = 0.10,
+                    description = "Đủ 7 món: +8 Ngũ Đại Căn Cốt, +120 Sinh Lực, +0.10/s Hồi Sinh Lực"
                 )
             )
         ),
@@ -1084,8 +1236,8 @@ object GameCatalog {
             tiers = listOf(
                 EquipmentSetTier(
                     requiredCount = 2,
-                    statBonus = StatBlock(agility = 10, spirit = 10),
-                    description = "+10 Thân Pháp, +10 Tinh Thần"
+                    statBonus = StatBlock(thanPhap = 10, canCo = 10),
+                    description = "+10 Thân Pháp, +10 Căn Cơ"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
@@ -1095,10 +1247,17 @@ object GameCatalog {
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
-                    statBonus = StatBlock(strength = 16, vitality = 16, agility = 16, spirit = 16, comprehension = 16),
+                    statBonus = StatBlock(lucDao = 16, thePhach = 16, thanPhap = 16, canCo = 16, ngoTinh = 16),
                     maxStaminaBonus = 140.0,
                     staminaRegenBonus = 0.26,
                     description = "+16 Ngũ Đại Căn Cốt, +140 Thể Lực, +0.26/s Hồi Thể Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 7,
+                    statBonus = StatBlock(lucDao = 12, thePhach = 12, thanPhap = 12, canCo = 12, ngoTinh = 12),
+                    maxHpBonus = 220.0,
+                    hpRegenBonus = 0.18,
+                    description = "Đủ 7 món: +12 Ngũ Đại Căn Cốt, +220 Sinh Lực, +0.18/s Hồi Sinh Lực"
                 )
             )
         ),
@@ -1108,8 +1267,8 @@ object GameCatalog {
             tiers = listOf(
                 EquipmentSetTier(
                     requiredCount = 2,
-                    statBonus = StatBlock(spirit = 15, comprehension = 15),
-                    description = "+15 Tinh Thần, +15 Ngộ Tính"
+                    statBonus = StatBlock(canCo = 15, ngoTinh = 15),
+                    description = "+15 Căn Cơ, +15 Ngộ Tính"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
@@ -1119,10 +1278,17 @@ object GameCatalog {
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
-                    statBonus = StatBlock(strength = 22, vitality = 22, agility = 22, spirit = 22, comprehension = 22),
+                    statBonus = StatBlock(lucDao = 22, thePhach = 22, thanPhap = 22, canCo = 22, ngoTinh = 22),
                     maxStaminaBonus = 200.0,
                     staminaRegenBonus = 0.40,
                     description = "+22 Ngũ Đại Căn Cốt, +200 Thể Lực, +0.40/s Hồi Thể Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 7,
+                    statBonus = StatBlock(lucDao = 16, thePhach = 16, thanPhap = 16, canCo = 16, ngoTinh = 16),
+                    maxHpBonus = 360.0,
+                    staminaRegenBonus = 0.25,
+                    description = "Đủ 7 món: +16 Ngũ Đại Căn Cốt, +360 Sinh Lực, +0.25/s Hồi Thể Lực"
                 )
             )
         ),
@@ -1132,8 +1298,8 @@ object GameCatalog {
             tiers = listOf(
                 EquipmentSetTier(
                     requiredCount = 2,
-                    statBonus = StatBlock(strength = 20, vitality = 20),
-                    description = "+20 Sức Mạnh, +20 Thể Chất"
+                    statBonus = StatBlock(lucDao = 20, thePhach = 20),
+                    description = "+20 Lực Đạo, +20 Thể Phách"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
@@ -1143,10 +1309,17 @@ object GameCatalog {
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
-                    statBonus = StatBlock(strength = 28, vitality = 28, agility = 28, spirit = 28, comprehension = 28),
+                    statBonus = StatBlock(lucDao = 28, thePhach = 28, thanPhap = 28, canCo = 28, ngoTinh = 28),
                     maxStaminaBonus = 280.0,
                     staminaRegenBonus = 0.52,
                     description = "+28 Ngũ Đại Căn Cốt, +280 Thể Lực, +0.52/s Hồi Thể Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 7,
+                    statBonus = StatBlock(lucDao = 22, thePhach = 22, thanPhap = 22, canCo = 22, ngoTinh = 22),
+                    maxHpBonus = 520.0,
+                    hpRegenBonus = 0.35,
+                    description = "Đủ 7 món: +22 Ngũ Đại Căn Cốt, +520 Sinh Lực, +0.35/s Hồi Sinh Lực"
                 )
             )
         ),
@@ -1156,8 +1329,8 @@ object GameCatalog {
             tiers = listOf(
                 EquipmentSetTier(
                     requiredCount = 2,
-                    statBonus = StatBlock(spirit = 26, comprehension = 26),
-                    description = "+26 Tinh Thần, +26 Ngộ Tính"
+                    statBonus = StatBlock(canCo = 26, ngoTinh = 26),
+                    description = "+26 Căn Cơ, +26 Ngộ Tính"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
@@ -1167,10 +1340,18 @@ object GameCatalog {
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
-                    statBonus = StatBlock(strength = 36, vitality = 36, agility = 36, spirit = 36, comprehension = 36),
+                    statBonus = StatBlock(lucDao = 36, thePhach = 36, thanPhap = 36, canCo = 36, ngoTinh = 36),
                     maxStaminaBonus = 360.0,
                     staminaRegenBonus = 0.68,
                     description = "+36 Ngũ Đại Căn Cốt, +360 Thể Lực, +0.68/s Hồi Thể Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 7,
+                    statBonus = StatBlock(lucDao = 28, thePhach = 28, thanPhap = 28, canCo = 28, ngoTinh = 28),
+                    maxHpBonus = 850.0,
+                    hpRegenBonus = 0.45,
+                    staminaRegenBonus = 0.45,
+                    description = "Đủ 7 món: +28 Ngũ Đại Căn Cốt, +850 Sinh Lực, +0.45/s Hồi Sinh/Thể Lực"
                 )
             )
         ),
@@ -1180,8 +1361,8 @@ object GameCatalog {
             tiers = listOf(
                 EquipmentSetTier(
                     requiredCount = 2,
-                    statBonus = StatBlock(strength = 34, spirit = 34),
-                    description = "+34 Sức Mạnh, +34 Tinh Thần"
+                    statBonus = StatBlock(lucDao = 34, canCo = 34),
+                    description = "+34 Lực Đạo, +34 Căn Cơ"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
@@ -1191,37 +1372,46 @@ object GameCatalog {
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
-                    statBonus = StatBlock(strength = 48, vitality = 48, agility = 48, spirit = 48, comprehension = 48),
+                    statBonus = StatBlock(lucDao = 48, thePhach = 48, thanPhap = 48, canCo = 48, ngoTinh = 48),
                     maxStaminaBonus = 500.0,
                     staminaRegenBonus = 0.90,
                     description = "+48 Ngũ Đại Căn Cốt, +500 Thể Lực, +0.90/s Hồi Thể Lực"
+                ),
+                EquipmentSetTier(
+                    requiredCount = 7,
+                    statBonus = StatBlock(lucDao = 40, thePhach = 40, thanPhap = 40, canCo = 40, ngoTinh = 40),
+                    maxHpBonus = 1_400.0,
+                    maxStaminaBonus = 360.0,
+                    hpRegenBonus = 0.70,
+                    staminaRegenBonus = 0.70,
+                    description = "Đủ 7 món Thần Trang: +40 Ngũ Đại Căn Cốt, +1400 Sinh Lực, +360 Thể Lực"
                 )
             )
         )
     )
 
-    // ==================== TRANG BỊ (6 Ô VÕ LÂM — PHÂN BỐ ĐỦ 7 CẢNH GIỚI) ====================
+    // ==================== TRANG BỊ (7 Ô VÕ LÂM — PHÂN BỐ ĐỦ 7 CẢNH GIỚI) ====================
     val equipments: List<EquipmentDef> = listOf(
-        // --- 1. Phàm Nhân (Bộ Thanh Phong) ---
+        // --- 1. Phàm Nhân (Bộ Thanh Phong — đủ 7 món) ---
         EquipmentDef(
             id = "eq_wp_bamboo",
             name = "Thanh Trúc Kiếm",
-            slot = EquipmentSlot.WEAPON,
-            rarity = ItemRarity.PHAM,
+            slot = EquipmentSlot.VU_KHI,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_500L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statBonus = StatBlock(strength = 2, agility = 1),
+            minRealm = MajorRealm.PHAM_TRAN,
+            statBonus = StatBlock(lucDao = 2, thanPhap = 1),
             description = "Kiếm trúc dẻo dai của đệ tử mới nhập môn.",
             setId = "eq_set_thanh_phong"
         ),
         EquipmentDef(
             id = "eq_hm_cloth",
             name = "Thanh Phong Quan Mão",
-            slot = EquipmentSlot.HELMET,
-            rarity = ItemRarity.PHAM,
+            slot = EquipmentSlot.MU,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_100L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statBonus = StatBlock(spirit = 2, comprehension = 1),
+            minRealm = MajorRealm.PHAM_TRAN,
+            statBonus = StatBlock(canCo = 2, ngoTinh = 1),
             maxHpBonus = 15.0,
             description = "Khăn vấn đầu vải thanh lam giúp định thần khi tọa thiền.",
             setId = "eq_set_thanh_phong"
@@ -1229,11 +1419,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_ar_cloth",
             name = "Võ Phục Vải Thô",
-            slot = EquipmentSlot.ARMOR,
-            rarity = ItemRarity.PHAM,
+            slot = EquipmentSlot.AO,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_200L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statBonus = StatBlock(vitality = 2),
+            minRealm = MajorRealm.PHAM_TRAN,
+            statBonus = StatBlock(thePhach = 2),
             maxHpBonus = 25.0,
             hpRegenBonus = 0.02,
             description = "Áo võ thoáng nhẹ, bền chắc khi luyện công.",
@@ -1242,11 +1432,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_pt_cloth",
             name = "Thanh Phong Hạ Y",
-            slot = EquipmentSlot.PANTS,
-            rarity = ItemRarity.PHAM,
+            slot = EquipmentSlot.QUAN,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_450L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statBonus = StatBlock(vitality = 1, agility = 2),
+            minRealm = MajorRealm.PHAM_TRAN,
+            statBonus = StatBlock(thePhach = 1, thanPhap = 2),
             maxStaminaBonus = 15.0,
             description = "Hạ y vải thanh lam buộc dải lụa gọn gàng, thuận tiện luyện tấn pháp.",
             setId = "eq_set_thanh_phong"
@@ -1254,49 +1444,61 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_bt_straw",
             name = "Thanh Sơn Thảo Lý",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.PHAM,
+            slot = EquipmentSlot.GIAY,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 1_300L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statBonus = StatBlock(agility = 2),
+            minRealm = MajorRealm.PHAM_TRAN,
+            statBonus = StatBlock(thanPhap = 2),
             maxStaminaBonus = 15.0,
             staminaRegenBonus = 0.02,
             description = "Thảo hài bện chặt từ cỏ núi Thanh Sơn, vững bước khi gánh thủy làm đồng.",
             setId = "eq_set_thanh_phong"
         ),
         EquipmentDef(
+            id = "eq_gt_thanh_phong",
+            name = "Thanh Phong Hộ Uyển",
+            slot = EquipmentSlot.GANG_TAY,
+            rarity = ItemRarity.NHAT_PHAM,
+            priceCopper = 1_250L,
+            minRealm = MajorRealm.PHAM_TRAN,
+            statBonus = StatBlock(lucDao = 2, thePhach = 1),
+            staminaRegenBonus = 0.02,
+            description = "Găng tay vải bện bảo hộ khớp cổ tay khi luyện quyền.",
+            setId = "eq_set_thanh_phong"
+        ),
+        EquipmentDef(
             id = "eq_ac_wood",
             name = "Trầm Hương Mộc Bội",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.PHAM,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.NHAT_PHAM,
             priceCopper = 3_400L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statBonus = StatBlock(spirit = 2, comprehension = 2),
+            minRealm = MajorRealm.PHAM_TRAN,
+            statBonus = StatBlock(canCo = 2, ngoTinh = 2),
             staminaRegenBonus = 0.03,
             description = "Hương trầm dịu nhẹ giúp tĩnh tâm khi vận hành chu thiên.",
             setId = "eq_set_thanh_phong"
         ),
 
-        // --- 2. Minh Kình (Bộ Hàn Thiết) ---
+        // --- 2. Minh Kình (Bộ Hàn Thiết — đủ 7 món) ---
         EquipmentDef(
             id = "eq_wp_iron",
             name = "Hàn Thiết Trường Đao",
-            slot = EquipmentSlot.WEAPON,
-            rarity = ItemRarity.LINH,
+            slot = EquipmentSlot.VU_KHI,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 14_000L,
             minRealm = MajorRealm.MINH_KINH,
-            statBonus = StatBlock(strength = 7, vitality = 2, agility = 3),
+            statBonus = StatBlock(lucDao = 7, thePhach = 2, thanPhap = 3),
             description = "Rèn từ hàn thiết phương bắc, sắc bén nặng tay.",
             setId = "eq_set_han_thiet"
         ),
         EquipmentDef(
             id = "eq_hm_iron",
             name = "Hàn Thiết Khôi Mão",
-            slot = EquipmentSlot.HELMET,
-            rarity = ItemRarity.LINH,
+            slot = EquipmentSlot.MU,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 13_500L,
             minRealm = MajorRealm.MINH_KINH,
-            statBonus = StatBlock(vitality = 4, spirit = 5, comprehension = 3),
+            statBonus = StatBlock(thePhach = 4, canCo = 5, ngoTinh = 3),
             maxHpBonus = 65.0,
             hpRegenBonus = 0.03,
             description = "Mão hộ đầu khảm hàn thiết, giữ thanh tỉnh trước kình phong.",
@@ -1305,11 +1507,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_ar_silk",
             name = "Thanh Lam Tằm Giáp",
-            slot = EquipmentSlot.ARMOR,
-            rarity = ItemRarity.LINH,
+            slot = EquipmentSlot.AO,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 16_000L,
             minRealm = MajorRealm.MINH_KINH,
-            statBonus = StatBlock(vitality = 6, agility = 3),
+            statBonus = StatBlock(thePhach = 6, thanPhap = 3),
             maxHpBonus = 95.0,
             hpRegenBonus = 0.06,
             description = "Dệt từ tơ tằm băng, nhẹ như lông vũ mà khó đâm thủng.",
@@ -1318,11 +1520,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_pt_iron",
             name = "Huyền Thiết Hộ Thoái",
-            slot = EquipmentSlot.PANTS,
-            rarity = ItemRarity.LINH,
+            slot = EquipmentSlot.QUAN,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 13_000L,
             minRealm = MajorRealm.MINH_KINH,
-            statBonus = StatBlock(vitality = 5, agility = 5),
+            statBonus = StatBlock(thePhach = 5, thanPhap = 5),
             maxHpBonus = 55.0,
             maxStaminaBonus = 45.0,
             staminaRegenBonus = 0.04,
@@ -1332,24 +1534,37 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_bt_wind",
             name = "Truy Phong Hài",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.LINH,
+            slot = EquipmentSlot.GIAY,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 12_000L,
             minRealm = MajorRealm.MINH_KINH,
-            statBonus = StatBlock(agility = 8, vitality = 2),
+            statBonus = StatBlock(thanPhap = 8, thePhach = 2),
             maxStaminaBonus = 50.0,
             staminaRegenBonus = 0.07,
             description = "Đế khâu da hươu núi, bước chân nhẹ nhàng bền sức.",
             setId = "eq_set_han_thiet"
         ),
         EquipmentDef(
+            id = "eq_gt_han_thiet",
+            name = "Hàn Thiết Quyền Sáo",
+            slot = EquipmentSlot.GANG_TAY,
+            rarity = ItemRarity.NHI_PHAM,
+            priceCopper = 13_800L,
+            minRealm = MajorRealm.MINH_KINH,
+            statBonus = StatBlock(lucDao = 6, thePhach = 4),
+            maxStaminaBonus = 40.0,
+            staminaRegenBonus = 0.05,
+            description = "Găng tay khảm hàn thiết giúp tập trung kình lực ra quyền phong.",
+            setId = "eq_set_han_thiet"
+        ),
+        EquipmentDef(
             id = "eq_ac_han_thiet",
             name = "Hàn Thiết Hộ Tâm Ngọc",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.LINH,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.NHI_PHAM,
             priceCopper = 15_500L,
             minRealm = MajorRealm.MINH_KINH,
-            statBonus = StatBlock(spirit = 7, comprehension = 6, vitality = 3),
+            statBonus = StatBlock(canCo = 7, ngoTinh = 6, thePhach = 3),
             hpRegenBonus = 0.05,
             staminaRegenBonus = 0.06,
             description = "Ngọc bội khảm hàn thiết giúp ổn định Nội Kình ở cảnh giới Minh Kình.",
@@ -1358,37 +1573,37 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_ac_skyjade",
             name = "Thiên Thanh Ngọc Bội",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.TAM_PHAM,
             priceCopper = 52_000L,
             minRealm = MajorRealm.AM_KINH,
-            statBonus = StatBlock(spirit = 14, comprehension = 12),
+            statBonus = StatBlock(canCo = 14, ngoTinh = 12),
             hpRegenBonus = 0.09,
             staminaRegenBonus = 0.11,
             description = "Cổ ngọc màu xanh da trời tỏa hàn khí dưỡng thần.",
             setId = null
         ),
 
-        // --- 3. Ám Kình (Bộ Huyền Âm — đủ 6 món) ---
+        // --- 3. Ám Kình (Bộ Huyền Âm — đủ 7 món) ---
         EquipmentDef(
             id = "eq_wp_am_kinh",
             name = "Thanh Sương Đoản Kiếm",
-            slot = EquipmentSlot.WEAPON,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.VU_KHI,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 42_000L,
             minRealm = MajorRealm.AM_KINH,
-            statBonus = StatBlock(strength = 13, agility = 9, spirit = 6),
+            statBonus = StatBlock(lucDao = 13, thanPhap = 9, canCo = 6),
             description = "Thân kiếm mảnh lạnh lẽo, dẫn phát Ám Kình xuyên thấu.",
             setId = "eq_set_huyen_am"
         ),
         EquipmentDef(
             id = "eq_hm_am_kinh",
             name = "Huyền Âm Nguyệt Quán",
-            slot = EquipmentSlot.HELMET,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.MU,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 38_000L,
             minRealm = MajorRealm.AM_KINH,
-            statBonus = StatBlock(spirit = 11, comprehension = 9, vitality = 5),
+            statBonus = StatBlock(canCo = 11, ngoTinh = 9, thePhach = 5),
             maxHpBonus = 130.0,
             hpRegenBonus = 0.08,
             description = "Đạo quán hắc ngọc ngưng thần, hỗ trợ kiểm soát kình lực.",
@@ -1397,11 +1612,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_ar_am_kinh",
             name = "Huyền Âm Kình Y",
-            slot = EquipmentSlot.ARMOR,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.AO,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 48_000L,
             minRealm = MajorRealm.AM_KINH,
-            statBonus = StatBlock(vitality = 14, agility = 8, spirit = 6),
+            statBonus = StatBlock(thePhach = 14, thanPhap = 8, canCo = 6),
             maxHpBonus = 190.0,
             hpRegenBonus = 0.12,
             description = "Áo dệt gân thú âm hàn, tiêu tán chấn động nội kình.",
@@ -1410,11 +1625,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_pt_am_kinh",
             name = "Huyền Âm Tật Bộ Hạ Y",
-            slot = EquipmentSlot.PANTS,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.QUAN,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 46_000L,
             minRealm = MajorRealm.AM_KINH,
-            statBonus = StatBlock(agility = 12, vitality = 9),
+            statBonus = StatBlock(thanPhap = 12, thePhach = 9),
             maxStaminaBonus = 85.0,
             staminaRegenBonus = 0.09,
             description = "Hạ y huyền thanh khinh linh tựa khói, trợ lực bộ pháp Ám Kình.",
@@ -1423,50 +1638,63 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_bt_am_kinh",
             name = "Vô Ảnh Vân Lý",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.GIAY,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 44_000L,
             minRealm = MajorRealm.AM_KINH,
-            statBonus = StatBlock(agility = 14, comprehension = 5),
+            statBonus = StatBlock(thanPhap = 14, ngoTinh = 5),
             maxStaminaBonus = 90.0,
             staminaRegenBonus = 0.11,
             description = "Đế hài khâu tơ mềm êm ái, bước đi vô thanh tựa bóng mây.",
             setId = "eq_set_huyen_am"
         ),
         EquipmentDef(
+            id = "eq_gt_huyen_am",
+            name = "Huyền Âm Tơ Thủ Sáo",
+            slot = EquipmentSlot.GANG_TAY,
+            rarity = ItemRarity.TU_PHAM,
+            priceCopper = 45_000L,
+            minRealm = MajorRealm.AM_KINH,
+            statBonus = StatBlock(lucDao = 11, ngoTinh = 8, thanPhap = 7),
+            maxStaminaBonus = 75.0,
+            staminaRegenBonus = 0.10,
+            description = "Thủ sáo dệt tơ âm hàn, tăng độ xuyên thấu cho chỉ kình Ám Kình.",
+            setId = "eq_set_huyen_am"
+        ),
+        EquipmentDef(
             id = "eq_ac_am_kinh",
             name = "Huyền Âm Lệnh Bài",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.TU_PHAM,
             priceCopper = 55_000L,
             minRealm = MajorRealm.AM_KINH,
-            statBonus = StatBlock(spirit = 13, comprehension = 13, strength = 6),
+            statBonus = StatBlock(canCo = 13, ngoTinh = 13, lucDao = 6),
             hpRegenBonus = 0.10,
             staminaRegenBonus = 0.10,
             description = "Ngọc bài tĩnh tâm trợ giúp Ám Kình viên mãn.",
             setId = "eq_set_huyen_am"
         ),
 
-        // --- 4. Tông Sư (Bộ Lưu Vân — đủ 6 món) ---
+        // --- 4. Tông Sư (Bộ Lưu Vân — đủ 7 món) ---
         EquipmentDef(
             id = "eq_wp_jade",
             name = "Bích Tiêu Ngọc Kiếm",
-            slot = EquipmentSlot.WEAPON,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.VU_KHI,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 78_000L,
             minRealm = MajorRealm.TONG_SU,
-            statBonus = StatBlock(strength = 18, agility = 12, spirit = 10),
+            statBonus = StatBlock(lucDao = 18, thanPhap = 12, canCo = 10),
             description = "Thân kiếm trong như xanh ngọc da trời, dẫn kình cực nhạy.",
             setId = "eq_set_cuu_tieu"
         ),
         EquipmentDef(
             id = "eq_hm_luu_van",
             name = "Lưu Vân Thanh Ngọc Quán",
-            slot = EquipmentSlot.HELMET,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.MU,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 70_000L,
             minRealm = MajorRealm.TONG_SU,
-            statBonus = StatBlock(spirit = 16, comprehension = 14, vitality = 10),
+            statBonus = StatBlock(canCo = 16, ngoTinh = 14, thePhach = 10),
             maxHpBonus = 240.0,
             hpRegenBonus = 0.13,
             description = "Mão ngọc xanh dưỡng thần thức của bậc Tông Sư.",
@@ -1475,11 +1703,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_ar_luu_van",
             name = "Lưu Vân Bạch Lân Giáp",
-            slot = EquipmentSlot.ARMOR,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.AO,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 88_000L,
             minRealm = MajorRealm.TONG_SU,
-            statBonus = StatBlock(vitality = 20, spirit = 14, agility = 8),
+            statBonus = StatBlock(thePhach = 20, canCo = 14, thanPhap = 8),
             maxHpBonus = 340.0,
             hpRegenBonus = 0.18,
             description = "Nội giáp nhẹ như mây nhưng chống chịu Hóa Kình cực tốt.",
@@ -1488,11 +1716,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_pt_cloud",
             name = "Lưu Vân Hộ Tĩnh Quần",
-            slot = EquipmentSlot.PANTS,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.QUAN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 72_000L,
             minRealm = MajorRealm.TONG_SU,
-            statBonus = StatBlock(agility = 16, vitality = 14, strength = 8),
+            statBonus = StatBlock(thanPhap = 16, thePhach = 14, lucDao = 8),
             maxHpBonus = 220.0,
             maxStaminaBonus = 110.0,
             staminaRegenBonus = 0.14,
@@ -1502,39 +1730,52 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_bt_mist",
             name = "Đạp Vụ Ngọc Hài",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.GIAY,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 68_000L,
             minRealm = MajorRealm.TONG_SU,
-            statBonus = StatBlock(agility = 20, comprehension = 6),
+            statBonus = StatBlock(thanPhap = 20, ngoTinh = 6),
             maxStaminaBonus = 120.0,
             staminaRegenBonus = 0.16,
             description = "Khảm phù văn khinh linh, lướt qua mây mù không tốn sức.",
             setId = "eq_set_cuu_tieu"
         ),
         EquipmentDef(
+            id = "eq_gt_luu_van",
+            name = "Lưu Vân Linh Thủ",
+            slot = EquipmentSlot.GANG_TAY,
+            rarity = ItemRarity.NGU_PHAM,
+            priceCopper = 74_000L,
+            minRealm = MajorRealm.TONG_SU,
+            statBonus = StatBlock(lucDao = 15, thanPhap = 15, ngoTinh = 10),
+            maxHpBonus = 180.0,
+            staminaRegenBonus = 0.15,
+            description = "Hộ uyển Lưu Vân điều hòa Hóa Kình tại song chưởng Tông Sư.",
+            setId = "eq_set_cuu_tieu"
+        ),
+        EquipmentDef(
             id = "eq_ac_luu_van",
             name = "Lưu Vân Tông Sư Ngọc",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.HUYEN,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.NGU_PHAM,
             priceCopper = 95_000L,
             minRealm = MajorRealm.TONG_SU,
-            statBonus = StatBlock(spirit = 18, comprehension = 18, strength = 8),
+            statBonus = StatBlock(canCo = 18, ngoTinh = 18, lucDao = 8),
             hpRegenBonus = 0.15,
             staminaRegenBonus = 0.16,
             description = "Ngọc bội Tông Sư giúp dẫn Hóa Kình chu thiên liên tục.",
             setId = "eq_set_cuu_tieu"
         ),
 
-        // --- 5. Đại Tông Sư (Bộ Long Tuyền — đủ 6 món) ---
+        // --- 5. Đại Tông Sư (Bộ Long Tuyền — đủ 7 món) ---
         EquipmentDef(
             id = "eq_wp_dai_tong_su",
             name = "Long Tuyền Hóa Kình Thương",
-            slot = EquipmentSlot.WEAPON,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.VU_KHI,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 260_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
-            statBonus = StatBlock(strength = 30, vitality = 18, agility = 20),
+            statBonus = StatBlock(lucDao = 30, thePhach = 18, thanPhap = 20),
             hpRegenBonus = 0.18,
             description = "Thần thương đúc từ tinh thiết Long Tuyền, phóng xuất Hóa Kình như rồng.",
             setId = "eq_set_long_tuyen"
@@ -1542,11 +1783,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_hm_cloud",
             name = "Lưu Vân Tử Kim Quán",
-            slot = EquipmentSlot.HELMET,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.MU,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 195_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
-            statBonus = StatBlock(spirit = 22, comprehension = 18, vitality = 12),
+            statBonus = StatBlock(canCo = 22, ngoTinh = 18, thePhach = 12),
             maxHpBonus = 360.0,
             hpRegenBonus = 0.16,
             description = "Đạo quán tử kim khắc vân mây, ngưng tụ thần thức cực nhanh.",
@@ -1555,11 +1796,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_ar_cloud",
             name = "Lưu Vân Huyền Bào",
-            slot = EquipmentSlot.ARMOR,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.AO,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 240_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
-            statBonus = StatBlock(vitality = 26, spirit = 18, comprehension = 10),
+            statBonus = StatBlock(thePhach = 26, canCo = 18, ngoTinh = 10),
             maxHpBonus = 520.0,
             hpRegenBonus = 0.25,
             description = "Đạo bào cổ dệt văn mây xanh, tự động tụ linh hộ thân.",
@@ -1568,11 +1809,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_pt_dai_tong_su",
             name = "Long Tuyền Hộ Tĩnh Quần",
-            slot = EquipmentSlot.PANTS,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.QUAN,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 210_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
-            statBonus = StatBlock(agility = 24, vitality = 22, strength = 14),
+            statBonus = StatBlock(thanPhap = 24, thePhach = 22, lucDao = 14),
             maxHpBonus = 400.0,
             maxStaminaBonus = 180.0,
             staminaRegenBonus = 0.22,
@@ -1582,39 +1823,52 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_bt_dai_tong_su",
             name = "Long Tuyền Đạp Vân Ngoa",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.GIAY,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 198_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
-            statBonus = StatBlock(agility = 28, comprehension = 14),
+            statBonus = StatBlock(thanPhap = 28, ngoTinh = 14),
             maxStaminaBonus = 200.0,
             staminaRegenBonus = 0.26,
             description = "Chiến ngoa Đại Tông Sư bước đi như rồng lượn mây.",
             setId = "eq_set_long_tuyen"
         ),
         EquipmentDef(
+            id = "eq_gt_dai_tong_su",
+            name = "Long Tuyền Kim Ti Thủ Sáo",
+            slot = EquipmentSlot.GANG_TAY,
+            rarity = ItemRarity.LUC_PHAM,
+            priceCopper = 225_000L,
+            minRealm = MajorRealm.DAI_TONG_SU,
+            statBonus = StatBlock(lucDao = 26, thePhach = 20, thanPhap = 16),
+            maxHpBonus = 340.0,
+            staminaRegenBonus = 0.24,
+            description = "Thủ sáo bện sợi kim tuyến, giúp kình lực Đại Tông Sư thu phóng tự tại.",
+            setId = "eq_set_long_tuyen"
+        ),
+        EquipmentDef(
             id = "eq_ac_dai_tong_su",
             name = "Long Tuyền Phá Cảnh Ấn",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.LUC_PHAM,
             priceCopper = 285_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
-            statBonus = StatBlock(spirit = 26, comprehension = 26, vitality = 16),
+            statBonus = StatBlock(canCo = 26, ngoTinh = 26, thePhach = 16),
             hpRegenBonus = 0.22,
             staminaRegenBonus = 0.24,
             description = "Ấn ngọc cổ giúp Đại Tông Sư cảm ngộ thiên địa trước thềm Hậu Thiên.",
             setId = "eq_set_long_tuyen"
         ),
 
-        // --- 6. Hậu Thiên (Bộ Thái Hư — đủ 6 món) ---
+        // --- 6. Hậu Thiên (Bộ Thái Hư — đủ 7 món) ---
         EquipmentDef(
             id = "eq_wp_hau_thien",
             name = "Thái Hư Chân Khí Kiếm",
-            slot = EquipmentSlot.WEAPON,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.VU_KHI,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 520_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statBonus = StatBlock(strength = 38, agility = 28, spirit = 26, comprehension = 20),
+            statBonus = StatBlock(lucDao = 38, thanPhap = 28, canCo = 26, ngoTinh = 20),
             hpRegenBonus = 0.28,
             description = "Thần kiếm ngưng tụ Chân Khí Hậu Thiên, kiếm mang dài ba trượng.",
             setId = "eq_set_thai_hu"
@@ -1622,11 +1876,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_hm_hau_thien",
             name = "Thái Hư Linh Ngọc Quán",
-            slot = EquipmentSlot.HELMET,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.MU,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 460_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statBonus = StatBlock(spirit = 34, comprehension = 30, vitality = 20),
+            statBonus = StatBlock(canCo = 34, ngoTinh = 30, thePhach = 20),
             maxHpBonus = 750.0,
             hpRegenBonus = 0.30,
             description = "Linh quán trấn giữ nê hoàn cung, tăng tốc độ tụ Chân Khí.",
@@ -1635,11 +1889,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_ar_hau_thien",
             name = "Hậu Thiên Hỗn Nguyên Giáp",
-            slot = EquipmentSlot.ARMOR,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.AO,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 580_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statBonus = StatBlock(vitality = 38, spirit = 28, strength = 18),
+            statBonus = StatBlock(thePhach = 38, canCo = 28, lucDao = 18),
             maxHpBonus = 1100.0,
             hpRegenBonus = 0.42,
             description = "Bí giáp hộ thể của cường giả Hậu Thiên, vạn pháp khó xâm.",
@@ -1648,11 +1902,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_pt_hau_thien",
             name = "Thái Hư Ngự Khí Quần",
-            slot = EquipmentSlot.PANTS,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.QUAN,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 480_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statBonus = StatBlock(agility = 32, vitality = 28, strength = 20),
+            statBonus = StatBlock(thanPhap = 32, thePhach = 28, lucDao = 20),
             maxHpBonus = 720.0,
             maxStaminaBonus = 290.0,
             staminaRegenBonus = 0.34,
@@ -1662,67 +1916,81 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_bt_hau_thien",
             name = "Thái Hư Bộ Hư Hài",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.DIA,
+            slot = EquipmentSlot.GIAY,
+            rarity = ItemRarity.THAT_PHAM,
             priceCopper = 450_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statBonus = StatBlock(agility = 36, comprehension = 22),
+            statBonus = StatBlock(thanPhap = 36, ngoTinh = 22),
             maxStaminaBonus = 320.0,
             staminaRegenBonus = 0.38,
             description = "Đạp hư không như đi đất bằng, tiêu hao thể lực cực thấp.",
             setId = "eq_set_thai_hu"
         ),
         EquipmentDef(
+            id = "eq_gt_hau_thien",
+            name = "Thái Hư Hỗn Nguyên Thủ Sáo",
+            slot = EquipmentSlot.GANG_TAY,
+            rarity = ItemRarity.BAT_PHAM,
+            priceCopper = 540_000L,
+            minRealm = MajorRealm.HAU_THIEN,
+            statBonus = StatBlock(lucDao = 36, thePhach = 28, canCo = 24),
+            maxHpBonus = 680.0,
+            hpRegenBonus = 0.32,
+            staminaRegenBonus = 0.36,
+            description = "Găng tay Bát Phẩm khắc trận văn dẫn Chân Khí qua song chưởng.",
+            setId = "eq_set_thai_hu"
+        ),
+        EquipmentDef(
             id = "eq_ac_nineheavens",
             name = "Cửu Tiêu Linh Ấn",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.THIEN,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.BAT_PHAM,
             priceCopper = 880_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statBonus = StatBlock(strength = 18, vitality = 22, agility = 18, spirit = 36, comprehension = 34),
+            statBonus = StatBlock(lucDao = 18, thePhach = 22, thanPhap = 18, canCo = 36, ngoTinh = 34),
             maxHpBonus = 800.0,
             maxStaminaBonus = 240.0,
             hpRegenBonus = 0.45,
             staminaRegenBonus = 0.45,
-            description = "Tín vật thượng cổ cộng hưởng thẳng với Chân Khí Hậu Thiên.",
+            description = "Tín vật thượng cổ Bát Phẩm cộng hưởng thẳng với Chân Khí Hậu Thiên.",
             setId = "eq_set_thai_hu"
         ),
 
-        // --- 7. Tiên Thiên (Bộ Cửu Tiêu Thần Trang — đủ 6 món) ---
+        // --- 7. Tiên Thiên (Bộ Cửu Tiêu Thần Trang — đủ 7 món) ---
         EquipmentDef(
             id = "eq_wp_tien_thien",
             name = "Cửu Tiêu Phá Kiếp Thần Kiếm",
-            slot = EquipmentSlot.WEAPON,
-            rarity = ItemRarity.THIEN,
+            slot = EquipmentSlot.VU_KHI,
+            rarity = ItemRarity.THAP_TUYET,
             priceCopper = 1_450_000L,
             minRealm = MajorRealm.TIEN_THIEN,
-            statBonus = StatBlock(strength = 54, agility = 44, spirit = 40, comprehension = 34),
+            statBonus = StatBlock(lucDao = 54, thanPhap = 44, canCo = 40, ngoTinh = 34),
             maxHpBonus = 1200.0,
             hpRegenBonus = 0.65,
-            description = "Thần kiếm chí tôn kết tinh thiên lôi và tiên thiên tử khí.",
+            description = "Thần kiếm chí tôn bậc Thập Tuyệt kết tinh thiên lôi và tiên thiên tử khí.",
             setId = "eq_set_tien_thien"
         ),
         EquipmentDef(
             id = "eq_hm_tien_thien",
             name = "Cửu Tiêu Đế Ngọc Quán",
-            slot = EquipmentSlot.HELMET,
-            rarity = ItemRarity.THIEN,
+            slot = EquipmentSlot.MU,
+            rarity = ItemRarity.CUU_PHAM,
             priceCopper = 1_150_000L,
             minRealm = MajorRealm.TIEN_THIEN,
-            statBonus = StatBlock(spirit = 48, comprehension = 42, vitality = 26),
+            statBonus = StatBlock(canCo = 48, ngoTinh = 42, thePhach = 26),
             maxHpBonus = 1400.0,
             hpRegenBonus = 0.55,
-            description = "Thần quán kết tinh từ ngọc tủy Cửu Tiêu, khai mở linh giác Tiên Thiên.",
+            description = "Thần quán Cửu Phẩm kết tinh từ ngọc tủy Cửu Tiêu, khai mở linh giác Tiên Thiên.",
             setId = "eq_set_tien_thien"
         ),
         EquipmentDef(
             id = "eq_ar_tien_thien",
             name = "Thập Tuyệt Tiên Thiên Thần Bào",
-            slot = EquipmentSlot.ARMOR,
-            rarity = ItemRarity.THIEN,
+            slot = EquipmentSlot.AO,
+            rarity = ItemRarity.CUU_PHAM,
             priceCopper = 1_580_000L,
             minRealm = MajorRealm.TIEN_THIEN,
-            statBonus = StatBlock(vitality = 56, spirit = 44, strength = 32),
+            statBonus = StatBlock(thePhach = 56, canCo = 44, lucDao = 32),
             maxHpBonus = 2200.0,
             hpRegenBonus = 0.90,
             description = "Thần bào trấn phái lưu chuyển hào quang Tiên Thiên bất hoại.",
@@ -1731,11 +1999,11 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_pt_tien_thien",
             name = "Tiên Thiên Tinh Vân Hộ Thoái",
-            slot = EquipmentSlot.PANTS,
-            rarity = ItemRarity.THIEN,
+            slot = EquipmentSlot.QUAN,
+            rarity = ItemRarity.CUU_PHAM,
             priceCopper = 1_050_000L,
             minRealm = MajorRealm.TIEN_THIEN,
-            statBonus = StatBlock(agility = 44, vitality = 36, strength = 28),
+            statBonus = StatBlock(thanPhap = 44, thePhach = 36, lucDao = 28),
             maxHpBonus = 1200.0,
             maxStaminaBonus = 460.0,
             staminaRegenBonus = 0.58,
@@ -1745,29 +2013,44 @@ object GameCatalog {
         EquipmentDef(
             id = "eq_bt_tien_thien",
             name = "Lăng Tiêu Ngự Phong Hài",
-            slot = EquipmentSlot.BOOTS,
-            rarity = ItemRarity.THIEN,
+            slot = EquipmentSlot.GIAY,
+            rarity = ItemRarity.CUU_PHAM,
             priceCopper = 980_000L,
             minRealm = MajorRealm.TIEN_THIEN,
-            statBonus = StatBlock(agility = 50, comprehension = 30),
+            statBonus = StatBlock(thanPhap = 50, ngoTinh = 30),
             maxStaminaBonus = 520.0,
             staminaRegenBonus = 0.65,
             description = "Đạp gió bước trên mây, tốc độ tu hành và di chuyển cực hạn.",
             setId = "eq_set_tien_thien"
         ),
         EquipmentDef(
+            id = "eq_gt_tien_thien",
+            name = "Cửu Tiêu Lôi Đình Hộ Uyển",
+            slot = EquipmentSlot.GANG_TAY,
+            rarity = ItemRarity.CUU_PHAM,
+            priceCopper = 1_280_000L,
+            minRealm = MajorRealm.TIEN_THIEN,
+            statBonus = StatBlock(lucDao = 48, thanPhap = 40, ngoTinh = 36),
+            maxHpBonus = 1350.0,
+            maxStaminaBonus = 440.0,
+            hpRegenBonus = 0.60,
+            staminaRegenBonus = 0.65,
+            description = "Hộ uyển khắc lôi ấn Tiên Thiên, khuếch đại uy lực thần công.",
+            setId = "eq_set_tien_thien"
+        ),
+        EquipmentDef(
             id = "eq_ac_tien_thien",
             name = "Thập Tuyệt Tạo Hóa Ngọc Bội",
-            slot = EquipmentSlot.ACCESSORY,
-            rarity = ItemRarity.THIEN,
+            slot = EquipmentSlot.PHU_KIEN,
+            rarity = ItemRarity.THAP_TUYET,
             priceCopper = 1_650_000L,
             minRealm = MajorRealm.TIEN_THIEN,
-            statBonus = StatBlock(strength = 36, vitality = 36, agility = 36, spirit = 52, comprehension = 52),
+            statBonus = StatBlock(lucDao = 36, thePhach = 36, thanPhap = 36, canCo = 52, ngoTinh = 52),
             maxHpBonus = 1800.0,
             maxStaminaBonus = 600.0,
             hpRegenBonus = 0.85,
             staminaRegenBonus = 0.85,
-            description = "Chí bảo Tiên Thiên chứa đựng nguyên khí tạo hóa vĩnh hằng.",
+            description = "Chí bảo Thập Tuyệt chứa đựng nguyên khí tạo hóa vĩnh hằng.",
             setId = "eq_set_tien_thien"
         )
     )
@@ -1775,10 +2058,10 @@ object GameCatalog {
     // ==================== TỬU QUÁN: MÓN ĂN & MỸ TỬU ĐỦ 7 CẢNH GIỚI ====================
     val foods: List<FoodDef> = listOf(
         // 1. Phàm Nhân
-        FoodDef("food_tea", "Thanh Khê Lục Trà", 40L, 8.0, 22.0, "Chén trà xuân ấm bụng, giải khát nhanh sau buổi lao dịch.", MajorRealm.PHAM_NHAN),
-        FoodDef("food_mantou", "Bạch Ngọc Màn Thầu", 95L, 18.0, 42.0, "Màn thầu bột mạch trắng mềm bổ sung thể lực.", MajorRealm.PHAM_NHAN),
-        FoodDef("food_noodle", "Dương Xuân Miến Phủ Thành", 220L, 45.0, 75.0, "Nước dùng thanh ngọt đậm đà, hồi nhanh sinh lực lẫn thể lực.", MajorRealm.PHAM_NHAN, qiBloodGain = 2.0),
-        FoodDef("food_rice_wine", "Thanh Khê Mễ Tửu", 420L, 60.0, 95.0, "Rượu gạo ủ chum ấm kinh mạch, trợ thêm chút Khí Huyết.", MajorRealm.PHAM_NHAN, qiBloodGain = 5.0),
+        FoodDef("food_tea", "Thanh Khê Lục Trà", 40L, 8.0, 22.0, "Chén trà xuân ấm bụng, giải khát nhanh sau buổi lao dịch.", MajorRealm.PHAM_TRAN),
+        FoodDef("food_mantou", "Bạch Ngọc Màn Thầu", 95L, 18.0, 42.0, "Màn thầu bột mạch trắng mềm bổ sung thể lực.", MajorRealm.PHAM_TRAN),
+        FoodDef("food_noodle", "Dương Xuân Miến Phủ Thành", 220L, 45.0, 75.0, "Nước dùng thanh ngọt đậm đà, hồi nhanh sinh lực lẫn thể lực.", MajorRealm.PHAM_TRAN, qiBloodGain = 2.0),
+        FoodDef("food_rice_wine", "Thanh Khê Mễ Tửu", 420L, 60.0, 95.0, "Rượu gạo ủ chum ấm kinh mạch, trợ thêm chút Khí Huyết.", MajorRealm.PHAM_TRAN, qiBloodGain = 5.0),
         // 2. Minh Kình
         FoodDef("food_chicken", "Kỷ Tử Tần Kê Thang", 640L, 120.0, 140.0, "Món bổ dưỡng giúp võ giả khôi phục khí sắc.", MajorRealm.MINH_KINH, qiBloodGain = 10.0),
         FoodDef("food_boar_stew", "Sơn Trư Khương Chưng Nhục", 980L, 175.0, 170.0, "Thịt thú núi săn chắc chưng gừng, cường kiện gân cốt ngoại da.", MajorRealm.MINH_KINH, qiBloodGain = 14.0),
@@ -1804,16 +2087,16 @@ object GameCatalog {
         FoodDef("food_immortal_wine", "Cửu Tiêu Quỳnh Tương Tửu", 145_000L, 6_000.0, 1_500.0, "Tiên tửu chí bảo của tửu quán, một chén hồi mãn sinh thể lực.", MajorRealm.TIEN_THIEN, qiBloodGain = 420.0)
     )
 
-    // ==================== HẠT GIỐNG & LINH DƯỢC (20 LOẠI PHỦ ĐỦ 10 CẤP ĐẤT 1-10) ====================
+    // ==================== HẠT GIỐNG & LINH DƯỢC (20 LOẠI PHỦ ĐỦ 10 BẬC ĐẤT 1-10) ====================
     val seeds: List<SeedDef> = listOf(
-        // Cấp 1 — Phàm Phẩm
+        // Bậc 1 — Nhất Phẩm (Lương thực hồi Độ No)
         SeedDef(
             id = "seed_barley",
             name = "Hạt Lúa Mạch Linh",
             cropId = "crop_barley",
             cropName = "Lúa Mạch Vàng",
             requiredSoilLevel = 1,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             seedPriceCopper = 30L,
             cropSellCopper = 95L,
             growSeconds = 12.0,
@@ -1822,7 +2105,8 @@ object GameCatalog {
             qiBloodEatGain = 3.0,
             isHerb = true,
             hpRestore = 12.0,
-            staminaRestore = 18.0
+            staminaRestore = 18.0,
+            satietyRestore = 35.0
         ),
         SeedDef(
             id = "seed_sweet_clover",
@@ -1830,7 +2114,7 @@ object GameCatalog {
             cropId = "crop_sweet_clover",
             cropName = "Thanh Diệp Thảo",
             requiredSoilLevel = 1,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHAT_PHAM,
             seedPriceCopper = 42L,
             cropSellCopper = 125L,
             growSeconds = 15.0,
@@ -1839,16 +2123,17 @@ object GameCatalog {
             qiBloodEatGain = 4.0,
             isHerb = true,
             hpRestore = 16.0,
-            staminaRestore = 14.0
+            staminaRestore = 14.0,
+            satietyRestore = 24.0
         ),
-        // Cấp 2 — Phàm Phẩm
+        // Bậc 2 — Nhị Phẩm
         SeedDef(
             id = "seed_blood_grass",
             name = "Hạt Cỏ Huyết Nhung",
             cropId = "crop_blood_grass",
             cropName = "Cỏ Huyết Nhung",
             requiredSoilLevel = 2,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHI_PHAM,
             seedPriceCopper = 75L,
             cropSellCopper = 190L,
             growSeconds = 20.0,
@@ -1857,7 +2142,8 @@ object GameCatalog {
             qiBloodEatGain = 8.0,
             isHerb = true,
             hpRestore = 20.0,
-            staminaRestore = 8.0
+            staminaRestore = 8.0,
+            satietyRestore = 14.0
         ),
         SeedDef(
             id = "seed_ginger_root",
@@ -1865,7 +2151,7 @@ object GameCatalog {
             cropId = "crop_ginger_root",
             cropName = "Địa Khương Linh Căn",
             requiredSoilLevel = 2,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.NHI_PHAM,
             seedPriceCopper = 105L,
             cropSellCopper = 270L,
             growSeconds = 23.0,
@@ -1874,16 +2160,17 @@ object GameCatalog {
             qiBloodEatGain = 10.0,
             isHerb = true,
             hpRestore = 15.0,
-            staminaRestore = 24.0
+            staminaRestore = 24.0,
+            satietyRestore = 26.0
         ),
-        // Cấp 3 — Phàm Phẩm
+        // Bậc 3 — Tam Phẩm
         SeedDef(
             id = "seed_thanh_tam",
             name = "Hạt Thanh Tâm Thảo",
             cropId = "crop_thanh_tam",
             cropName = "Thanh Tâm Thảo",
             requiredSoilLevel = 3,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.TAM_PHAM,
             seedPriceCopper = 180L,
             cropSellCopper = 460L,
             growSeconds = 28.0,
@@ -1892,7 +2179,8 @@ object GameCatalog {
             qiBloodEatGain = 14.0,
             isHerb = true,
             hpRestore = 24.0,
-            staminaRestore = 28.0
+            staminaRestore = 28.0,
+            satietyRestore = 18.0
         ),
         SeedDef(
             id = "seed_iron_bamboo",
@@ -1900,7 +2188,7 @@ object GameCatalog {
             cropId = "crop_iron_bamboo",
             cropName = "Thiết Trúc Măng",
             requiredSoilLevel = 3,
-            rarity = ItemRarity.PHAM,
+            rarity = ItemRarity.TAM_PHAM,
             seedPriceCopper = 240L,
             cropSellCopper = 620L,
             growSeconds = 32.0,
@@ -1909,16 +2197,17 @@ object GameCatalog {
             qiBloodEatGain = 18.0,
             isHerb = true,
             hpRestore = 32.0,
-            staminaRestore = 22.0
+            staminaRestore = 22.0,
+            satietyRestore = 30.0
         ),
-        // Cấp 4 — Linh Phẩm
+        // Bậc 4 — Tứ Phẩm
         SeedDef(
             id = "seed_jade_tea",
             name = "Hạt Trà Bích Ngọc",
             cropId = "crop_jade_tea",
             cropName = "Lá Trà Bích Ngọc",
             requiredSoilLevel = 4,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             seedPriceCopper = 420L,
             cropSellCopper = 1_100L,
             growSeconds = 36.0,
@@ -1927,7 +2216,8 @@ object GameCatalog {
             qiBloodEatGain = 24.0,
             isHerb = true,
             hpRestore = 32.0,
-            staminaRestore = 40.0
+            staminaRestore = 40.0,
+            satietyRestore = 32.0
         ),
         SeedDef(
             id = "seed_chrysanthemum",
@@ -1935,7 +2225,7 @@ object GameCatalog {
             cropId = "crop_chrysanthemum",
             cropName = "Hoàng Kim Linh Cúc",
             requiredSoilLevel = 4,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.TU_PHAM,
             seedPriceCopper = 560L,
             cropSellCopper = 1_450L,
             growSeconds = 42.0,
@@ -1944,16 +2234,17 @@ object GameCatalog {
             qiBloodEatGain = 30.0,
             isHerb = true,
             hpRestore = 42.0,
-            staminaRestore = 48.0
+            staminaRestore = 48.0,
+            satietyRestore = 22.0
         ),
-        // Cấp 5 — Linh Phẩm
+        // Bậc 5 — Ngũ Phẩm
         SeedDef(
             id = "seed_ginseng",
             name = "Hạt Nhân Sâm Núi",
             cropId = "crop_ginseng",
             cropName = "Nhân Sâm Mười Năm",
             requiredSoilLevel = 5,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.NGU_PHAM,
             seedPriceCopper = 950L,
             cropSellCopper = 2_500L,
             growSeconds = 48.0,
@@ -1962,7 +2253,8 @@ object GameCatalog {
             qiBloodEatGain = 40.0,
             isHerb = true,
             hpRestore = 65.0,
-            staminaRestore = 25.0
+            staminaRestore = 25.0,
+            satietyRestore = 20.0
         ),
         SeedDef(
             id = "seed_hoang_tinh",
@@ -1970,7 +2262,7 @@ object GameCatalog {
             cropId = "crop_hoang_tinh",
             cropName = "Thái Bạch Hoàng Tinh",
             requiredSoilLevel = 5,
-            rarity = ItemRarity.LINH,
+            rarity = ItemRarity.NGU_PHAM,
             seedPriceCopper = 1_300L,
             cropSellCopper = 3_400L,
             growSeconds = 54.0,
@@ -1979,16 +2271,17 @@ object GameCatalog {
             qiBloodEatGain = 50.0,
             isHerb = true,
             hpRestore = 72.0,
-            staminaRestore = 45.0
+            staminaRestore = 45.0,
+            satietyRestore = 28.0
         ),
-        // Cấp 6 — Huyền Phẩm
+        // Bậc 6 — Lục Phẩm
         SeedDef(
             id = "seed_lingzhi",
             name = "Bào Tử Linh Chi Lam",
             cropId = "crop_lingzhi",
             cropName = "Linh Chi Lam Ngọc",
             requiredSoilLevel = 6,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.LUC_PHAM,
             seedPriceCopper = 2_400L,
             cropSellCopper = 6_400L,
             growSeconds = 62.0,
@@ -1997,7 +2290,8 @@ object GameCatalog {
             qiBloodEatGain = 68.0,
             isHerb = true,
             hpRestore = 95.0,
-            staminaRestore = 45.0
+            staminaRestore = 45.0,
+            satietyRestore = 24.0
         ),
         SeedDef(
             id = "seed_orchid_spirit",
@@ -2005,7 +2299,7 @@ object GameCatalog {
             cropId = "crop_orchid_spirit",
             cropName = "U Lan Tụ Khí Hoa",
             requiredSoilLevel = 6,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.LUC_PHAM,
             seedPriceCopper = 3_400L,
             cropSellCopper = 9_200L,
             growSeconds = 70.0,
@@ -2015,16 +2309,17 @@ object GameCatalog {
             isHerb = true,
             hpRestore = 110.0,
             staminaRestore = 75.0,
-            statBoost = StatBlock(spirit = 1)
+            satietyRestore = 24.0,
+            statBoost = StatBlock(canCo = 1)
         ),
-        // Cấp 7 — Huyền Phẩm
+        // Bậc 7 — Thất Phẩm
         SeedDef(
             id = "seed_chu_qua",
             name = "Hạt Xích Diễm Chu Quả",
             cropId = "crop_chu_qua",
             cropName = "Xích Diễm Chu Quả",
             requiredSoilLevel = 7,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.THAT_PHAM,
             seedPriceCopper = 6_500L,
             cropSellCopper = 17_500L,
             growSeconds = 80.0,
@@ -2034,7 +2329,8 @@ object GameCatalog {
             isHerb = true,
             hpRestore = 140.0,
             staminaRestore = 60.0,
-            statBoost = StatBlock(strength = 1)
+            satietyRestore = 35.0,
+            statBoost = StatBlock(lucDao = 1)
         ),
         SeedDef(
             id = "seed_wind_vine",
@@ -2042,7 +2338,7 @@ object GameCatalog {
             cropId = "crop_wind_vine",
             cropName = "Truy Phong Linh Đằng",
             requiredSoilLevel = 7,
-            rarity = ItemRarity.HUYEN,
+            rarity = ItemRarity.THAT_PHAM,
             seedPriceCopper = 8_800L,
             cropSellCopper = 23_500L,
             growSeconds = 88.0,
@@ -2052,16 +2348,17 @@ object GameCatalog {
             isHerb = true,
             hpRestore = 150.0,
             staminaRestore = 110.0,
-            statBoost = StatBlock(agility = 1)
+            satietyRestore = 25.0,
+            statBoost = StatBlock(thanPhap = 1)
         ),
-        // Cấp 8 — Địa Phẩm
+        // Bậc 8 — Bát Phẩm
         SeedDef(
             id = "seed_snow_lotus",
             name = "Hạt Tuyết Liên Cổ",
             cropId = "crop_snow_lotus",
             cropName = "Thiên Sơn Tuyết Liên",
             requiredSoilLevel = 8,
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.BAT_PHAM,
             seedPriceCopper = 18_000L,
             cropSellCopper = 48_000L,
             growSeconds = 100.0,
@@ -2071,7 +2368,8 @@ object GameCatalog {
             isHerb = true,
             hpRestore = 220.0,
             staminaRestore = 90.0,
-            statBoost = StatBlock(vitality = 1, spirit = 1)
+            satietyRestore = 30.0,
+            statBoost = StatBlock(thePhach = 1, canCo = 1)
         ),
         SeedDef(
             id = "seed_earth_dragon_ginseng",
@@ -2079,7 +2377,7 @@ object GameCatalog {
             cropId = "crop_earth_dragon_ginseng",
             cropName = "Địa Long Huyết Sâm",
             requiredSoilLevel = 8,
-            rarity = ItemRarity.DIA,
+            rarity = ItemRarity.BAT_PHAM,
             seedPriceCopper = 26_000L,
             cropSellCopper = 68_000L,
             growSeconds = 112.0,
@@ -2089,16 +2387,17 @@ object GameCatalog {
             isHerb = true,
             hpRestore = 280.0,
             staminaRestore = 120.0,
-            statBoost = StatBlock(strength = 1, vitality = 1)
+            satietyRestore = 36.0,
+            statBoost = StatBlock(lucDao = 1, thePhach = 1)
         ),
-        // Cấp 9 — Thiên Phẩm
+        // Bậc 9 — Cửu Phẩm
         SeedDef(
             id = "seed_sky_fruit",
             name = "Hạt Cửu Tiêu Linh Quả",
             cropId = "crop_sky_fruit",
             cropName = "Cửu Tiêu Linh Quả",
             requiredSoilLevel = 9,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.CUU_PHAM,
             seedPriceCopper = 52_000L,
             cropSellCopper = 140_000L,
             growSeconds = 130.0,
@@ -2108,7 +2407,8 @@ object GameCatalog {
             isHerb = true,
             hpRestore = 340.0,
             staminaRestore = 140.0,
-            statBoost = StatBlock(agility = 1, comprehension = 1)
+            satietyRestore = 45.0,
+            statBoost = StatBlock(thanPhap = 1, ngoTinh = 1)
         ),
         SeedDef(
             id = "seed_star_bud",
@@ -2116,7 +2416,7 @@ object GameCatalog {
             cropId = "crop_star_bud",
             cropName = "Tinh Thần Linh Nha",
             requiredSoilLevel = 9,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.CUU_PHAM,
             seedPriceCopper = 74_000L,
             cropSellCopper = 195_000L,
             growSeconds = 145.0,
@@ -2126,16 +2426,17 @@ object GameCatalog {
             isHerb = true,
             hpRestore = 420.0,
             staminaRestore = 180.0,
-            statBoost = StatBlock(spirit = 2, comprehension = 1)
+            satietyRestore = 45.0,
+            statBoost = StatBlock(canCo = 2, ngoTinh = 1)
         ),
-        // Cấp 10 — Thiên Phẩm (Tử Kim)
+        // Bậc 10 — Thập Tuyệt (Thần Thảo cấp 10)
         SeedDef(
             id = "seed_tu_kim_lien",
             name = "Hạt Tử Kim Đạo Liên",
             cropId = "crop_tu_kim_lien",
             cropName = "Tử Kim Đạo Liên",
             requiredSoilLevel = 10,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.THAP_TUYET,
             seedPriceCopper = 150_000L,
             cropSellCopper = 420_000L,
             growSeconds = 170.0,
@@ -2143,12 +2444,13 @@ object GameCatalog {
             yieldMax = 4,
             qiBloodEatGain = 520.0,
             isHerb = true,
+            satietyRestore = 80.0,
             statBoost = StatBlock(
-                strength = 2,
-                vitality = 2,
-                agility = 2,
-                spirit = 2,
-                comprehension = 2
+                lucDao = 2,
+                thePhach = 2,
+                thanPhap = 2,
+                canCo = 2,
+                ngoTinh = 2
             ),
             restoreFullVitals = true
         ),
@@ -2158,7 +2460,7 @@ object GameCatalog {
             cropId = "crop_cuu_tieu_than_moc",
             cropName = "Cửu Tiêu Thần Quả",
             requiredSoilLevel = 10,
-            rarity = ItemRarity.THIEN,
+            rarity = ItemRarity.THAP_TUYET,
             seedPriceCopper = 220_000L,
             cropSellCopper = 620_000L,
             growSeconds = 195.0,
@@ -2166,12 +2468,13 @@ object GameCatalog {
             yieldMax = 4,
             qiBloodEatGain = 680.0,
             isHerb = true,
+            satietyRestore = 100.0,
             statBoost = StatBlock(
-                strength = 3,
-                vitality = 3,
-                agility = 3,
-                spirit = 3,
-                comprehension = 3
+                lucDao = 3,
+                thePhach = 3,
+                thanPhap = 3,
+                canCo = 3,
+                ngoTinh = 3
             ),
             restoreFullVitals = true
         )
@@ -2186,8 +2489,8 @@ object GameCatalog {
             durationSeconds = 5.0,
             staminaCost = 6.0,
             rewardCopper = 120L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statFocus = "Thể Chất",
+            minRealm = MajorRealm.PHAM_TRAN,
+            statFocus = "Thể Phách",
             temperChance = 0.16,
             description = "Gánh nước giếng Thanh Khê cho các hộ quanh thôn, công nhọc rèn sức bền."
         ),
@@ -2197,8 +2500,8 @@ object GameCatalog {
             durationSeconds = 7.0,
             staminaCost = 10.0,
             rewardCopper = 280L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statFocus = "Sức Mạnh",
+            minRealm = MajorRealm.PHAM_TRAN,
+            statFocus = "Lực Đạo",
             temperChance = 0.22,
             description = "Bổ củi khô cho lò rèn thôn, rèn lực cổ tay vững chãi."
         ),
@@ -2208,8 +2511,8 @@ object GameCatalog {
             durationSeconds = 11.0,
             staminaCost = 14.0,
             rewardCopper = 650L,
-            minRealm = MajorRealm.PHAM_NHAN,
-            statFocus = "Sức Mạnh",
+            minRealm = MajorRealm.PHAM_TRAN,
+            statFocus = "Lực Đạo",
             temperChance = 0.26,
             description = "Khuân thóc lúa lên xe ngựa vào kho huyện, tiền công ổn định.",
             rewardConsumableId = "pill_kim_sang",
@@ -2221,7 +2524,7 @@ object GameCatalog {
             durationSeconds = 15.0,
             staminaCost = 18.0,
             rewardCopper = 1_300L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             statFocus = "Ngộ Tính",
             temperChance = 0.30,
             description = "Lên sườn núi hái thảo dược hoang giao cho dược đường huyện trấn.",
@@ -2234,7 +2537,7 @@ object GameCatalog {
             durationSeconds = 19.0,
             staminaCost = 24.0,
             rewardCopper = 2_600L,
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             statFocus = "Thân Pháp",
             temperChance = 0.35,
             description = "Canh gác cổng thôn ban đêm, xua đuổi sơn tặc lẻ tẻ.",
@@ -2249,7 +2552,7 @@ object GameCatalog {
             staminaCost = 28.0,
             rewardCopper = 12_000L,
             minRealm = MajorRealm.MINH_KINH,
-            statFocus = "Tinh Thần",
+            statFocus = "Căn Cơ",
             temperChance = 0.45,
             description = "Bảo kê xe hàng vượt đèo sang phủ kế bên, thù lao hậu hĩnh.",
             rewardConsumableId = "pill_khi_huyet_so",
@@ -2262,7 +2565,7 @@ object GameCatalog {
             staminaCost = 34.0,
             rewardCopper = 22_000L,
             minRealm = MajorRealm.MINH_KINH,
-            statFocus = "Sức Mạnh",
+            statFocus = "Lực Đạo",
             temperChance = 0.48,
             description = "Phối hợp quan phủ dẹp loạn thảo khấu Thanh Sơn, thưởng bạc và linh đan.",
             rewardConsumableId = "pill_tieu_hoan_dan",
@@ -2307,7 +2610,7 @@ object GameCatalog {
             staminaCost = 58.0,
             rewardCopper = 150_000L,
             minRealm = MajorRealm.TONG_SU,
-            statFocus = "Sức Mạnh",
+            statFocus = "Lực Đạo",
             temperChance = 0.60,
             description = "Dẫn đầu võ giả tiêu diệt đàn yêu lang thành tinh trong hẻm núi.",
             rewardConsumableId = "pill_hoa_kinh",
@@ -2320,7 +2623,7 @@ object GameCatalog {
             staminaCost = 66.0,
             rewardCopper = 220_000L,
             minRealm = MajorRealm.TONG_SU,
-            statFocus = "Thể Chất",
+            statFocus = "Thể Phách",
             temperChance = 0.62,
             description = "Tọa trấn bảo tiêu cho chuyến hàng trân bảo liên châu.",
             rewardConsumableId = "pill_ngo_dao",
@@ -2349,7 +2652,7 @@ object GameCatalog {
             staminaCost = 92.0,
             rewardCopper = 620_000L,
             minRealm = MajorRealm.DAI_TONG_SU,
-            statFocus = "Tinh Thần",
+            statFocus = "Căn Cơ",
             temperChance = 0.72,
             description = "Đánh bại yêu thú cấp vương tọa trấn đỉnh tuyết sơn.",
             rewardConsumableId = "pill_tong_su_pha_canh",
@@ -2362,10 +2665,10 @@ object GameCatalog {
             id = "job_secret_realm_hau",
             name = "Thám Hiểm Bí Cảnh Huyền Minh",
             durationSeconds = 55.0,
-            staminaCost = 115.0,
+            staminaCost = 72.0,
             rewardCopper = 1_250_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statFocus = "Tinh Thần",
+            statFocus = "Căn Cơ",
             temperChance = 0.78,
             description = "Tiến vào bí cảnh cổ đại thu thập thiên tài địa bảo và Chân Khí đan.",
             rewardConsumableId = "pill_chan_khi",
@@ -2377,10 +2680,10 @@ object GameCatalog {
             id = "job_dragon_escort",
             name = "Hộ Tống Linh Mạch Thương Thuyền",
             durationSeconds = 60.0,
-            staminaCost = 130.0,
+            staminaCost = 78.0,
             rewardCopper = 1_850_000L,
             minRealm = MajorRealm.HAU_THIEN,
-            statFocus = "Thể Chất",
+            statFocus = "Thể Phách",
             temperChance = 0.80,
             description = "Bảo vệ thuyền vận chuyển linh thạch qua vực xoáy hiểm trở.",
             rewardConsumableId = "pill_sinh_sinh_tao_hoa",
@@ -2391,10 +2694,10 @@ object GameCatalog {
             id = "job_nine_heavens_trial",
             name = "Trấn Áp Thú Triều Cửu Tiêu",
             durationSeconds = 68.0,
-            staminaCost = 160.0,
+            staminaCost = 86.0,
             rewardCopper = 3_600_000L,
             minRealm = MajorRealm.TIEN_THIEN,
-            statFocus = "Sức Mạnh",
+            statFocus = "Lực Đạo",
             temperChance = 0.88,
             description = "Ra tay chấn nhiếp vạn thú triều tụ hội nơi chân núi Cửu Tiêu.",
             rewardConsumableId = "pill_thai_at_chan_khi",
@@ -2406,7 +2709,7 @@ object GameCatalog {
             id = "job_immortal_ruin",
             name = "Khám Phá Di Tích Thượng Cổ",
             durationSeconds = 75.0,
-            staminaCost = 185.0,
+            staminaCost = 94.0,
             rewardCopper = 5_500_000L,
             minRealm = MajorRealm.TIEN_THIEN,
             statFocus = "Ngộ Tính",
@@ -2529,12 +2832,15 @@ object GameCatalog {
             incomePerMinuteCopper = 1_200_000L, // 20 Bạc/s mỗi cấp
             maxLevel = 10,
             description = "Sáp nhập tự động khi đạt Quán Chủ (Cấp 10 Võ Quán), thu học phí đệ tử hàng khắc.",
-            minRealm = MajorRealm.PHAM_NHAN,
+            minRealm = MajorRealm.PHAM_TRAN,
             isSectEstate = true
         )
     )
 
-    fun martialArtById(id: String): MartialArtDef? = martialArts.find { it.id == id }
+    fun martialArtById(id: String): MartialArtDef? {
+        if (id == CORE_MARTIAL_ID) return coreMartialDefForTier(1)
+        return martialArts.find { it.id == id }
+    }
     fun martialSetById(id: String): MartialSetDef? = martialSets.find { it.id == id }
     fun martialSetForArt(artId: String): MartialSetDef? = martialSets.find { artId in it.martialArtIds }
     fun equipmentById(id: String): EquipmentDef? = equipments.find { it.id == id }

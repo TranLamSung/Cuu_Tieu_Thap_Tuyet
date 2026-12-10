@@ -97,6 +97,18 @@ val RarityHuyen = Color(0xFF0284C7)           // Huyền Phẩm
 val RarityDia = Color(0xFF9333EA)             // Địa Phẩm
 val RarityThien = Color(0xFFD97706)           // Thiên Phẩm
 
+// 10-Tier Equipment & Manual Rarity Palette (Nhất Phẩm -> Cửu Phẩm + Thập Tuyệt)
+val RarityNhatPham = Color(0xFF64748B)        // 1. Nhất Phẩm
+val RarityNhiPham = Color(0xFF475569)         // 2. Nhị Phẩm
+val RarityTamPham = Color(0xFF059669)         // 3. Tam Phẩm
+val RarityTuPham = Color(0xFF0D9488)          // 4. Tứ Phẩm
+val RarityNguPham = Color(0xFF0284C7)         // 5. Ngũ Phẩm
+val RarityLucPham = Color(0xFF2563EB)         // 6. Lục Phẩm
+val RarityThatPham = Color(0xFF7C3AED)        // 7. Thất Phẩm
+val RarityBatPham = Color(0xFF9333EA)         // 8. Bát Phẩm
+val RarityCuuPham = Color(0xFFD97706)         // 9. Cửu Phẩm
+val RarityThapTuyet = Color(0xFFDC2626)       // 10. Thập Tuyệt
+
 // Semantic Status
 val StatusGold = Color(0xFFD97706)
 val StatusSuccess = Color(0xFF10B981)

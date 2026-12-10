@@ -57,13 +57,13 @@ import com.example.ui.theme.WuxiaMonoFamily
 
 enum class ManualShopFilter(val label: String) {
     ALL("Tất cả Bí Tịch"),
-    CONG_PHAP("Chỉ Công Pháp"),
-    VO_KY("Chỉ Võ Kỹ"),
-    PHAM("Phàm Phẩm"),
-    HOANG("Hoàng Phẩm"),
-    HUYEN("Huyền Phẩm"),
-    DIA("Địa Phẩm"),
-    THIEN("Thiên Phẩm")
+    CONG_PHAP("Công Pháp"),
+    VO_KY("Võ Kỹ"),
+    BI_THUAT("Bí Thuật"),
+    SO_PHAM("Nhất–Tam Phẩm"),
+    TRUNG_PHAM("Tứ–Lục Phẩm"),
+    CAO_PHAM("Thất–Bát Phẩm"),
+    DINH_PHONG("Cửu Phẩm–Thập Tuyệt")
 }
 
 enum class MarketSeedFilter(val label: String) {
@@ -78,7 +78,7 @@ enum class MarketSeedFilter(val label: String) {
 enum class EstateRealmFilter(val label: String, val realm: MajorRealm? = null, val ownedOnly: Boolean = false) {
     ALL("Tất cả Sản Nghiệp"),
     OWNED("Đã Sở Hữu", ownedOnly = true),
-    PHAM_NHAN("Phàm Nhân", realm = MajorRealm.PHAM_NHAN),
+    PHAM_TRAN("Phàm Trần", realm = MajorRealm.PHAM_TRAN),
     MINH_KINH("Minh Kình", realm = MajorRealm.MINH_KINH),
     AM_KINH("Ám Kình", realm = MajorRealm.AM_KINH),
     TONG_SU("Tông Sư", realm = MajorRealm.TONG_SU),
@@ -180,13 +180,11 @@ fun LazyListScope.manualShopItems(
                 ManualShopFilter.ALL -> true
                 ManualShopFilter.CONG_PHAP -> def.type == MartialType.CONG_PHAP
                 ManualShopFilter.VO_KY -> def.type == MartialType.VO_KY
-                ManualShopFilter.PHAM -> def.grade == MartialGrade.PHAM_HA ||
-                    def.grade == MartialGrade.PHAM_TRUNG ||
-                    def.grade == MartialGrade.PHAM_THUONG
-                ManualShopFilter.HOANG -> def.grade == MartialGrade.HOANG
-                ManualShopFilter.HUYEN -> def.grade == MartialGrade.HUYEN
-                ManualShopFilter.DIA -> def.grade == MartialGrade.DIA
-                ManualShopFilter.THIEN -> def.grade == MartialGrade.THIEN
+                ManualShopFilter.BI_THUAT -> def.type == MartialType.BI_THUAT
+                ManualShopFilter.SO_PHAM -> def.grade.tier in 1..3
+                ManualShopFilter.TRUNG_PHAM -> def.grade.tier in 4..6
+                ManualShopFilter.CAO_PHAM -> def.grade.tier in 7..8
+                ManualShopFilter.DINH_PHONG -> def.grade.tier in 9..10
             }
         }
 

@@ -5,11 +5,16 @@ import com.example.ui.theme.InternalForceEnd
 import com.example.ui.theme.InternalForceStart
 import com.example.ui.theme.QiBloodEnd
 import com.example.ui.theme.QiBloodStart
-import com.example.ui.theme.RarityDia
-import com.example.ui.theme.RarityHuyen
-import com.example.ui.theme.RarityLinh
-import com.example.ui.theme.RarityPham
-import com.example.ui.theme.RarityThien
+import com.example.ui.theme.RarityBatPham
+import com.example.ui.theme.RarityCuuPham
+import com.example.ui.theme.RarityLucPham
+import com.example.ui.theme.RarityNguPham
+import com.example.ui.theme.RarityNhatPham
+import com.example.ui.theme.RarityNhiPham
+import com.example.ui.theme.RarityTamPham
+import com.example.ui.theme.RarityThapTuyet
+import com.example.ui.theme.RarityThatPham
+import com.example.ui.theme.RarityTuPham
 import com.example.ui.theme.ResourceLockedColor
 import com.example.ui.theme.TransformForceEnd
 import com.example.ui.theme.TransformForceStart
@@ -36,6 +41,26 @@ enum class RealmResourceType(
     TRUE_QI("Chân Khí", TrueQiStart, TrueQiEnd)
 }
 
+enum class RealmSystemCategory(val displayName: String) {
+    VO_DAO("Võ Đạo Giới"),
+    TU_TIEN("Tu Tiên Giới")
+}
+
+data class RealmDefinition(
+    val id: String,
+    val category: RealmSystemCategory,
+    val order: Int,
+    val displayName: String,
+    val resourceType: RealmResourceType,
+    val baseStatCap: Int,
+    val lifespanYears: Int,
+    val baseMaxHp: Double,
+    val baseMaxStamina: Double,
+    val hasSubRealms: Boolean,
+    val shortLore: String,
+    val majorRealm: MajorRealm? = null
+)
+
 enum class MajorRealm(
     val order: Int,
     val displayName: String,
@@ -47,25 +72,25 @@ enum class MajorRealm(
     val hasSubRealms: Boolean,
     val shortLore: String
 ) {
-    PHAM_NHAN(
+    PHAM_TRAN(
         order = 0,
-        displayName = "Phàm Nhân",
+        displayName = "Phàm Trần",
         resourceType = RealmResourceType.QI_BLOOD,
         baseStatCap = 10,
         lifespanYears = 80,
         baseMaxHp = 100.0,
         baseMaxStamina = 100.0,
         hasSubRealms = false,
-        shortLore = "Rèn gân cốt, tích tụ Khí Huyết mở lối vào võ đạo."
+        shortLore = "Rèn Ngũ Đại Căn Cốt, khai mạch tích tụ Khí Huyết bước vào võ đạo."
     ),
     MINH_KINH(
         order = 1,
         displayName = "Minh Kình",
         resourceType = RealmResourceType.INTERNAL_FORCE,
-        baseStatCap = 30,
-        lifespanYears = 100,
+        baseStatCap = 20,
+        lifespanYears = 90,
         baseMaxHp = 220.0,
-        baseMaxStamina = 160.0,
+        baseMaxStamina = 100.0,
         hasSubRealms = true,
         shortLore = "Kình lực hiển lộ ngoài da, quyền cước sinh phong."
     ),
@@ -73,10 +98,10 @@ enum class MajorRealm(
         order = 2,
         displayName = "Ám Kình",
         resourceType = RealmResourceType.INTERNAL_FORCE,
-        baseStatCap = 60,
-        lifespanYears = 130,
+        baseStatCap = 30,
+        lifespanYears = 105,
         baseMaxHp = 420.0,
-        baseMaxStamina = 240.0,
+        baseMaxStamina = 100.0,
         hasSubRealms = true,
         shortLore = "Nội kình ẩn tàng, đánh xuyên cốt tủy không lộ dấu."
     ),
@@ -84,10 +109,10 @@ enum class MajorRealm(
         order = 3,
         displayName = "Tông Sư",
         resourceType = RealmResourceType.TRANSFORM_FORCE,
-        baseStatCap = 100,
-        lifespanYears = 180,
+        baseStatCap = 40,
+        lifespanYears = 125,
         baseMaxHp = 780.0,
-        baseMaxStamina = 360.0,
+        baseMaxStamina = 100.0,
         hasSubRealms = true,
         shortLore = "Hóa kình tùy tâm, nhất cử nhất động hợp tự nhiên."
     ),
@@ -95,10 +120,10 @@ enum class MajorRealm(
         order = 4,
         displayName = "Đại Tông Sư",
         resourceType = RealmResourceType.TRANSFORM_FORCE,
-        baseStatCap = 150,
-        lifespanYears = 260,
+        baseStatCap = 50,
+        lifespanYears = 150,
         baseMaxHp = 1400.0,
-        baseMaxStamina = 520.0,
+        baseMaxStamina = 100.0,
         hasSubRealms = true,
         shortLore = "Võ đạo đại thành, khai tông lập phái chấn thiên hạ."
     ),
@@ -106,10 +131,10 @@ enum class MajorRealm(
         order = 5,
         displayName = "Hậu Thiên",
         resourceType = RealmResourceType.TRUE_QI,
-        baseStatCap = 220,
-        lifespanYears = 400,
+        baseStatCap = 60,
+        lifespanYears = 200,
         baseMaxHp = 2600.0,
-        baseMaxStamina = 760.0,
+        baseMaxStamina = 100.0,
         hasSubRealms = true,
         shortLore = "Luyện kình hóa khí, đan điền sinh xuất Chân Khí."
     ),
@@ -117,72 +142,149 @@ enum class MajorRealm(
         order = 6,
         displayName = "Tiên Thiên",
         resourceType = RealmResourceType.TRUE_QI,
-        baseStatCap = 320,
-        lifespanYears = 800,
+        baseStatCap = 70,
+        lifespanYears = 300,
         baseMaxHp = 5000.0,
-        baseMaxStamina = 1100.0,
+        baseMaxStamina = 100.0,
         hasSubRealms = true,
         shortLore = "Phản phác quy chân — Đỉnh cao Cửu Tiêu Võ Đạo."
     );
 
     fun next(): MajorRealm? = entries.getOrNull(order + 1)
+
+    fun toDefinition(): RealmDefinition = RealmDefinition(
+        id = name,
+        category = RealmSystemCategory.VO_DAO,
+        order = order,
+        displayName = displayName,
+        resourceType = resourceType,
+        baseStatCap = baseStatCap,
+        lifespanYears = lifespanYears,
+        baseMaxHp = baseMaxHp,
+        baseMaxStamina = baseMaxStamina,
+        hasSubRealms = hasSubRealms,
+        shortLore = shortLore,
+        majorRealm = this
+    )
 }
 
-enum class SubRealm(val order: Int, val displayName: String) {
-    SO_KY(0, "Sơ kỳ"),
-    TRUNG_KY(1, "Trung kỳ"),
-    HAU_KY(2, "Hậu kỳ"),
-    VIEN_MAN(3, "Viên mãn");
+/**
+ * Extensible registry wrapping Vo Dao realms and allowing seamless chaining of
+ * future Tu Tien realms (Luyen Khi, Truc Co, Kim Dan...) without changing UI contracts.
+ */
+object RealmRegistry {
+    val voDaoRealms: List<RealmDefinition> = MajorRealm.entries.map { it.toDefinition() }
 
-    fun next(): SubRealm? = entries.getOrNull(order + 1)
+    private val extraRealms = mutableListOf<RealmDefinition>()
+
+    val allRealms: List<RealmDefinition>
+        get() = voDaoRealms + extraRealms
+
+    fun registerTuTienRealms(realms: List<RealmDefinition>) {
+        extraRealms.clear()
+        extraRealms.addAll(realms.sortedBy { it.order })
+    }
+
+    fun fromMajorRealm(majorRealm: MajorRealm): RealmDefinition =
+        voDaoRealms.firstOrNull { it.majorRealm == majorRealm } ?: majorRealm.toDefinition()
+
+    fun byId(id: String): RealmDefinition? = allRealms.firstOrNull { it.id == id }
+
+    fun nextRealm(currentId: String): RealmDefinition? {
+        val list = allRealms
+        val idx = list.indexOfFirst { it.id == currentId }
+        return if (idx >= 0) list.getOrNull(idx + 1) else null
+    }
+
+    fun resourceLabelFor(majorRealm: MajorRealm): String = majorRealm.resourceType.displayName
+}
+
+enum class SubRealm(val order: Int, val displayName: String, val isHiddenExtreme: Boolean = false) {
+    HA(0, "Hạ"),
+    TRUNG(1, "Trung"),
+    HAU(2, "Hậu"),
+    DINH_PHONG(3, "Đỉnh Phong"),
+    THAP_TUYET(4, "Thập Tuyệt", isHiddenExtreme = true);
+
+    fun next(includeHidden: Boolean = false): SubRealm? = when (this) {
+        HA -> TRUNG
+        TRUNG -> HAU
+        HAU -> DINH_PHONG
+        DINH_PHONG -> if (includeHidden) THAP_TUYET else null
+        THAP_TUYET -> null
+    }
 }
 
 enum class ItemRarity(
     val displayName: String,
     val color: Color,
+    val tier: Int,
     val multiplier: Double,
     val masteryXpScale: Double
 ) {
-    PHAM("Phàm Phẩm", RarityPham, 1.0, 1.0),
-    LINH("Linh Phẩm", RarityLinh, 1.8, 1.35),
-    HUYEN("Huyền Phẩm", RarityHuyen, 3.2, 1.8),
-    DIA("Địa Phẩm", RarityDia, 6.0, 2.5),
-    THIEN("Thiên Phẩm", RarityThien, 11.5, 3.5)
+    NHAT_PHAM("Nhất Phẩm", RarityNhatPham, 1, 1.0, 1.0),
+    NHI_PHAM("Nhị Phẩm", RarityNhiPham, 2, 1.35, 1.15),
+    TAM_PHAM("Tam Phẩm", RarityTamPham, 3, 1.8, 1.35),
+    TU_PHAM("Tứ Phẩm", RarityTuPham, 4, 2.4, 1.55),
+    NGU_PHAM("Ngũ Phẩm", RarityNguPham, 5, 3.2, 1.8),
+    LUC_PHAM("Lục Phẩm", RarityLucPham, 6, 4.4, 2.1),
+    THAT_PHAM("Thất Phẩm", RarityThatPham, 7, 6.0, 2.5),
+    BAT_PHAM("Bát Phẩm", RarityBatPham, 8, 8.2, 2.9),
+    CUU_PHAM("Cửu Phẩm", RarityCuuPham, 9, 11.5, 3.5),
+    THAP_TUYET("Thập Tuyệt", RarityThapTuyet, 10, 16.0, 4.2);
+
+    val isUltimate: Boolean
+        get() = tier == 10
+
+    companion object {
+        fun fromTier(tier: Int): ItemRarity = entries.firstOrNull { it.tier == tier } ?: NHAT_PHAM
+    }
 }
 
 enum class MartialType(val displayName: String) {
     CONG_PHAP("Công Pháp"),
-    VO_KY("Võ Kỹ")
+    VO_KY("Võ Kỹ"),
+    BI_THUAT("Bí Thuật")
 }
 
 enum class MartialGrade(
     val displayName: String,
     val color: Color,
+    val tier: Int,
     val maxRealm: MajorRealm
 ) {
-    PHAM_HA("Phàm Phẩm Hạ", RarityPham, MajorRealm.PHAM_NHAN),
-    PHAM_TRUNG("Phàm Phẩm Trung", RarityPham, MajorRealm.MINH_KINH),
-    PHAM_THUONG("Phàm Phẩm Thượng", RarityPham, MajorRealm.MINH_KINH),
-    HOANG("Hoàng Phẩm", Color(0xFFB45309), MajorRealm.AM_KINH),
-    HUYEN("Huyền Phẩm", RarityHuyen, MajorRealm.TONG_SU),
-    DIA("Địa Phẩm", RarityDia, MajorRealm.HAU_THIEN),
-    THIEN("Thiên Phẩm", RarityThien, MajorRealm.TIEN_THIEN)
+    NHAT_PHAM("Nhất Phẩm", RarityNhatPham, 1, MajorRealm.PHAM_TRAN),
+    NHI_PHAM("Nhị Phẩm", RarityNhiPham, 2, MajorRealm.MINH_KINH),
+    TAM_PHAM("Tam Phẩm", RarityTamPham, 3, MajorRealm.MINH_KINH),
+    TU_PHAM("Tứ Phẩm", RarityTuPham, 4, MajorRealm.AM_KINH),
+    NGU_PHAM("Ngũ Phẩm", RarityNguPham, 5, MajorRealm.TONG_SU),
+    LUC_PHAM("Lục Phẩm", RarityLucPham, 6, MajorRealm.DAI_TONG_SU),
+    THAT_PHAM("Thất Phẩm", RarityThatPham, 7, MajorRealm.HAU_THIEN),
+    BAT_PHAM("Bát Phẩm", RarityBatPham, 8, MajorRealm.HAU_THIEN),
+    CUU_PHAM("Cửu Phẩm", RarityCuuPham, 9, MajorRealm.TIEN_THIEN),
+    THAP_TUYET("Thập Tuyệt", RarityThapTuyet, 10, MajorRealm.TIEN_THIEN);
+
+    companion object {
+        fun fromRarity(rarity: ItemRarity): MartialGrade = entries.firstOrNull { it.tier == rarity.tier } ?: NHAT_PHAM
+    }
 }
 
 data class StatBlock(
-    val strength: Int = 0,     // Sức Mạnh
-    val vitality: Int = 0,     // Thể Chất
-    val agility: Int = 0,      // Thân Pháp
-    val spirit: Int = 0,       // Tinh Thần
-    val comprehension: Int = 0 // Ngộ Tính
+    val lucDao: Int = 0,   // Lực Đạo
+    val thanPhap: Int = 0, // Thân Pháp
+    val thePhach: Int = 0, // Thể Phách
+    val ngoTinh: Int = 0,  // Ngộ Tính
+    val canCo: Int = 0     // Căn Cơ
 ) {
     operator fun plus(other: StatBlock) = StatBlock(
-        strength = strength + other.strength,
-        vitality = vitality + other.vitality,
-        agility = agility + other.agility,
-        spirit = spirit + other.spirit,
-        comprehension = comprehension + other.comprehension
+        lucDao = lucDao + other.lucDao,
+        thanPhap = thanPhap + other.thanPhap,
+        thePhach = thePhach + other.thePhach,
+        ngoTinh = ngoTinh + other.ngoTinh,
+        canCo = canCo + other.canCo
     )
+
+    fun minStat(): Int = minOf(lucDao, thanPhap, thePhach, ngoTinh, canCo)
 }
 
 data class MartialArtDef(
@@ -198,13 +300,8 @@ data class MartialArtDef(
     val staminaRegenBonus: Double = 0.0,
     val description: String,
     val isSectStarter: Boolean = false,
-    val grade: MartialGrade = when (rarity) {
-        ItemRarity.PHAM -> MartialGrade.PHAM_TRUNG
-        ItemRarity.LINH -> MartialGrade.HOANG
-        ItemRarity.HUYEN -> MartialGrade.HUYEN
-        ItemRarity.DIA -> MartialGrade.DIA
-        ItemRarity.THIEN -> MartialGrade.THIEN
-    }
+    val grade: MartialGrade = MartialGrade.fromRarity(rarity),
+    val isCoreBanMenh: Boolean = false
 )
 
 data class OwnedMartialArt(
@@ -237,12 +334,13 @@ data class PermanentMasterySummary(
 )
 
 enum class EquipmentSlot(val displayName: String, val classicalName: String) {
-    WEAPON("Vũ Khí", "Binh Khí"),
-    HELMET("Mũ", "Quan Mão"),
-    ARMOR("Áo", "Y Phục"),
-    PANTS("Quần", "Hạ Y"),
-    BOOTS("Hài", "Tý Lý"),
-    ACCESSORY("Ngọc Bội", "Phối Sức")
+    MU("Mũ", "Quan Mão"),
+    AO("Áo", "Y Phục"),
+    QUAN("Quần", "Hạ Y"),
+    GIAY("Giày", "Tý Lý"),
+    GANG_TAY("Găng Tay", "Hộ Uyển"),
+    VU_KHI("Vũ Khí", "Binh Khí"),
+    PHU_KIEN("Phụ Kiện", "Phối Sức")
 }
 
 data class EquipmentDef(
@@ -280,7 +378,27 @@ data class EquipmentSetDef(
 data class ActiveEquipmentSetInfo(
     val setDef: EquipmentSetDef,
     val equippedCount: Int,
-    val totalPieces: Int = 6
+    val totalPieces: Int = 7
+)
+
+data class KhaiMachItemDef(
+    val id: String,
+    val name: String,
+    val rarity: ItemRarity,
+    val priceCopper: Long,
+    val description: String
+)
+
+data class EstateLevelDef(
+    val level: Int,
+    val name: String,
+    val tierGroup: String,
+    val upgradeCostCopper: Long,
+    val hpRegenBonus: Double,
+    val staminaRegenBonus: Double,
+    val cultivationSpeedBonusPct: Double,
+    val satietyDecayReductionPct: Double,
+    val description: String
 )
 
 data class RegenBreakdown(
@@ -289,10 +407,11 @@ data class RegenBreakdown(
     val fromMartialPermanent: Double = 0.0,
     val fromEquipment: Double = 0.0,
     val fromEquipmentSet: Double = 0.0,
-    val fromRealm: Double = 0.0
+    val fromRealm: Double = 0.0,
+    val fromEstate: Double = 0.0
 ) {
     val total: Double
-        get() = base + fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromRealm
+        get() = base + fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromRealm + fromEstate
 }
 
 data class ConsumableDef(
@@ -304,10 +423,11 @@ data class ConsumableDef(
     val resourceGain: Double = 0.0,
     val hpRestore: Double = 0.0,
     val staminaRestore: Double = 0.0,
+    val satietyRestore: Double = 0.0,
     val statTemperAll: Int = 0,
     val masteryXpBoost: Double = 0.0,
     val description: String,
-    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
+    val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
     val isPreciousMeat: Boolean = false
 )
 
@@ -328,8 +448,9 @@ data class FoodDef(
     val hpRestore: Double,
     val staminaRestore: Double,
     val description: String,
-    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
-    val qiBloodGain: Double = 0.0
+    val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
+    val qiBloodGain: Double = 0.0,
+    val satietyRestore: Double = 0.0
 )
 
 data class SeedDef(
@@ -348,6 +469,7 @@ data class SeedDef(
     val isHerb: Boolean = false,
     val hpRestore: Double = 0.0,
     val staminaRestore: Double = 0.0,
+    val satietyRestore: Double = 0.0,
     val statBoost: StatBlock = StatBlock(),
     val restoreFullVitals: Boolean = false
 )
@@ -357,7 +479,8 @@ data class FarmPlot(
     val unlocked: Boolean,
     val soilLevel: Int = 1,
     val plantedSeedId: String? = null,
-    val elapsedSeconds: Double = 0.0
+    val elapsedSeconds: Double = 0.0,
+    val isSpiritEye: Boolean = false
 )
 
 data class VillageJobDef(
@@ -366,7 +489,7 @@ data class VillageJobDef(
     val durationSeconds: Double,
     val staminaCost: Double,
     val rewardCopper: Long,
-    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
+    val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
     val statFocus: String,
     val temperChance: Double = 0.25,
     val description: String,
@@ -388,7 +511,7 @@ data class BusinessDef(
     val incomePerMinuteCopper: Long,
     val maxLevel: Int = 10,
     val description: String,
-    val minRealm: MajorRealm = MajorRealm.PHAM_NHAN,
+    val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
     val isSectEstate: Boolean = false
 ) {
     val incomePerSecCopper: Long
@@ -414,7 +537,7 @@ enum class TownBuilding(
     MANUAL_SHOP("Tàng Thư Các", "Thỉnh Công Pháp & Võ Kỹ ngũ phẩm", "Bí tịch", "town_manual_shop"),
     ALCHEMY_SHOP("Đan Dược Đường", "Đan nén Khí Huyết & linh dược", "Linh đan", "town_alchemy_shop"),
     EQUIPMENT_SHOP("Thần Binh Phố", "Binh khí, đạo bào, ngọc bội, hài", "Trang bị", "town_equipment_shop"),
-    INN("Tửu Quán", "Thưởng trà dùng tiệc hồi Sinh Lực & Thể Lực", "Hồi phục", "town_inn"),
+    INN("Tửu Quán", "Thưởng trà dùng tiệc hồi Sinh Mệnh & Độ No", "Hồi phục", "town_inn"),
     ESTATE("Sản Nghiệp", "Chiêu thương lập phố sinh tài mỗi khắc", "Thu nhập", "town_estate"),
     MARKET("Thương Thị", "Giao dịch linh thảo & thu mua linh chủng", "Giao dịch", "town_market"),
     VILLAGE_JOBS("Làm Thuê Thôn", "Nhận sai dịch quanh thôn tích bạc & tôi cốt", "Việc làm", "town_village_jobs")
@@ -443,6 +566,7 @@ data class ComputedStats(
     val statCap: Int,
     val maxHp: Double,
     val maxStamina: Double,
+    val maxSatiety: Double = 100.0,
     val hpRegenPerSec: Double,
     val staminaRegenPerSec: Double,
     val cycleYieldEstimate: Double,
@@ -452,6 +576,9 @@ data class ComputedStats(
     val cultivationSpeedBonusPct: Double = 0.0,
     val maxHpPercentBonus: Double = 0.0,
     val maxStaminaPercentBonus: Double = 0.0,
+    val satietyDecayMultiplier: Double = 1.0,
+    val estateLevel: Int = 1,
+    val coreMartialTier: Int = 1,
     val permanentMasterySummary: PermanentMasterySummary = PermanentMasterySummary(),
     val hpRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_HP_REGEN_PER_SEC),
     val staminaRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_STAMINA_REGEN_PER_SEC),
@@ -496,8 +623,9 @@ data class GameState(
     val isDarkMode: Boolean = false, // Mặc định Sáng (Thủy Mặc)
     val inGameElapsedDays: Double = 0.0, // Năm 1 • Tháng 1 • Ngày 1
     val startingAge: Int = 16,
-    val majorRealm: MajorRealm = MajorRealm.PHAM_NHAN,
-    val subRealm: SubRealm = SubRealm.SO_KY,
+    val isDeceased: Boolean = false, // Tọa Hóa khi cạn Thọ Nguyên
+    val majorRealm: MajorRealm = MajorRealm.PHAM_TRAN,
+    val subRealm: SubRealm = SubRealm.HA,
     val hasJoinedSect: Boolean = false,
     val sectRank: Int = 1,
     val sectContribution: Double = 0.0,
@@ -506,19 +634,22 @@ data class GameState(
     val tuitionCooldownSec: Double = 0.0,
     val tuitionDebtMonths: Int = 0,
     val totalCopper: Long = 100L, // Khởi đầu 100 đồng
+    // 4 thanh chỉ số độc lập
     val hp: Double = 100.0,
+    val maxHp: Double = 100.0,
     val stamina: Double = 100.0,
-    val qiBlood: Double = 0.0,
+    val maxStamina: Double = 100.0,
+    val satiety: Double = 100.0,
+    val maxSatiety: Double = 100.0,
+    val cultivationProgress: Double = 0.0,
+    val cultivationMax: Double = GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
     val lockedQiBloodBonusPct: Double = 0.0,
-    val internalForce: Double = 0.0,
-    val transformForce: Double = 0.0,
-    val trueQi: Double = 0.0,
     val baseStats: StatBlock = StatBlock(
-        strength = 5,
-        vitality = 5,
-        agility = 5,
-        spirit = 5,
-        comprehension = 5
+        lucDao = 1,
+        thanPhap = 1,
+        thePhach = 1,
+        ngoTinh = 1,
+        canCo = 1
     ),
     val isCultivating: Boolean = false,
     val autoCultivate: Boolean = false,
@@ -526,8 +657,14 @@ data class GameState(
     val cycleElapsedSec: Double = 0.0,
     val totalCyclesCompleted: Int = 0,
     val ownedMartialArts: Map<String, OwnedMartialArt> = emptyMap(),
-    val equippedCongPhapIds: List<String> = emptyList(),
-    val equippedVoKyIds: List<String> = emptyList(),
+    val coreMartialTier: Int = 1, // Cửu Tiêu Thập Tuyệt Quyết (tiến hóa 1..9)
+    val coreMartialMasteryXp: Double = 0.0,
+    val equippedCongPhapIds: List<String> = emptyList(), // tối đa 3
+    val equippedVoKyIds: List<String> = emptyList(),     // tối đa 4
+    val equippedBiThuatIds: List<String> = emptyList(),  // tối đa 2
+    val ownedKhaiMachItemIds: Set<String> = emptySet(),
+    val hasCompletedKhaiMach: Boolean = false,
+    val estateLevel: Int = 1,
     val ownedEquipmentIds: Set<String> = emptySet(),
     val equippedBySlot: Map<EquipmentSlot, String> = emptyMap(),
     val consumables: Map<String, Int> = emptyMap(),
@@ -544,45 +681,50 @@ data class GameState(
     val totalPlaySeconds: Double = 0.0,
     val lastUpdatedEpochMs: Long = System.currentTimeMillis()
 ) {
+    val realmDefinition: RealmDefinition
+        get() = RealmRegistry.fromMajorRealm(majorRealm)
+
+    val isSeverelyInjured: Boolean
+        get() = hp <= 0.0
+
     val hasLearnedCongPhap: Boolean
         get() = ownedMartialArts.keys.any { id ->
             GameCatalog.martialArtById(id)?.type == MartialType.CONG_PHAP
         }
 
+    val hasFullKhaiMachSet: Boolean
+        get() = GameCatalog.khaiMachItems.all { it.id in ownedKhaiMachItemIds }
+
     val isQiBloodUnlocked: Boolean
-        get() = majorRealm != MajorRealm.PHAM_NHAN || hasLearnedCongPhap
+        get() = majorRealm != MajorRealm.PHAM_TRAN || hasCompletedKhaiMach
 
     val activeResourceType: RealmResourceType
-        get() = if (majorRealm == MajorRealm.PHAM_NHAN && !isQiBloodUnlocked) {
+        get() = if (majorRealm == MajorRealm.PHAM_TRAN && !isQiBloodUnlocked) {
             RealmResourceType.LOCKED
         } else {
-            majorRealm.resourceType
+            realmDefinition.resourceType
         }
 
     val currentResourceAmount: Double
-        get() = when (activeResourceType) {
-            RealmResourceType.LOCKED -> 0.0
-            RealmResourceType.QI_BLOOD -> qiBlood
-            RealmResourceType.INTERNAL_FORCE -> internalForce
-            RealmResourceType.TRANSFORM_FORCE -> transformForce
-            RealmResourceType.TRUE_QI -> trueQi
-        }
+        get() = if (activeResourceType == RealmResourceType.LOCKED) 0.0 else cultivationProgress
 
     val fullRealmTitle: String
-        get() = if (majorRealm.hasSubRealms) {
-            "${majorRealm.displayName} ${subRealm.displayName}"
+        get() = if (realmDefinition.hasSubRealms) {
+            "${realmDefinition.displayName} ${subRealm.displayName}"
         } else {
-            majorRealm.displayName
+            realmDefinition.displayName
         }
 
     val isPeakPartOne: Boolean
-        get() = majorRealm == MajorRealm.TIEN_THIEN && subRealm == SubRealm.VIEN_MAN
+        get() = majorRealm == MajorRealm.TIEN_THIEN &&
+            (subRealm == SubRealm.DINH_PHONG || subRealm == SubRealm.THAP_TUYET)
 }
 
 fun defaultFarmPlots(): List<FarmPlot> = List(GameCatalog.TOTAL_FARM_PLOTS) { idx ->
     FarmPlot(
         index = idx,
         unlocked = idx < 2,
-        soilLevel = 1
+        soilLevel = if (idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX) 3 else 1,
+        isSpiritEye = idx == GameCatalog.SPIRIT_EYE_PLOT_INDEX
     )
 }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
@@ -98,49 +99,49 @@ fun StatsScreen(
     val statRows = remember(stats) {
         listOf(
             StatRowData(
-                type = StatType.STRENGTH,
-                name = "Sức Mạnh",
-                hint = "Tăng uy lực ngoại công & quyền cước thực chiến.",
-                base = stats.base.strength,
-                bonus = stats.totalBonus.strength,
+                type = StatType.LUC_DAO,
+                name = "Lực Đạo",
+                hint = "Tăng uy lực ngoại công & lực công phá thực chiến.",
+                base = stats.base.lucDao,
+                bonus = stats.totalBonus.lucDao,
                 icon = Icons.Filled.FitnessCenter,
                 color = Color(0xFFFB7185)
             ),
             StatRowData(
-                type = StatType.VITALITY,
-                name = "Thể Chất",
-                hint = "Tăng Sinh Lực tối đa (+6 HP/điểm) & sức bền gân cốt.",
-                base = stats.base.vitality,
-                bonus = stats.totalBonus.vitality,
-                icon = Icons.Filled.Shield,
-                color = Color(0xFF34D399)
-            ),
-            StatRowData(
-                type = StatType.AGILITY,
+                type = StatType.THAN_PHAP,
                 name = "Thân Pháp",
-                hint = "Tăng Thể Lực tối đa (+3 TL/điểm) & độ linh hoạt né tránh.",
-                base = stats.base.agility,
-                bonus = stats.totalBonus.agility,
+                hint = "Tăng tốc độ hồi Thể Lực (+0.005/s mỗi điểm) & độ linh hoạt né tránh.",
+                base = stats.base.thanPhap,
+                bonus = stats.totalBonus.thanPhap,
                 icon = Icons.AutoMirrored.Filled.DirectionsRun,
                 color = Color(0xFF38BDF8)
             ),
             StatRowData(
-                type = StatType.SPIRIT,
-                name = "Tinh Thần",
-                hint = "Tăng hiệu suất vận công chu thiên (+1.5% mỗi điểm).",
-                base = stats.base.spirit,
-                bonus = stats.totalBonus.spirit,
-                icon = Icons.Filled.Psychology,
-                color = Color(0xFFC084FC)
+                type = StatType.THE_PHACH,
+                name = "Thể Phách",
+                hint = "Tăng Sinh Mệnh tối đa (+6/điểm) & hồi Sinh Mệnh (+0.004/s mỗi điểm).",
+                base = stats.base.thePhach,
+                bonus = stats.totalBonus.thePhach,
+                icon = Icons.Filled.Shield,
+                color = Color(0xFF34D399)
             ),
             StatRowData(
-                type = StatType.COMPREHENSION,
+                type = StatType.NGO_TINH,
                 name = "Ngộ Tính",
-                hint = "Tăng tốc lĩnh ngộ bí tịch & hiệu suất chu thiên (+2.5%/điểm).",
-                base = stats.base.comprehension,
-                bonus = stats.totalBonus.comprehension,
+                hint = "Tăng tốc lĩnh ngộ bí tịch (+1.5%/điểm) & hiệu suất tu luyện (+2.2%/điểm).",
+                base = stats.base.ngoTinh,
+                bonus = stats.totalBonus.ngoTinh,
                 icon = Icons.Filled.Lightbulb,
                 color = Color(0xFFFBBF24)
+            ),
+            StatRowData(
+                type = StatType.CAN_CO,
+                name = "Căn Cơ",
+                hint = "Tăng hiệu suất vận kình chu thiên (+1.3%/điểm) & nền tảng võ đạo.",
+                base = stats.base.canCo,
+                bonus = stats.totalBonus.canCo,
+                icon = Icons.Filled.Psychology,
+                color = Color(0xFFC084FC)
             )
         )
     }
@@ -159,7 +160,7 @@ fun StatsScreen(
         ownedPills.sumOf { it.second } + ownedFoods.sumOf { it.second }
     }
 
-    val capLabel = if (state.majorRealm == MajorRealm.PHAM_NHAN) {
+    val capLabel = if (state.majorRealm == MajorRealm.PHAM_TRAN) {
         "Khóa trần: ${stats.statCap}"
     } else {
         "Trần ${state.majorRealm.displayName}: ${stats.statCap}"
@@ -175,23 +176,23 @@ fun StatsScreen(
         val sectionGap = 2.dp
         val headerGap = 0.dp
         val statRowHeight = when {
-            isUltraTight -> 19.dp
-            isTight -> 21.dp
-            isTall -> 26.dp
-            else -> 23.dp
+            isUltraTight -> 18.dp
+            isTight -> 20.dp
+            isTall -> 24.dp
+            else -> 22.dp
         }
         val regenCardHeight = when {
-            isUltraTight -> 29.dp
-            isTight -> 32.dp
-            else -> 36.dp
+            isUltraTight -> 27.dp
+            isTight -> 30.dp
+            else -> 34.dp
         }
         val equipSlotHeight = when {
-            isUltraTight -> 48.dp
-            isTight -> 52.dp
-            isTall -> 64.dp
-            else -> 57.dp
+            isUltraTight -> 38.dp
+            isTight -> 41.dp
+            isTall -> 49.dp
+            else -> 44.dp
         }
-        val equipRowGap = if (isUltraTight) 3.dp else 5.dp
+        val equipRowGap = if (isUltraTight) 2.5.dp else 3.5.dp
 
         Column(
             modifier = Modifier
@@ -333,11 +334,11 @@ fun StatsScreen(
                 }
             }
 
-            // ==================== 3. TRANG BỊ VÕ LÂM (6 Ô: 2×3) ====================
+            // ==================== 3. TRANG BỊ VÕ LÂM (7 Ô) ====================
             Column(modifier = Modifier.fillMaxWidth()) {
                 CompactStatsSectionHeader(
                     title = "Trang Bị Võ Lâm",
-                    trailingText = "${state.equippedBySlot.size}/6 ô",
+                    trailingText = "${state.equippedBySlot.size}/7 ô",
                     compact = isTight,
                     actionSlot = if (totalBagCount > 0) {
                         {
@@ -394,7 +395,6 @@ fun StatsScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -586,12 +586,13 @@ private fun EquipmentSlotCard(
 ) {
     val jade = JadeTheme.colors
     val slotIcon = when (slot) {
-        EquipmentSlot.WEAPON -> Icons.Filled.Hardware
-        EquipmentSlot.HELMET -> Icons.Filled.Security
-        EquipmentSlot.ARMOR -> Icons.Filled.Checkroom
-        EquipmentSlot.PANTS -> Icons.Filled.Layers
-        EquipmentSlot.BOOTS -> Icons.Filled.Hiking
-        EquipmentSlot.ACCESSORY -> Icons.Filled.Spa
+        EquipmentSlot.MU -> Icons.Filled.Security
+        EquipmentSlot.AO -> Icons.Filled.Checkroom
+        EquipmentSlot.QUAN -> Icons.Filled.Layers
+        EquipmentSlot.GIAY -> Icons.Filled.Hiking
+        EquipmentSlot.GANG_TAY -> Icons.Filled.PanTool
+        EquipmentSlot.VU_KHI -> Icons.Filled.Hardware
+        EquipmentSlot.PHU_KIEN -> Icons.Filled.Spa
     }
     val setShortName = equipped?.setId?.let {
         GameCatalog.equipmentSetById(it)?.name?.removePrefix("Bộ ")
@@ -793,8 +794,8 @@ private fun EquipmentSetSummaryBar(
 
                 if (!hasUnlockedTier || badges.isEmpty()) {
                     val wearingHint = activeSets.firstOrNull()?.let {
-                        "Đang mặc ${it.equippedCount}/6 ${it.setDef.name.removePrefix("Bộ ")}. Chạm xem chi tiết."
-                    } ?: "Mặc 2 / 4 / 6 món cùng bộ. Chạm xem chi tiết."
+                        "Đang mặc ${it.equippedCount}/7 ${it.setDef.name.removePrefix("Bộ ")}. Chạm xem chi tiết."
+                    } ?: "Mặc 2 / 4 / 6 / 7 món cùng bộ. Chạm xem chi tiết."
                     Text(
                         text = wearingHint,
                         style = MaterialTheme.typography.bodySmall.copy(

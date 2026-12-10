@@ -32,22 +32,23 @@ import kotlin.math.sin
 fun formatClassicalRealmTitle(majorRealm: MajorRealm, subRealm: SubRealm): String {
     if (!majorRealm.hasSubRealms) return majorRealm.displayName
     val subLabel = when (subRealm) {
-        SubRealm.SO_KY -> "Sơ Kỳ"
-        SubRealm.TRUNG_KY -> "Trung Kỳ"
-        SubRealm.HAU_KY -> "Hậu Kỳ"
-        SubRealm.VIEN_MAN -> "Viên Mãn"
+        SubRealm.HA -> "Hạ"
+        SubRealm.TRUNG -> "Trung"
+        SubRealm.HAU -> "Hậu"
+        SubRealm.DINH_PHONG -> "Đỉnh Phong"
+        SubRealm.THAP_TUYET -> "Thập Tuyệt"
     }
     return "${majorRealm.displayName} - $subLabel"
 }
 
 /**
  * Dynamic primary cultivation button label mapped to major realm:
- * - Phàm Nhân -> Rèn Luyện
+ * - Phàm Trần -> Rèn Luyện
  * - Minh Kình, Ám Kình, Tông Sư, Đại Tông Sư -> Vận Kình
  * - Hậu Thiên, Tiên Thiên -> Chu Thiên
  */
 fun primaryCultivationActionLabel(majorRealm: MajorRealm): String = when (majorRealm) {
-    MajorRealm.PHAM_NHAN -> "Rèn Luyện"
+    MajorRealm.PHAM_TRAN -> "Rèn Luyện"
     MajorRealm.MINH_KINH, MajorRealm.AM_KINH, MajorRealm.TONG_SU, MajorRealm.DAI_TONG_SU -> "Vận Kình"
     MajorRealm.HAU_THIEN, MajorRealm.TIEN_THIEN -> "Chu Thiên"
 }
@@ -476,7 +477,7 @@ fun ActionQiIcon(
         val sw = this.size.minDimension * 0.095f
 
         when (majorRealm) {
-            MajorRealm.PHAM_NHAN -> {
+            MajorRealm.PHAM_TRAN -> {
                 // Rèn Thể — Angular flame / forged body anvil diamond seal
                 val body = Path().apply {
                     moveTo(cx, h * 0.10f)

@@ -75,11 +75,11 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 internal enum class StatType {
-    STRENGTH,
-    VITALITY,
-    AGILITY,
-    SPIRIT,
-    COMPREHENSION
+    LUC_DAO,
+    THAN_PHAP,
+    THE_PHACH,
+    NGO_TINH,
+    CAN_CO
 }
 
 internal enum class RegenPopupKind {
@@ -116,11 +116,11 @@ internal data class StatSourceBreakdown(
 }
 
 private fun StatBlock.valueOf(type: StatType): Int = when (type) {
-    StatType.STRENGTH -> strength
-    StatType.VITALITY -> vitality
-    StatType.AGILITY -> agility
-    StatType.SPIRIT -> spirit
-    StatType.COMPREHENSION -> comprehension
+    StatType.LUC_DAO -> lucDao
+    StatType.THAN_PHAP -> thanPhap
+    StatType.THE_PHACH -> thePhach
+    StatType.NGO_TINH -> ngoTinh
+    StatType.CAN_CO -> canCo
 }
 
 /**
@@ -164,13 +164,19 @@ internal fun computeStatSourceBreakdown(
 
     var fromMartialActive = 0
     val equippedMartialIds = state.equippedCongPhapIds.take(GameCatalog.MAX_CONG_PHAP_SLOTS) +
-        state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS)
+        state.equippedVoKyIds.take(GameCatalog.MAX_VO_KY_SLOTS) +
+        state.equippedBiThuatIds.take(GameCatalog.MAX_BI_THUAT_SLOTS)
     equippedMartialIds.forEach { artId ->
         if (artId in permMastery.masteredArtIds) return@forEach
         val def = GameCatalog.martialArtById(artId) ?: return@forEach
         val owned = state.ownedMartialArts[artId] ?: return@forEach
         val stageMult = GameFormulas.masteryStage(owned.masteryXp).multiplier
         fromMartialActive += (def.statBonus.valueOf(statType) * (0.8 + 0.2 * stageMult)).roundToInt()
+    }
+    if (GameFormulas.isCoreBanMenhActive(state) && GameCatalog.CORE_MARTIAL_ID !in permMastery.masteredArtIds) {
+        val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
+        val coreMult = GameFormulas.masteryStage(state.coreMartialMasteryXp).multiplier
+        fromMartialActive += (coreDef.statBonus.valueOf(statType) * (0.8 + 0.2 * coreMult)).roundToInt()
     }
 
     val qiPct = stats.qiBloodPercentBonus
@@ -213,11 +219,11 @@ internal fun buildActiveEquipmentSetBadges(activeSets: List<ActiveEquipmentSetIn
     }
 
     val badges = mutableListOf<String>()
-    if (statSum.strength > 0) badges += "SM +${statSum.strength}"
-    if (statSum.vitality > 0) badges += "TC +${statSum.vitality}"
-    if (statSum.agility > 0) badges += "TP +${statSum.agility}"
-    if (statSum.spirit > 0) badges += "TT +${statSum.spirit}"
-    if (statSum.comprehension > 0) badges += "NT +${statSum.comprehension}"
+    if (statSum.lucDao > 0) badges += "LĐ +${statSum.lucDao}"
+    if (statSum.thePhach > 0) badges += "TPh +${statSum.thePhach}"
+    if (statSum.thanPhap > 0) badges += "TP +${statSum.thanPhap}"
+    if (statSum.canCo > 0) badges += "CC +${statSum.canCo}"
+    if (statSum.ngoTinh > 0) badges += "NT +${statSum.ngoTinh}"
     if (maxHp > 0.0) badges += "HP +${maxHp.toInt()}"
     if (maxStam > 0.0) badges += "TL +${maxStam.toInt()}"
     if (hpRegen > 0.0) badges += "Hồi HP +${GameFormulas.formatDecimal(hpRegen, 2)}/s"
@@ -506,6 +512,7 @@ internal fun RegenSourceDialog(
                         RegenSourceRow("Từ Bí Tịch Viên Mãn & Bộ", breakdown.fromMartialPermanent, isPrefixPlus = true, accent = jade.coinGold)
                         RegenSourceRow("Từ Trang Bị", breakdown.fromEquipment, isPrefixPlus = true, accent = jade.accentText)
                         RegenSourceRow("Từ Bộ Trang Bị", breakdown.fromEquipmentSet, isPrefixPlus = true, accent = jade.coinGold)
+                        RegenSourceRow("Từ Tiểu Viện", breakdown.fromEstate, isPrefixPlus = true, accent = jade.coinGold)
                         RegenSourceRow("Từ Cảnh Giới", breakdown.fromRealm, isPrefixPlus = true, accent = jade.inkMuted)
                         HorizontalDivider(color = jade.borderSubtle, thickness = 0.8.dp)
                         Row(
@@ -760,7 +767,7 @@ private fun EquipmentSetCatalogCard(
 ) {
     val jade = JadeTheme.colors
     val hasUnlockedTier = setDef.tiers.any { equippedCount >= it.requiredCount }
-    val totalPieces = pieces.size.coerceAtLeast(6)
+    val totalPieces = pieces.size.coerceAtLeast(7)
     val setRarityColor = pieces.firstOrNull()?.rarity?.color ?: jade.accentText
 
     Surface(
@@ -1278,9 +1285,11 @@ internal fun ConsumablesBagDialog(
                         }
 
                         items(ownedFoods, key = { "food_${it.first.id}" }) { (food, qty) ->
+                            val sat = GameFormulas.effectiveFoodSatietyRestore(food)
                             val statsLine = buildList {
-                                if (food.hpRestore > 0.0) add("+${food.hpRestore.toInt()} Sinh Lực")
+                                if (food.hpRestore > 0.0) add("+${food.hpRestore.toInt()} Sinh Mệnh")
                                 if (food.staminaRestore > 0.0) add("+${food.staminaRestore.toInt()} Thể Lực")
+                                if (sat > 0.0) add("+${sat.toInt()} Độ No")
                                 if (food.qiBloodGain > 0.0) add("+${food.qiBloodGain.toInt()} Khí Huyết")
                             }.joinToString(" • ")
                             Surface(

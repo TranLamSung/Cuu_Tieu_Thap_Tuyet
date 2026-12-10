@@ -187,7 +187,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 state = state,
                                 stats = stats,
                                 onEquipSlot = viewModel::equipMartialSlot,
-                                onUnequipSlot = viewModel::unequipMartialSlot,
+                                onUnequipArt = viewModel::unequipMartialArt,
+                                onUpgradeCoreMartial = viewModel::upgradeCoreMartialArt,
                                 onThamNgo = viewModel::thamNgoMartialArt,
                                 onGoToManualShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
@@ -214,7 +215,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onCultivate = viewModel::startCultivating,
                                 onAutoCultivateClick = viewModel::onAutoCultivateClick,
                                 onOpenAutoPackDialog = { viewModel.openAutoCultivateDialog(true) },
-                                onBreakthroughClick = { viewModel.openBreakthroughDialog(true) }
+                                onBreakthroughClick = { viewModel.openBreakthroughDialog(true) },
+                                onUpgradeEstate = viewModel::upgradeEstate
                             )
 
                             BottomTab.FARM -> FarmScreen(
@@ -238,6 +240,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onJoinMartialHall = viewModel::joinMartialHall,
                                 onPracticeMartialHall = viewModel::practiceMartialHall,
                                 onPayMonthlyTuition = viewModel::payMonthlyTuition,
+                                onBuyKhaiMachItem = viewModel::buyKhaiMachItem,
+                                onCompleteKhaiMach = viewModel::completeKhaiMach,
                                 onBuyMartialArt = viewModel::buyMartialArt,
                                 onBuyConsumable = viewModel::buyConsumable,
                                 onBuyEquipment = viewModel::buyEquipment,
@@ -344,8 +348,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
             remainingSec = state.autoCultivateRemainingSec,
             hp = state.hp,
             isQiBloodUnlocked = state.isQiBloodUnlocked,
-            hitQiCap = state.majorRealm == com.example.model.MajorRealm.PHAM_NHAN &&
-                state.qiBlood >= com.example.model.GameCatalog.PHAM_NHAN_MAX_QI_BLOOD,
+            hitQiCap = state.majorRealm == com.example.model.MajorRealm.PHAM_TRAN &&
+                state.cultivationProgress >= com.example.model.GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
             onSeclusionTrain = viewModel::performSeclusionTraining,
             onBuyPack = viewModel::buyAutoCultivatePack,
             onDismiss = { viewModel.openAutoCultivateDialog(false) }
@@ -355,7 +359,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     if (showBreakthrough) {
         BreakthroughDialog(
             preview = preview,
-            hasJoinedSect = state.hasJoinedSect,
+            hasJoinedSect = state.isQiBloodUnlocked,
             onGoToMartialHall = viewModel::jumpToMartialHall,
             onDismiss = { viewModel.openBreakthroughDialog(false) },
             onConfirm = viewModel::confirmBreakthrough

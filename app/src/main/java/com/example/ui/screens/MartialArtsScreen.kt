@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Upgrade
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,6 +57,7 @@ import com.example.model.ComputedStats
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
+import com.example.model.MartialArtDef
 import com.example.model.MartialType
 import com.example.model.OwnedMartialArt
 import com.example.model.PermanentMasterySummary
@@ -67,52 +70,58 @@ import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
 import kotlin.math.roundToInt
 
+private enum class InsightTab(val label: String) {
+    BAN_MENH("Bản Mệnh"),
+    CONG_PHAP("Công Pháp"),
+    VO_KY("Võ Kỹ"),
+    BI_THUAT("Bí Thuật")
+}
+
 /**
- * Tab 1 [Tàng Kinh] — Cổ phong vuông vức (không bo tròn), bố cục vừa khít 100% khung hình chính (không cuộn dọc):
- * - Phần 1: Võ Học Đang Tu Luyện (2 ô ngang 50%-50%: Tâm Pháp Chủ Tu & Võ Kỹ Chủ Tu + Popup chọn bí tịch)
- * - Phần 2: Đài Tham Ngộ (chuyển tab Tâm Pháp / Võ Kỹ, mốc đột phá tiếp theo, nút Tham Ngộ)
- * - Phần 3: Truyền Thừa (1 thẻ tổng duy nhất, bấm mở Popup danh sách Bộ Võ Học có thanh cuộn)
+ * Tab 1 [Tàng Kinh] — Hệ Cửu Tiêu Thập Tuyệt (Bản Mệnh + 9 Ô Chủ Tu: 3 Công Pháp, 4 Võ Kỹ, 2 Bí Thuật):
+ * - Phần 1: Công Pháp Bản Mệnh (`Cửu Tiêu Thập Tuyệt Quyết` Bậc 1..9) + 9 Ô Chủ Tu
+ * - Phần 2: Đài Tham Ngộ (4 tab: Bản Mệnh / Công Pháp / Võ Kỹ / Bí Thuật, tham ngộ từng cuốn 10 tầng)
+ * - Phần 3: Truyền Thừa (thẻ tổng thuộc tính vĩnh viễn -> Popup Bộ Võ Học)
  */
 @Composable
 fun MartialArtsScreen(
     state: GameState,
     stats: ComputedStats,
     onEquipSlot: (String) -> Unit,
-    onUnequipSlot: (MartialType) -> Unit,
+    onUnequipArt: (String) -> Unit,
+    onUpgradeCoreMartial: () -> Unit,
     onThamNgo: (String) -> Unit,
     onGoToManualShop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var pickingType by remember { mutableStateOf<MartialType?>(null) }
     var showHeritageDialog by remember { mutableStateOf(false) }
-    var activeInsightTab by remember { mutableStateOf(MartialType.CONG_PHAP) }
+    var activeTab by remember { mutableStateOf(InsightTab.CONG_PHAP) }
+    var focusedArtId by remember { mutableStateOf<String?>(null) }
 
-    val activeCongPhapId = state.equippedCongPhapIds.firstOrNull()
-    val activeVoKyId = state.equippedVoKyIds.firstOrNull()
+    val coreActive = remember(state.majorRealm) { GameFormulas.isCoreBanMenhActive(state) }
     val permSummary = stats.permanentMasterySummary
+    val totalEquippedCount = state.equippedCongPhapIds.size +
+        state.equippedVoKyIds.size +
+        state.equippedBiThuatIds.size
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val availH = if (maxHeight != Dp.Infinity) maxHeight else 520.dp
-        val isUltraTight = availH < 460.dp
-        val isTight = availH < 530.dp
-        val isTall = availH >= 570.dp
+        val isUltraTight = availH < 470.dp
+        val isTight = availH < 550.dp
 
-        val outerVertPad = when {
-            isUltraTight -> 2.dp
-            isTight -> 3.dp
-            else -> 6.dp
+        val outerVertPad = if (isUltraTight) 2.dp else 4.dp
+        val sectionGap = if (isUltraTight) 3.dp else if (isTight) 4.dp else 6.dp
+        val headerGap = if (isUltraTight) 1.dp else 2.dp
+        val slotRowHeight = when {
+            isUltraTight -> 28.dp
+            isTight -> 31.dp
+            else -> 35.dp
         }
-        val sectionGap = when {
-            isUltraTight -> 5.dp
-            isTight -> 7.dp
-            else -> 9.dp
-        }
-        val headerGap = if (isUltraTight) 2.dp else 3.dp
-        val slotHeight = when {
-            isUltraTight -> 78.dp
-            isTight -> 88.dp
-            isTall -> 106.dp
-            else -> 96.dp
+        val coreCardHeight = when {
+            isUltraTight -> 40.dp
+            isTight -> 44.dp
+            else -> 48.dp
         }
 
         Column(
@@ -121,77 +130,143 @@ fun MartialArtsScreen(
                 .padding(horizontal = 12.dp, vertical = outerVertPad),
             verticalArrangement = Arrangement.spacedBy(sectionGap)
         ) {
-            // ==================== PHẦN 1: VÕ HỌC (50% - 50%) ====================
+            // ==================== PHẦN 1: BẢN MỆNH + 9 Ô VÕ HỌC ====================
             Column(modifier = Modifier.fillMaxWidth()) {
                 CompactMartialSectionHeader(
-                    title = "Võ Học",
-                    trailing = "2 Ô Chủ Tu",
+                    title = "Võ Học Tàng Kinh",
+                    trailing = "$totalEquippedCount/9 Ô" + if (coreActive) " + Bản Mệnh" else "",
                     compact = isTight
                 )
                 Spacer(Modifier.height(headerGap))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ActiveCultivationSquareSlot(
-                        slotTitle = "Tâm Pháp Chủ Tu",
-                        martialType = MartialType.CONG_PHAP,
-                        artId = activeCongPhapId,
-                        owned = activeCongPhapId?.let { state.ownedMartialArts[it] },
-                        isFocused = activeInsightTab == MartialType.CONG_PHAP,
-                        slotHeight = slotHeight,
-                        compact = isTight,
-                        onClickSlot = {
-                            activeInsightTab = MartialType.CONG_PHAP
-                            pickingType = MartialType.CONG_PHAP
-                        },
-                        onUnequip = { onUnequipSlot(MartialType.CONG_PHAP) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("slot_tam_phap")
-                    )
 
-                    ActiveCultivationSquareSlot(
-                        slotTitle = "Võ Kỹ Chủ Tu",
-                        martialType = MartialType.VO_KY,
-                        artId = activeVoKyId,
-                        owned = activeVoKyId?.let { state.ownedMartialArts[it] },
-                        isFocused = activeInsightTab == MartialType.VO_KY,
-                        slotHeight = slotHeight,
-                        compact = isTight,
-                        onClickSlot = {
-                            activeInsightTab = MartialType.VO_KY
-                            pickingType = MartialType.VO_KY
-                        },
-                        onUnequip = { onUnequipSlot(MartialType.VO_KY) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("slot_vo_ky")
-                    )
-                }
+                // Cửu Tiêu Thập Tuyệt Quyết (Bản Mệnh)
+                CoreBanMenhCard(
+                    state = state,
+                    coreActive = coreActive,
+                    isFocused = activeTab == InsightTab.BAN_MENH,
+                    height = coreCardHeight,
+                    compact = isTight,
+                    onClick = {
+                        activeTab = InsightTab.BAN_MENH
+                        focusedArtId = GameCatalog.CORE_MARTIAL_ID
+                    },
+                    onUpgrade = onUpgradeCoreMartial
+                )
+
+                Spacer(Modifier.height(if (isUltraTight) 2.5.dp else 3.5.dp))
+
+                // 3 Ô Công Pháp
+                CompactSlotGroupRow(
+                    groupLabel = "Công Pháp",
+                    martialType = MartialType.CONG_PHAP,
+                    maxSlots = GameCatalog.MAX_CONG_PHAP_SLOTS,
+                    equippedIds = state.equippedCongPhapIds,
+                    ownedMartialArts = state.ownedMartialArts,
+                    focusedArtId = focusedArtId,
+                    rowHeight = slotRowHeight,
+                    compact = isTight,
+                    onSelectFilled = { artId ->
+                        activeTab = InsightTab.CONG_PHAP
+                        focusedArtId = artId
+                    },
+                    onUnequip = onUnequipArt,
+                    onClickEmpty = {
+                        activeTab = InsightTab.CONG_PHAP
+                        pickingType = MartialType.CONG_PHAP
+                    },
+                    modifier = Modifier.testTag("slots_cong_phap")
+                )
+
+                Spacer(Modifier.height(if (isUltraTight) 2.dp else 3.dp))
+
+                // 4 Ô Võ Kỹ
+                CompactSlotGroupRow(
+                    groupLabel = "Võ Kỹ",
+                    martialType = MartialType.VO_KY,
+                    maxSlots = GameCatalog.MAX_VO_KY_SLOTS,
+                    equippedIds = state.equippedVoKyIds,
+                    ownedMartialArts = state.ownedMartialArts,
+                    focusedArtId = focusedArtId,
+                    rowHeight = slotRowHeight,
+                    compact = isTight,
+                    onSelectFilled = { artId ->
+                        activeTab = InsightTab.VO_KY
+                        focusedArtId = artId
+                    },
+                    onUnequip = onUnequipArt,
+                    onClickEmpty = {
+                        activeTab = InsightTab.VO_KY
+                        pickingType = MartialType.VO_KY
+                    },
+                    modifier = Modifier.testTag("slots_vo_ky")
+                )
+
+                Spacer(Modifier.height(if (isUltraTight) 2.dp else 3.dp))
+
+                // 2 Ô Bí Thuật
+                CompactSlotGroupRow(
+                    groupLabel = "Bí Thuật",
+                    martialType = MartialType.BI_THUAT,
+                    maxSlots = GameCatalog.MAX_BI_THUAT_SLOTS,
+                    equippedIds = state.equippedBiThuatIds,
+                    ownedMartialArts = state.ownedMartialArts,
+                    focusedArtId = focusedArtId,
+                    rowHeight = slotRowHeight,
+                    compact = isTight,
+                    onSelectFilled = { artId ->
+                        activeTab = InsightTab.BI_THUAT
+                        focusedArtId = artId
+                    },
+                    onUnequip = onUnequipArt,
+                    onClickEmpty = {
+                        activeTab = InsightTab.BI_THUAT
+                        pickingType = MartialType.BI_THUAT
+                    },
+                    modifier = Modifier.testTag("slots_bi_thuat")
+                )
             }
 
             // ==================== PHẦN 2: ĐÀI THAM NGỘ ====================
             Column(modifier = Modifier.fillMaxWidth()) {
                 CompactMartialSectionHeader(
                     title = "Đài Tham Ngộ",
-                    trailing = "Lĩnh Ngộ Thuần Thục",
+                    trailing = "10 Tầng Thuần Thục",
                     compact = isTight
                 )
                 Spacer(Modifier.height(headerGap))
                 InsightPavilionCard(
                     state = state,
                     stats = stats,
-                    selectedTab = activeInsightTab,
+                    coreActive = coreActive,
+                    selectedTab = activeTab,
+                    focusedArtId = focusedArtId,
                     compact = isTight,
-                    onSelectTab = { activeInsightTab = it },
-                    onOpenPicker = { pickingType = activeInsightTab },
+                    ultraCompact = isUltraTight,
+                    onSelectTab = { newTab ->
+                        activeTab = newTab
+                        focusedArtId = when (newTab) {
+                            InsightTab.BAN_MENH -> GameCatalog.CORE_MARTIAL_ID
+                            InsightTab.CONG_PHAP -> state.equippedCongPhapIds.firstOrNull()
+                            InsightTab.VO_KY -> state.equippedVoKyIds.firstOrNull()
+                            InsightTab.BI_THUAT -> state.equippedBiThuatIds.firstOrNull()
+                        }
+                    },
+                    onSelectFocusedArt = { focusedArtId = it },
+                    onOpenPicker = {
+                        val type = when (activeTab) {
+                            InsightTab.CONG_PHAP -> MartialType.CONG_PHAP
+                            InsightTab.VO_KY -> MartialType.VO_KY
+                            InsightTab.BI_THUAT -> MartialType.BI_THUAT
+                            InsightTab.BAN_MENH -> MartialType.CONG_PHAP
+                        }
+                        pickingType = type
+                    },
                     onThamNgo = onThamNgo,
                     onGoToManualShop = onGoToManualShop
                 )
             }
 
-            // ==================== PHẦN 3: TRUYỀN THỪA (THẺ TỔNG DUY NHẤT) ====================
+            // ==================== PHẦN 3: TRUYỀN THỪA ====================
             Column(modifier = Modifier.fillMaxWidth()) {
                 CompactMartialSectionHeader(
                     title = "Truyền Thừa",
@@ -215,7 +290,12 @@ fun MartialArtsScreen(
             state = state,
             onSelectManual = { artId ->
                 onEquipSlot(artId)
-                activeInsightTab = targetType
+                activeTab = when (targetType) {
+                    MartialType.CONG_PHAP -> InsightTab.CONG_PHAP
+                    MartialType.VO_KY -> InsightTab.VO_KY
+                    MartialType.BI_THUAT -> InsightTab.BI_THUAT
+                }
+                focusedArtId = artId
                 pickingType = null
             },
             onGoToShop = {
@@ -246,7 +326,7 @@ private fun CompactMartialSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = if (compact) 1.dp else 2.dp),
+            .padding(vertical = if (compact) 0.5.dp else 1.5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -254,16 +334,16 @@ private fun CompactMartialSectionHeader(
             Box(
                 modifier = Modifier
                     .width(2.5.dp)
-                    .height(if (compact) 13.dp else 14.dp)
+                    .height(if (compact) 11.dp else 13.dp)
                     .background(Brush.verticalGradient(listOf(jade.glowEnd, jade.glowStart)))
             )
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (compact) 13.sp else 14.sp,
-                    lineHeight = 17.sp
+                    fontSize = if (compact) 12.2.sp else 13.2.sp,
+                    lineHeight = 15.sp
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1
@@ -273,8 +353,8 @@ private fun CompactMartialSectionHeader(
             text = trailing,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = WuxiaMonoFamily,
-                fontSize = if (compact) 9.8.sp else 10.5.sp,
-                lineHeight = 14.sp
+                fontSize = if (compact) 9.4.sp else 10.sp,
+                lineHeight = 13.sp
             ),
             color = jade.accentText,
             maxLines = 1
@@ -285,195 +365,164 @@ private fun CompactMartialSectionHeader(
 // ==================== PHẦN 1 COMPONENTS ====================
 
 @Composable
-private fun ActiveCultivationSquareSlot(
-    slotTitle: String,
-    martialType: MartialType,
-    artId: String?,
-    owned: OwnedMartialArt?,
+private fun CoreBanMenhCard(
+    state: GameState,
+    coreActive: Boolean,
     isFocused: Boolean,
-    slotHeight: Dp,
+    height: Dp,
     compact: Boolean,
-    onClickSlot: () -> Unit,
-    onUnequip: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit,
+    onUpgrade: () -> Unit
 ) {
     val jade = JadeTheme.colors
-    val def = artId?.let { GameCatalog.martialArtById(it) }
-    val hasEquipped = def != null && owned != null
-
-    val outerBorder = when {
-        hasEquipped && isFocused -> def.rarity.color
-        hasEquipped -> def.rarity.color.copy(alpha = 0.65f)
-        isFocused -> jade.borderBright
-        else -> jade.borderBright.copy(alpha = 0.35f)
+    val coreDef = remember(state.coreMartialTier) {
+        GameCatalog.coreMartialDefForTier(state.coreMartialTier)
     }
-
-    val bgBrush = if (hasEquipped) {
-        Brush.verticalGradient(listOf(jade.cardElevated, MaterialTheme.colorScheme.surface))
-    } else {
-        Brush.verticalGradient(listOf(jade.progressTrack.copy(alpha = 0.72f), MaterialTheme.colorScheme.surface))
+    val stage = GameFormulas.masteryStage(state.coreMartialMasteryXp)
+    val upgradeCost = GameCatalog.coreMartialUpgradeCost(state.coreMartialTier)
+    val canUpgradeTier = coreActive &&
+        state.coreMartialTier < GameCatalog.MAX_CORE_MARTIAL_TIER &&
+        state.totalCopper >= upgradeCost
+    val accent = if (coreActive) jade.coinGold else jade.inkMuted
+    val outerBorder = when {
+        coreActive && isFocused -> jade.coinGold
+        coreActive -> jade.coinGold.copy(alpha = 0.72f)
+        else -> jade.borderSubtle
     }
 
     Box(
-        modifier = modifier
-            .height(slotHeight)
-            .background(bgBrush, RectangleShape)
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(
+                Brush.horizontalGradient(
+                    if (coreActive) {
+                        listOf(jade.cardElevated, jade.cardBottom)
+                    } else {
+                        listOf(jade.progressTrack.copy(alpha = 0.72f), MaterialTheme.colorScheme.surface)
+                    }
+                ),
+                RectangleShape
+            )
             .ancientDoubleFrame(
                 outerColor = outerBorder,
-                innerColor = outerBorder.copy(alpha = 0.28f),
-                cornerAccentColor = if (hasEquipped) def.rarity.color else jade.accentText,
-                outerWidth = if (hasEquipped) 1.2.dp else 0.9.dp,
-                inset = 2.5.dp,
-                cornerLength = 6.dp
+                innerColor = outerBorder.copy(alpha = 0.25f),
+                cornerAccentColor = accent,
+                outerWidth = if (coreActive) 1.15.dp else 0.85.dp,
+                inset = 2.dp,
+                cornerLength = 5.dp
             )
-            .clickable(onClick = onClickSlot)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .testTag("core_ban_menh_card")
     ) {
-        if (!hasEquipped) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = if (coreActive) Icons.Filled.AutoAwesome else Icons.Filled.Lock,
+                contentDescription = "Cửu Tiêu Thập Tuyệt Quyết",
+                tint = accent,
+                modifier = Modifier.size(if (compact) 16.dp else 18.dp)
+            )
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = slotTitle,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = WuxiaDisplayFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 11.5.sp else 12.sp,
-                        lineHeight = 15.sp
-                    ),
-                    color = jade.accentText,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(if (compact) 22.dp else 25.dp)
-                        .border(1.dp, jade.borderBright.copy(alpha = 0.55f), RectangleShape)
-                        .background(jade.softSky.copy(alpha = 0.45f), RectangleShape),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = "Chọn $slotTitle",
-                        tint = jade.accentText,
-                        modifier = Modifier.size(14.dp)
+                    Text(
+                        text = coreDef.name,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = WuxiaDisplayFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 11.4.sp else 12.2.sp,
+                            lineHeight = 14.sp
+                        ),
+                        color = if (coreActive) jade.coinGold else jade.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (coreActive) {
+                        Text(
+                            text = "Bậc ${state.coreMartialTier}/9",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 8.8.sp
+                            ),
+                            color = coreDef.rarity.color,
+                            maxLines = 1
+                        )
+                    }
                 }
-                Spacer(Modifier.height(if (compact) 3.dp else 5.dp))
                 Text(
-                    text = stateCountHint(martialType),
+                    text = if (coreActive) {
+                        "${coreDef.rarity.displayName} • ${stage.label} (${stage.percentTotal}%)"
+                    } else {
+                        "Mở khóa khi đột phá Minh Kình"
+                    },
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.5.sp,
-                        lineHeight = 13.sp
+                        fontFamily = WuxiaMonoFamily,
+                        fontSize = if (compact) 8.6.sp else 9.2.sp,
+                        lineHeight = 12.sp
                     ),
-                    color = jade.inkMuted,
-                    textAlign = TextAlign.Center,
+                    color = if (coreActive) jade.accentText else jade.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        } else {
-            val stage = GameFormulas.masteryStage(owned.masteryXp)
-            val totalProgress = (owned.masteryXp / GameFormulas.MASTERY_MAX_XP).toFloat().coerceIn(0f, 1f)
 
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 8.dp, end = 5.dp, top = if (compact) 4.dp else 5.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = slotTitle,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 9.sp,
-                            lineHeight = 13.sp
+            if (coreActive) {
+                if (state.coreMartialTier < GameCatalog.MAX_CORE_MARTIAL_TIER) {
+                    Surface(
+                        color = if (canUpgradeTier) jade.coinGold.copy(alpha = 0.20f) else jade.progressTrack,
+                        shape = RectangleShape,
+                        border = BorderStroke(
+                            0.85.dp,
+                            if (canUpgradeTier) jade.coinGold else jade.borderSubtle
                         ),
-                        color = jade.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Box(
                         modifier = Modifier
-                            .size(20.dp)
-                            .background(jade.progressTrack.copy(alpha = 0.85f), RectangleShape)
-                            .border(0.8.dp, jade.borderBright.copy(alpha = 0.55f), RectangleShape)
-                            .clickable(onClick = onUnequip)
-                            .testTag("unequip_${martialType.name.lowercase()}"),
-                        contentAlignment = Alignment.Center
+                            .clickable(onClick = onUpgrade)
+                            .testTag("upgrade_core_martial_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Tháo ${def.name}",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(12.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Upgrade,
+                                contentDescription = "Tiến hóa Bản Mệnh",
+                                tint = if (canUpgradeTier) jade.coinGold else jade.inkMuted,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = GameFormulas.formatCurrencyCompact(upgradeCost),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 9.sp
+                                ),
+                                color = if (canUpgradeTier) jade.coinGold else jade.inkMuted,
+                                maxLines = 1
+                            )
+                        }
                     }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 8.dp, vertical = 1.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    RarityBadge(rarity = def.rarity)
-                    Spacer(Modifier.height(if (compact) 2.dp else 3.dp))
+                } else {
                     Text(
-                        text = def.name,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = WuxiaDisplayFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 12.sp else 12.8.sp,
-                            lineHeight = if (compact) 15.sp else 16.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(if (compact) 1.dp else 2.dp))
-                    Text(
-                        text = "${stage.label} • ${stage.percentTotal}%",
+                        text = "Cửu Phẩm Đỉnh",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 9.5.sp,
-                            lineHeight = 14.sp
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp
                         ),
-                        color = if (stage.isMastered) Color(0xFFB91C1C) else def.rarity.color,
-                        maxLines = 1
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .background(jade.progressTrack, RectangleShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(totalProgress)
-                            .fillMaxHeight()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(def.rarity.color.copy(alpha = 0.72f), def.rarity.color)
-                                ),
-                                RectangleShape
-                            )
+                        color = jade.coinGold
                     )
                 }
             }
@@ -481,8 +530,193 @@ private fun ActiveCultivationSquareSlot(
     }
 }
 
-private fun stateCountHint(type: MartialType): String =
-    if (type == MartialType.CONG_PHAP) "Chạm chọn Tâm Pháp" else "Chạm chọn Võ Kỹ"
+@Composable
+private fun CompactSlotGroupRow(
+    groupLabel: String,
+    martialType: MartialType,
+    maxSlots: Int,
+    equippedIds: List<String>,
+    ownedMartialArts: Map<String, OwnedMartialArt>,
+    focusedArtId: String?,
+    rowHeight: Dp,
+    compact: Boolean,
+    onSelectFilled: (String) -> Unit,
+    onUnequip: (String) -> Unit,
+    onClickEmpty: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Column(
+            modifier = Modifier.width(if (compact) 52.dp else 56.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = groupLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 9.sp else 9.6.sp,
+                    lineHeight = 12.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = "${equippedIds.size}/$maxSlots",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = WuxiaMonoFamily,
+                    fontSize = 8.4.sp,
+                    lineHeight = 11.sp
+                ),
+                color = jade.accentText,
+                maxLines = 1
+            )
+        }
+
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (slotIndex in 0 until maxSlots) {
+                val artId = equippedIds.getOrNull(slotIndex)
+                val def = artId?.let { GameCatalog.martialArtById(it) }
+                val owned = artId?.let { ownedMartialArts[it] }
+                val hasEquipped = def != null && owned != null
+                val isFocused = artId != null && artId == focusedArtId
+
+                CompactMartialCell(
+                    def = def,
+                    owned = owned,
+                    isFocused = isFocused,
+                    slotHeight = rowHeight,
+                    compact = compact,
+                    onClick = {
+                        if (hasEquipped && artId != null) {
+                            onSelectFilled(artId)
+                        } else {
+                            onClickEmpty()
+                        }
+                    },
+                    onLongOrEmptyAction = {
+                        if (hasEquipped && artId != null) onUnequip(artId) else onClickEmpty()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("slot_${martialType.name.lowercase()}_$slotIndex")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactMartialCell(
+    def: MartialArtDef?,
+    owned: OwnedMartialArt?,
+    isFocused: Boolean,
+    slotHeight: Dp,
+    compact: Boolean,
+    onClick: () -> Unit,
+    onLongOrEmptyAction: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val hasEquipped = def != null && owned != null
+    val borderColor = when {
+        hasEquipped && isFocused -> def.rarity.color
+        hasEquipped -> def.rarity.color.copy(alpha = 0.65f)
+        else -> jade.borderBright.copy(alpha = 0.30f)
+    }
+
+    Box(
+        modifier = modifier
+            .height(slotHeight)
+            .background(
+                if (hasEquipped) jade.cardElevated else jade.progressTrack.copy(alpha = 0.58f),
+                RectangleShape
+            )
+            .border(
+                width = if (hasEquipped && isFocused) 1.25.dp else 0.85.dp,
+                color = borderColor,
+                shape = RectangleShape
+            )
+            .clickable(onClick = onClick)
+    ) {
+        if (!hasEquipped) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Chọn bí tịch",
+                    tint = jade.inkMuted.copy(alpha = 0.78f),
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+        } else {
+            val stage = GameFormulas.masteryStage(owned.masteryXp)
+            val totalProgress = (owned.masteryXp / GameFormulas.MASTERY_MAX_XP).toFloat().coerceIn(0f, 1f)
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(start = 4.dp, end = 2.dp, top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = def.name,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 8.4.sp else 9.sp,
+                            lineHeight = 11.sp
+                        ),
+                        color = def.rarity.color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clickable(onClick = onLongOrEmptyAction)
+                            .testTag("unequip_${def.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Tháo ${def.name}",
+                            tint = jade.inkMuted,
+                            modifier = Modifier.size(10.dp)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(jade.progressTrack, RectangleShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(totalProgress)
+                            .fillMaxHeight()
+                            .background(def.rarity.color, RectangleShape)
+                    )
+                }
+            }
+        }
+    }
+}
 
 // ==================== PHẦN 2: ĐÀI THAM NGỘ ====================
 
@@ -490,22 +724,44 @@ private fun stateCountHint(type: MartialType): String =
 private fun InsightPavilionCard(
     state: GameState,
     stats: ComputedStats,
-    selectedTab: MartialType,
+    coreActive: Boolean,
+    selectedTab: InsightTab,
+    focusedArtId: String?,
     compact: Boolean,
-    onSelectTab: (MartialType) -> Unit,
+    ultraCompact: Boolean,
+    onSelectTab: (InsightTab) -> Unit,
+    onSelectFocusedArt: (String) -> Unit,
     onOpenPicker: () -> Unit,
     onThamNgo: (String) -> Unit,
     onGoToManualShop: () -> Unit
 ) {
     val jade = JadeTheme.colors
-    val equippedId = if (selectedTab == MartialType.CONG_PHAP) {
-        state.equippedCongPhapIds.firstOrNull()
-    } else {
-        state.equippedVoKyIds.firstOrNull()
+    val tabEquippedIds = remember(state, selectedTab) {
+        when (selectedTab) {
+            InsightTab.BAN_MENH -> if (coreActive) listOf(GameCatalog.CORE_MARTIAL_ID) else emptyList()
+            InsightTab.CONG_PHAP -> state.equippedCongPhapIds
+            InsightTab.VO_KY -> state.equippedVoKyIds
+            InsightTab.BI_THUAT -> state.equippedBiThuatIds
+        }
     }
-    val def = equippedId?.let { GameCatalog.martialArtById(it) }
-    val owned = equippedId?.let { state.ownedMartialArts[it] }
-    val innerSpacing = if (compact) 3.5.dp else 5.5.dp
+
+    val activeId = when {
+        selectedTab == InsightTab.BAN_MENH -> if (coreActive) GameCatalog.CORE_MARTIAL_ID else null
+        focusedArtId != null && focusedArtId in tabEquippedIds -> focusedArtId
+        else -> tabEquippedIds.firstOrNull()
+    }
+
+    val def: MartialArtDef? = when (activeId) {
+        null -> null
+        GameCatalog.CORE_MARTIAL_ID -> GameCatalog.coreMartialDefForTier(state.coreMartialTier)
+        else -> GameCatalog.martialArtById(activeId)
+    }
+    val owned: OwnedMartialArt? = when (activeId) {
+        null -> null
+        GameCatalog.CORE_MARTIAL_ID -> OwnedMartialArt(GameCatalog.CORE_MARTIAL_ID, state.coreMartialMasteryXp)
+        else -> state.ownedMartialArts[activeId]
+    }
+    val innerSpacing = if (ultraCompact) 2.5.dp else if (compact) 3.5.dp else 4.5.dp
 
     Box(
         modifier = Modifier
@@ -522,32 +778,64 @@ private fun InsightPavilionCard(
                 inset = 2.5.dp,
                 cornerLength = 6.dp
             )
-            .padding(horizontal = 10.dp, vertical = if (compact) 5.dp else 7.5.dp)
+            .padding(horizontal = 10.dp, vertical = if (ultraCompact) 4.dp else if (compact) 5.dp else 6.5.dp)
             .testTag("insight_pavilion")
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(innerSpacing)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                InsightSwitchTab(
-                    label = "Tâm Pháp",
-                    selected = selectedTab == MartialType.CONG_PHAP,
-                    compact = compact,
-                    onClick = { onSelectTab(MartialType.CONG_PHAP) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("insight_tab_tam_phap")
-                )
-                InsightSwitchTab(
-                    label = "Võ Kỹ",
-                    selected = selectedTab == MartialType.VO_KY,
-                    compact = compact,
-                    onClick = { onSelectTab(MartialType.VO_KY) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("insight_tab_vo_ky")
-                )
+                InsightTab.entries.forEach { tab ->
+                    InsightSwitchTab(
+                        label = tab.label,
+                        selected = selectedTab == tab,
+                        compact = compact,
+                        onClick = { onSelectTab(tab) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("insight_tab_${tab.name.lowercase()}")
+                    )
+                }
+            }
+
+            if (tabEquippedIds.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    tabEquippedIds.forEach { id ->
+                        val itemDef = GameCatalog.martialArtById(id) ?: return@forEach
+                        val isSel = id == activeId
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(
+                                    if (isSel) jade.softSky.copy(alpha = 0.75f) else jade.progressTrack.copy(alpha = 0.6f),
+                                    RectangleShape
+                                )
+                                .border(
+                                    0.7.dp,
+                                    if (isSel) itemDef.rarity.color else jade.borderSubtle,
+                                    RectangleShape
+                                )
+                                .clickable { onSelectFocusedArt(id) }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = itemDef.name,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.8.sp,
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
+                                ),
+                                color = if (isSel) itemDef.rarity.color else jade.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
 
             if (def == null || owned == null) {
@@ -556,68 +844,79 @@ private fun InsightPavilionCard(
                         .fillMaxWidth()
                         .background(jade.progressTrack.copy(alpha = 0.55f), RectangleShape)
                         .border(0.8.dp, jade.borderSubtle, RectangleShape)
-                        .padding(horizontal = 12.dp, vertical = if (compact) 10.dp else 14.dp),
+                        .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 11.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.MenuBook,
                         contentDescription = null,
                         tint = jade.inkMuted,
-                        modifier = Modifier.size(if (compact) 22.dp else 24.dp)
+                        modifier = Modifier.size(if (compact) 20.dp else 22.dp)
                     )
                     Text(
-                        text = "Chưa gắn ${selectedTab.displayName} Chủ Tu",
+                        text = if (selectedTab == InsightTab.BAN_MENH) {
+                            "Chưa khai mở Cửu Tiêu Thập Tuyệt Quyết"
+                        } else {
+                            "Chưa gắn ${selectedTab.label} vào ô chủ tu"
+                        },
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontFamily = WuxiaDisplayFamily,
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 18.sp
+                            lineHeight = 17.sp
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Chọn một cuốn ${selectedTab.displayName} để tham ngộ, đẩy nhanh đột phá thuần thục.",
+                        text = if (selectedTab == InsightTab.BAN_MENH) {
+                            "Cần đột phá cảnh giới Minh Kình để đánh thức Công Pháp Bản Mệnh."
+                        } else {
+                            "Chọn bí tịch ${selectedTab.label} đã mua để tham ngộ & luyện lên Tầng 10 Viên Mãn."
+                        },
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
                         ),
                         color = jade.inkMuted,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        JadeGlowButton(
-                            text = "Chọn Bí Tịch",
-                            onClick = onOpenPicker,
-                            minHeight = 42.dp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 42.dp)
-                                .border(0.9.dp, jade.borderBright, RectangleShape)
-                                .clickable(onClick = onGoToManualShop)
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
+                    if (selectedTab != InsightTab.BAN_MENH) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Tàng Thư Các",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = jade.accentText,
-                                maxLines = 1
+                            JadeGlowButton(
+                                text = "Chọn Bí Tịch",
+                                onClick = onOpenPicker,
+                                minHeight = 40.dp,
+                                modifier = Modifier.weight(1f)
                             )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 40.dp)
+                                    .border(0.9.dp, jade.borderBright, RectangleShape)
+                                    .clickable(onClick = onGoToManualShop)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Tàng Thư Các",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = jade.accentText,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
             } else {
                 val stage = GameFormulas.masteryStage(owned.masteryXp)
                 val cost = GameCatalog.thamNgoCost(def.rarity)
-                val xpPerClick = GameCatalog.THAM_NGO_BASE_XP * (1.0 + stats.total.comprehension * 0.015)
+                val xpPerClick = GameCatalog.THAM_NGO_BASE_XP * (1.0 + stats.total.ngoTinh * 0.015)
                 val canAfford = state.totalCopper >= cost
 
                 Row(
@@ -631,19 +930,18 @@ private fun InsightPavilionCard(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = WuxiaDisplayFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = if (compact) 14.sp else 15.sp,
-                                lineHeight = 19.sp
+                                fontSize = if (compact) 13.5.sp else 14.5.sp,
+                                lineHeight = 17.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(1.dp))
                         Text(
                             text = def.description,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = if (compact) 10.8.sp else 11.5.sp,
-                                lineHeight = 15.sp
+                                fontSize = if (compact) 10.4.sp else 11.sp,
+                                lineHeight = 14.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -659,14 +957,14 @@ private fun InsightPavilionCard(
                         .fillMaxWidth()
                         .background(jade.softSky.copy(alpha = 0.45f), RectangleShape)
                         .border(0.7.dp, jade.borderBright.copy(alpha = 0.35f), RectangleShape)
-                        .padding(horizontal = 8.dp, vertical = if (compact) 3.5.dp else 4.5.dp)
+                        .padding(horizontal = 7.dp, vertical = if (compact) 3.dp else 4.dp)
                 ) {
                     Text(
                         text = "Thuộc tính: ${buildStatSummary(def.statBonus, def.baseCycleYield, def.hpRegenBonus, def.staminaRegenBonus)}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
-                            fontSize = if (compact) 9.8.sp else 10.2.sp,
-                            lineHeight = 14.sp
+                            fontSize = if (compact) 9.4.sp else 10.sp,
+                            lineHeight = 13.sp
                         ),
                         color = jade.accentText,
                         maxLines = 1,
@@ -679,15 +977,15 @@ private fun InsightPavilionCard(
                         .fillMaxWidth()
                         .background(jade.progressTrack.copy(alpha = 0.65f), RectangleShape)
                         .border(0.7.dp, jade.borderSubtle, RectangleShape)
-                        .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 5.dp),
+                        .padding(horizontal = 8.dp, vertical = if (compact) 3.dp else 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Mốc kế tiếp:",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (compact) 10.5.sp else 11.sp,
-                            lineHeight = 15.sp
+                            fontSize = if (compact) 10.sp else 10.5.sp,
+                            lineHeight = 14.sp
                         ),
                         color = jade.inkMuted
                     )
@@ -695,15 +993,17 @@ private fun InsightPavilionCard(
                         text = if (stage.nextStageLabel != null) {
                             "${stage.label} ➔ ${stage.nextStageLabel}"
                         } else {
-                            "Viên Mãn (100%)"
+                            "Tầng 10 • Thập Tuyệt Viên Mãn"
                         },
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = WuxiaDisplayFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 11.5.sp else 12.5.sp,
-                            lineHeight = 16.sp
+                            fontSize = if (compact) 10.8.sp else 11.8.sp,
+                            lineHeight = 15.sp
                         ),
-                        color = if (stage.isMastered) Color(0xFFB91C1C) else jade.accentText
+                        color = if (stage.isMastered) Color(0xFFB91C1C) else jade.accentText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -712,7 +1012,7 @@ private fun InsightPavilionCard(
                     accentColor = def.rarity.color,
                     stageLabel = "${stage.label} (${stage.percentTotal}%)",
                     valueLabel = "${GameFormulas.formatDecimal(owned.masteryXp, 0)} / 1000",
-                    height = if (compact) 16.dp else 19.dp
+                    height = if (ultraCompact) 15.dp else if (compact) 16.dp else 18.dp
                 )
 
                 JadeGlowButton(
@@ -726,7 +1026,7 @@ private fun InsightPavilionCard(
                     enabled = !stage.isMastered && canAfford,
                     clickableWhenDimmed = !stage.isMastered,
                     onClick = { onThamNgo(def.id) },
-                    minHeight = 48.dp,
+                    minHeight = if (ultraCompact) 42.dp else 46.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("tham_ngo_button")
@@ -747,13 +1047,13 @@ private fun InsightSwitchTab(
     val jade = JadeTheme.colors
     Box(
         modifier = modifier
-            .height(if (compact) 25.dp else 29.dp)
+            .height(if (compact) 23.dp else 26.dp)
             .background(
                 color = if (selected) jade.glowStart.copy(alpha = 0.22f) else jade.progressTrack.copy(alpha = 0.65f),
                 shape = RectangleShape
             )
             .border(
-                width = if (selected) 1.2.dp else 0.8.dp,
+                width = if (selected) 1.15.dp else 0.75.dp,
                 color = if (selected) jade.glowEnd else jade.borderBright.copy(alpha = 0.30f),
                 shape = RectangleShape
             )
@@ -765,16 +1065,17 @@ private fun InsightSwitchTab(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = WuxiaDisplayFamily,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                fontSize = if (compact) 12.sp else 12.5.sp,
-                lineHeight = 16.sp
+                fontSize = if (compact) 10.2.sp else 11.sp,
+                lineHeight = 14.sp
             ),
             color = if (selected) jade.accentText else jade.inkMuted,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-// ==================== PHẦN 3: THẺ TỔNG TRUYỀN THỪA (BẤM MỞ POPUP) ====================
+// ==================== PHẦN 3: THẺ TỔNG TRUYỀN THỪA ====================
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -808,10 +1109,9 @@ private fun PermanentAttributesSummaryBar(
                 contentDescription = "Tổng thuộc tính vĩnh viễn, ${summary.completedSetIds.size} trên ${GameCatalog.martialSets.size} bộ đủ. Chạm để xem chi tiết các bộ võ học."
             }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = if (compact) 5.dp else 7.dp)
+            .padding(horizontal = 10.dp, vertical = if (compact) 4.dp else 6.dp)
             .testTag("permanent_stats_summary_bar")
     ) {
-        // Outer Row centers the right progress badge vertically across the ENTIRE card
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -819,15 +1119,15 @@ private fun PermanentAttributesSummaryBar(
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp)
             ) {
                 Text(
                     text = "Tổng Thuộc Tính Vĩnh Viễn",
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontFamily = WuxiaDisplayFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 12.sp else 12.8.sp,
-                        lineHeight = 16.sp
+                        fontSize = if (compact) 11.4.sp else 12.2.sp,
+                        lineHeight = 15.sp
                     ),
                     color = if (hasAnyBonus) jade.coinGold else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -836,10 +1136,10 @@ private fun PermanentAttributesSummaryBar(
 
                 if (!hasAnyBonus || badges.isEmpty()) {
                     Text(
-                        text = "Chưa có bí tịch Viên Mãn. Chạm để xem Bộ Võ Học.",
+                        text = "Luyện lên Tầng 10 Viên Mãn để khắc cốt thuộc tính.",
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = if (compact) 10.5.sp else 11.sp,
-                            lineHeight = 14.5.sp
+                            fontSize = if (compact) 10.sp else 10.5.sp,
+                            lineHeight = 14.sp
                         ),
                         color = jade.inkMuted,
                         maxLines = 1,
@@ -849,22 +1149,22 @@ private fun PermanentAttributesSummaryBar(
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.5.dp)
                     ) {
                         badges.forEach { badgeText ->
                             Box(
                                 modifier = Modifier
                                     .background(jade.softSky.copy(alpha = 0.65f), RectangleShape)
                                     .border(0.7.dp, jade.borderBright.copy(alpha = 0.50f), RectangleShape)
-                                    .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Text(
                                     text = badgeText,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = WuxiaMonoFamily,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = if (compact) 8.8.sp else 9.3.sp,
-                                        lineHeight = 13.sp
+                                        fontSize = if (compact) 8.4.sp else 9.sp,
+                                        lineHeight = 12.sp
                                     ),
                                     color = jade.accentText,
                                     maxLines = 1,
@@ -876,7 +1176,6 @@ private fun PermanentAttributesSummaryBar(
                 }
             }
 
-            // Vertically centered right badge + chevron
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -923,11 +1222,11 @@ fun buildStatSummary(
 ): String {
     val parts = mutableListOf<String>()
     if (cycleYield != null) parts += "Chu thiên +${GameFormulas.formatDecimal(cycleYield, 1)}"
-    if (stats.strength > 0) parts += "SM +${stats.strength}"
-    if (stats.vitality > 0) parts += "TC +${stats.vitality}"
-    if (stats.agility > 0) parts += "TP +${stats.agility}"
-    if (stats.spirit > 0) parts += "TT +${stats.spirit}"
-    if (stats.comprehension > 0) parts += "NT +${stats.comprehension}"
+    if (stats.lucDao > 0) parts += "LĐ +${stats.lucDao}"
+    if (stats.thePhach > 0) parts += "TPh +${stats.thePhach}"
+    if (stats.thanPhap > 0) parts += "TP +${stats.thanPhap}"
+    if (stats.canCo > 0) parts += "CC +${stats.canCo}"
+    if (stats.ngoTinh > 0) parts += "NT +${stats.ngoTinh}"
     if (maxHp > 0) parts += "HP +${maxHp.toInt()}"
     if (maxStam > 0) parts += "TL +${maxStam.toInt()}"
     if (hpRegen > 0) parts += "Hồi HP +${GameFormulas.formatDecimal(hpRegen, 2)}/s"
