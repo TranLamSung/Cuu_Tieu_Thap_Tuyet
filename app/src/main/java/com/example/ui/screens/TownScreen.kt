@@ -1063,72 +1063,40 @@ private fun StickyBuildingControlsBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(jade.headerSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                JadeCard(
-                    highlighted = pending > 0L,
-                    borderColor = jade.coinGold.copy(alpha = 0.7f),
-                    contentPadding = PaddingValues(12.dp)
+                Surface(
+                    color = if (pending > 0L) jade.coinGold.copy(alpha = if (jade.isDark) 0.18f else 0.14f) else jade.cardElevated,
+                    shape = RectangleShape,
+                    border = BorderStroke(
+                        1.dp,
+                        if (pending > 0L) jade.coinGold else jade.borderBright.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .clickable(enabled = pending > 0L) { onCollectBusinessIncome() }
+                        .testTag("collect_estate_income")
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Tổng thu nhập",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            CurrencyAmountIconDisplay(
-                                totalCopper = stats.passiveIncomePerSecCopper,
-                                textColor = jade.statusSuccess,
-                                showPerSecSuffix = true
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Surface(
-                            color = if (pending > 0L) jade.coinGold.copy(alpha = if (jade.isDark) 0.18f else 0.14f) else jade.cardElevated,
-                            shape = RectangleShape,
-                            border = BorderStroke(
-                                1.dp,
-                                if (pending > 0L) jade.coinGold else jade.borderBright.copy(alpha = 0.35f)
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clickable(enabled = pending > 0L) { onCollectBusinessIncome() }
-                                .testTag("collect_estate_income")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                horizontalAlignment = Alignment.End
-                            ) {
-                                Text(
-                                    text = "Chờ Thu",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (pending > 0L) jade.coinGold else jade.inkMuted
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                CurrencyAmountIconDisplay(
-                                    totalCopper = pending,
-                                    textColor = if (pending > 0L) jade.coinGold else jade.inkMuted,
-                                    showPerSecSuffix = false
-                                )
-                            }
-                        }
+                        Text(
+                            text = "Chờ Thu",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (pending > 0L) jade.coinGold else jade.inkMuted
+                        )
+                        CurrencyAmountIconDisplay(
+                            totalCopper = pending,
+                            textColor = if (pending > 0L) jade.coinGold else jade.inkMuted,
+                            showPerSecSuffix = false
+                        )
                     }
                 }
-
-                AncientDropdownSelector(
-                    prefix = "Phân Loại",
-                    selectedLabel = estateFilter.label,
-                    options = EstateRealmFilter.entries.map { it to it.label },
-                    onSelect = onSelectEstateFilter,
-                    testTag = "estate_filter_dropdown"
-                )
             }
             StickyBottomDivider()
         }
