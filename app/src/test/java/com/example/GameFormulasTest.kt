@@ -592,8 +592,8 @@ class GameFormulasTest {
         // Job completed: grants wage + corresponding root stat + profession XP (NO rep/consumables/seeds)
         if (240.0 >= firstJob.durationSeconds) {
             assertEquals(null, caughtUp.activeJob)
-            assertEquals(500L + firstJob.rewardCopper, caughtUp.totalCopper)
-            assertEquals(state.baseStats.lucDao + 0.01, caughtUp.baseStats.lucDao, 0.0001)
+            assertEquals(500L + 1L, caughtUp.totalCopper)
+            assertEquals(state.baseStats.lucDao + 0.1, caughtUp.baseStats.lucDao, 0.0001)
             assertEquals(1.0, caughtUp.professions[firstJob.id]?.xp ?: 0.0, 0.0001)
             assertEquals(state.reputation, caughtUp.reputation)
             assertEquals(state.consumables, caughtUp.consumables)
@@ -952,21 +952,21 @@ class GameFormulasTest {
         val lucDaoJob = GameCatalog.jobById("job_luc_dao")!!
         for (lvl in 1..10) {
             assertEquals(10.0 * lvl, GameFormulas.professionRequiredXp(1, lvl), 0.0001)
-            assertEquals(0.01 * lvl, GameFormulas.professionStatGain(1, lvl), 0.0001)
+            assertEquals(0.1 * lvl, GameFormulas.professionStatGain(1, lvl), 0.0001)
             assertEquals(100.0 * lvl, GameFormulas.professionRequiredXp(2, lvl), 0.0001)
-            assertEquals(0.165 * lvl, GameFormulas.professionStatGain(2, lvl), 0.0001)
+            assertEquals(1.65 * lvl, GameFormulas.professionStatGain(2, lvl), 0.0001)
         }
         assertEquals(1.0, GameFormulas.professionXpGain(1), 0.0001)
         assertEquals(10.0, GameFormulas.professionXpGain(2), 0.0001)
 
-        // Lv 1 completion at Phàm Trần: +0.01 Lực Đạo, +1 EXP, +180 Đồng
+        // Lv 1 completion at Phàm Trần: +0.1 Lực Đạo, +1 EXP, +1 Đồng
         val baseState = GameState(
             baseStats = StatBlock(0.4, 0.4, 0.4, 0.4, 0.4),
             totalCopper = 100L
         )
         val res1 = GameFormulas.applyProfessionCompletion(baseState, lucDaoJob)
-        assertEquals(180L, res1.earnedCopper)
-        assertEquals(0.41, res1.nextBaseStats.lucDao, 0.0001)
+        assertEquals(1L, res1.earnedCopper)
+        assertEquals(0.5, res1.nextBaseStats.lucDao, 0.0001)
         assertEquals(1, res1.nextProfessions[lucDaoJob.id]?.tier)
         assertEquals(1, res1.nextProfessions[lucDaoJob.id]?.level)
         assertEquals(1.0, res1.nextProfessions[lucDaoJob.id]?.xp ?: 0.0, 0.0001)
@@ -996,7 +996,8 @@ class GameFormulasTest {
 
         val tier2Res = GameFormulas.applyProfessionCompletion(btResult.first, lucDaoJob)
         assertEquals(10.0, tier2Res.xpGain, 0.0001)
-        assertEquals(0.165, tier2Res.addedStat, 0.0001)
+        assertEquals(1.65, tier2Res.addedStat, 0.0001)
+        assertTrue(tier2Res.earnedCopper > GameFormulas.professionRewardCopper(lucDaoJob, 1, 10))
     }
 
     @Test

@@ -14,13 +14,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,8 +32,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.HomeWork
@@ -37,6 +43,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,12 +55,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,12 +70,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -82,16 +93,19 @@ import com.example.model.RealmResourceType
 import com.example.model.SubRealm
 import com.example.ui.components.ActionQiIcon
 import com.example.ui.components.BreakthroughSealIcon
-import com.example.ui.components.JadeGlowButton
 import com.example.ui.components.RegionSealDiamond
+import com.example.ui.components.ScrollRollerRod
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.formatClassicalRealmTitle
+import com.example.ui.components.pressScale
 import com.example.ui.components.primaryCultivationActionLabel
 import com.example.ui.theme.InternalForceStart
+import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.QiBloodEnd
 import com.example.ui.theme.QiBloodStart
 import com.example.ui.theme.TransformForceStart
+import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
 import com.example.viewmodel.FloatingGain
 import kotlinx.coroutines.launch
@@ -101,10 +115,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Tab 3 [Tiểu Viện] — Classical sharp-square Wuxia scroll layout:
- * - Expansive `weight(1f)` double-bordered courtyard scroll frame with circular Chu Thiên ring.
- * - Top Row (3 Courtyard stations): Bếp Lửa Nấu Ăn | Giường Nghỉ Ngơi | Bồ Đoàn Hành Công
- * - Bottom Row: Full-width Đột Phá (hỗ trợ cả nhánh Cửu Cực - Thập Tuyệt ở Đỉnh Phong)
+ * Tab 3 [Tiểu Viện] — Thủy Mặc Cổ Phong & Giấy Tuyên Chỉ (vừa khít 1 màn hình, không cuộn dọc):
+ * 1. Khung Thiền Định & Tích Lũy Trung Tâm: Vòng Bát Quái Chu Thiên đỏ chu sa quanh bồ đoàn thiền định,
+ *    nhãn trạng thái đuôi én bên trái, nút nâng cấp Tiểu Viện vàng đồng bên phải, tên cảnh giới Serif đỏ.
+ * 2. Hàng 3 nút chức năng Tiểu Viện: Bếp Lửa (Vàng đồng) | Giường Nghỉ (Xanh tùng) | Đang Ngồi / Rèn Luyện.
+ * 3. Thanh Đột Phá dạng cuộn trục ngang phía trên Bottom Nav.
  */
 @Composable
 fun HomeScreen(
@@ -132,7 +147,6 @@ fun HomeScreen(
         GameFormulas.thapTuyetBreakthroughPreview(state)
     } else null
 
-    // Resolve active cultivation technique name + mastery stage in parentheses
     val hungIds = GameFormulas.normalizedHungManualIds(state)
     val mainArtId = hungIds.firstOrNull { it != GameCatalog.CORE_MARTIAL_ID }
         ?: state.ownedMartialArts.keys.firstOrNull()
@@ -164,14 +178,24 @@ fun HomeScreen(
         R.drawable.img_cultivator_ink_light_1796694716548
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val availH = if (maxHeight != Dp.Infinity) maxHeight else 540.dp
+        val isUltraTight = availH < 465.dp
+        val isTight = availH < 535.dp
+        val vertPad = if (isUltraTight) 4.dp else 7.dp
+        val sectionGap = if (isUltraTight) 6.dp else if (isTight) 7.dp else 9.dp
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+                .widthIn(max = 580.dp)
+                .padding(horizontal = 12.dp, vertical = vertPad),
+            verticalArrangement = Arrangement.spacedBy(sectionGap)
         ) {
-            // 1. Centerpiece Classical Scroll Stage with Circular Chu Thiên Progress Ring
+            // ==================== 1. KHUNG THIỀN ĐỊNH & TÍCH LŨY TRUNG TÂM ====================
             CultivatorRingStage(
                 state = state,
                 resType = resType,
@@ -181,142 +205,151 @@ fun HomeScreen(
                 techniqueLine = techniqueLine,
                 cultivatorDrawable = cultivatorDrawable,
                 floatingGains = floatingGains,
+                compact = isTight,
                 onEstateClick = { showEstateDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             )
 
-            // 2. Sharp Square Classical Action Buttons docked right above Bottom Nav
+            // ==================== 2. HÀNG 3 NÚT CHỨC NĂNG TIỂU VIỆN ====================
             val hitQiCap = state.majorRealm == MajorRealm.PHAM_TRAN &&
                 state.cultivationProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
             val isRestingBed = state.courtyardActivity == CourtyardActivity.RESTING_ON_BED
             val isMeditatingMat = state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Top Row: 3 Courtyard stations (Bếp Lửa | Giường Nghỉ | Bồ Đoàn)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    // 1. Bếp Lửa Nấu Ăn
-                    val canCookAny = !state.isDeceased && GameCatalog.cookingRecipes.any { r ->
-                        state.estateLevel >= r.minEstateLevel &&
-                            r.ingredients.all { (id, qty) -> (state.rawIngredients[id] ?: 0) >= qty }
-                    }
-                    JadeGlowButton(
-                        text = "Bếp Lửa",
-                        subtitle = if (canCookAny) "Sẵn sàng" else "Nấu ăn",
-                        iconContent = { tint ->
-                            Icon(
-                                imageVector = Icons.Filled.LocalFireDepartment,
-                                contentDescription = "Bếp Lửa Nấu Ăn",
-                                tint = tint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        enabled = !state.isDeceased,
-                        accentStart = if (state.isStarving) jade.statusDanger else Color(0xFFD97706),
-                        accentEnd = Color(0xFFF59E0B),
-                        onClick = { showKitchenDialog = true },
-                        minHeight = 54.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("kitchen_fire_button")
-                    )
+            val canCookAny = !state.isDeceased && GameCatalog.cookingRecipes.any { r ->
+                state.estateLevel >= r.minEstateLevel &&
+                    r.ingredients.all { (id, qty) -> (state.rawIngredients[id] ?: 0) >= qty }
+            }
+            val bedMult = GameFormulas.bedRestHpMultiplier(state.estateLevel)
+            val matLabel = when {
+                state.isDeceased -> "Tọa Hóa"
+                isMeditatingMat -> "Đang Ngồi"
+                state.majorRealm == MajorRealm.PHAM_TRAN && state.hasJoinedSect && !state.hasCompletedKhaiMach -> "Luyện Thể"
+                else -> primaryCultivationActionLabel(state.majorRealm)
+            }
+            val matSubtitle = when {
+                !state.hasJoinedSect -> "Cần nhập môn"
+                isMeditatingMat -> "Chạm dừng"
+                hitQiCap -> "Đạt 999"
+                else -> "Chạm hành công"
+            }
 
-                    // 2. Giường Nghỉ Ngơi
-                    val bedMult = GameFormulas.bedRestHpMultiplier(state.estateLevel)
-                    JadeGlowButton(
-                        text = if (isRestingBed) "Đang Nghỉ" else "Giường Nghỉ",
-                        subtitle = "Hồi x${GameFormulas.formatDecimal(bedMult, 1)}",
-                        iconContent = { tint ->
-                            Icon(
-                                imageVector = Icons.Filled.Bed,
-                                contentDescription = "Giường Nghỉ Ngơi",
-                                tint = tint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        enabled = !state.isDeceased,
-                        accentStart = if (isRestingBed) jade.staminaStart else jade.glowStart,
-                        accentEnd = if (isRestingBed) jade.staminaEnd else jade.glowEnd,
-                        onClick = onToggleBedRest,
-                        minHeight = 54.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("bed_rest_button")
-                    )
-
-                    // 3. Bồ Đoàn Hành Công
-                    val matLabel = when {
-                        state.isDeceased -> "Tọa Hóa"
-                        isMeditatingMat -> "Đang Ngồi"
-                        state.majorRealm == MajorRealm.PHAM_TRAN && state.hasJoinedSect && !state.hasCompletedKhaiMach -> "Luyện Thể"
-                        else -> primaryCultivationActionLabel(state.majorRealm)
-                    }
-                    val matSubtitle = when {
-                        !state.hasJoinedSect -> "Cần nhập môn"
-                        isMeditatingMat -> "Chạm dừng"
-                        hitQiCap -> "Đạt 999"
-                        else -> "Chu Thiên"
-                    }
-                    JadeGlowButton(
-                        text = matLabel,
-                        subtitle = matSubtitle,
-                        iconContent = { tint ->
-                            ActionQiIcon(
-                                majorRealm = state.majorRealm,
-                                tint = tint,
-                                size = 16.dp
-                            )
-                        },
-                        enabled = !state.isDeceased && state.hasJoinedSect && !hitQiCap,
-                        clickableWhenDimmed = !state.isDeceased,
-                        accentStart = if (isMeditatingMat) jade.glowStart else jade.accentText.copy(alpha = 0.85f),
-                        accentEnd = jade.glowEnd,
-                        onClick = onToggleMeditationMat,
-                        minHeight = 54.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("cultivate_button")
-                    )
-                }
-
-                // Bottom Row: Full-width [Đột Phá] button (hỗ trợ cả Chuẩn & Thập Tuyệt)
-                val isReadyBreakthrough = !state.isDeceased &&
-                    ((preview.canBreakthrough && !state.isPeakPartOne) || (thapTuyetPreview?.canBreakthrough == true))
-                JadeGlowButton(
-                    text = when {
-                        state.isDeceased -> "Đã Tọa Hóa"
-                        thapTuyetPreview?.canBreakthrough == true -> "Đột Phá • Thập Tuyệt"
-                        state.isPeakPartOne -> "Viên Mãn"
-                        else -> stringResource(R.string.action_breakthrough)
-                    },
-                    subtitle = when {
-                        state.isDeceased -> "Thọ nguyên đã cạn"
-                        isReadyBreakthrough || state.isPeakPartOne -> null
-                        !state.hasJoinedSect -> "Rèn 10/10 Căn Cốt • Nộp 10 Bạc vào Võ Quán"
-                        isLocked -> "Luyện Bát Đoạn Cẩm Tầng 10 & Khai Mạch"
-                        else -> "${GameFormulas.formatResourceAmount(resType, preview.currentAmount)}/${GameFormulas.formatDecimal(preview.requiredAmount, 0)} • Chạm xem điều kiện"
-                    },
-                    iconContent = if (isReadyBreakthrough || state.isPeakPartOne) {
-                        null
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                // Nút 1: Bếp Lửa (Vàng đồng cổ)
+                CourtyardStationCardButton(
+                    title = "Bếp Lửa",
+                    subtitle = if (canCookAny) "Sẵn sàng" else "Nấu ăn",
+                    style = if (state.isStarving) {
+                        CourtyardStationStyle.CINNABAR_ALERT
                     } else {
-                        { tint -> BreakthroughSealIcon(tint = tint, size = 16.dp) }
+                        CourtyardStationStyle.BRASS_GOLD
                     },
-                    enabled = !state.isDeceased && (isReadyBreakthrough || state.isPeakPartOne),
-                    clickableWhenDimmed = true,
-                    accentStart = jade.goldBtnStart,
-                    accentEnd = jade.goldBtnEnd,
-                    contentColorOverride = jade.goldBtnText,
-                    onClick = onBreakthroughClick,
-                    minHeight = 52.dp,
+                    isHighlighted = canCookAny || state.isStarving,
+                    enabled = !state.isDeceased,
+                    compact = isTight,
+                    icon = { tint ->
+                        Icon(
+                            imageVector = Icons.Filled.LocalFireDepartment,
+                            contentDescription = "Bếp Lửa Nấu Ăn",
+                            tint = tint,
+                            modifier = Modifier.size(if (isTight) 17.dp else 19.dp)
+                        )
+                    },
+                    onClick = { showKitchenDialog = true },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("breakthrough_button")
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag("kitchen_fire_button")
+                )
+
+                // Nút 2: Giường Nghỉ (Xanh ngọc bích trầm)
+                CourtyardStationCardButton(
+                    title = if (isRestingBed) "Đang Nghỉ" else "Giường Nghỉ",
+                    subtitle = "Hồi x${GameFormulas.formatDecimal(bedMult, 1)}",
+                    style = CourtyardStationStyle.PINE_JADE,
+                    isHighlighted = isRestingBed,
+                    enabled = !state.isDeceased,
+                    compact = isTight,
+                    icon = { tint ->
+                        Icon(
+                            imageVector = Icons.Filled.Bed,
+                            contentDescription = "Giường Nghỉ Ngơi",
+                            tint = tint,
+                            modifier = Modifier.size(if (isTight) 17.dp else 19.dp)
+                        )
+                    },
+                    onClick = onToggleBedRest,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag("bed_rest_button")
+                )
+
+                // Nút 3: Đang Ngồi / Rèn Luyện (Giấy sáng viền xanh tùng khi đang thiền, giấy trầm khi dừng)
+                CourtyardStationCardButton(
+                    title = matLabel,
+                    subtitle = matSubtitle,
+                    style = if (isMeditatingMat) {
+                        CourtyardStationStyle.IVORY_JADE_ACTIVE
+                    } else {
+                        CourtyardStationStyle.STONE_PAUSED
+                    },
+                    isHighlighted = isMeditatingMat,
+                    enabled = !state.isDeceased,
+                    dimmed = !state.hasJoinedSect || hitQiCap || state.isDeceased,
+                    compact = isTight,
+                    icon = { tint ->
+                        ActionQiIcon(
+                            majorRealm = state.majorRealm,
+                            tint = tint,
+                            size = if (isTight) 17.dp else 19.dp
+                        )
+                    },
+                    onClick = onToggleMeditationMat,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag("cultivate_button")
                 )
             }
+
+            // ==================== 3. THANH ĐỘT PHÁ (CUỘN TRỤC NGANG) ====================
+            val isReadyBreakthrough = !state.isDeceased &&
+                ((preview.canBreakthrough && !state.isPeakPartOne) || (thapTuyetPreview?.canBreakthrough == true))
+            val breakthroughTitle = when {
+                state.isDeceased -> "Đã Tọa Hóa"
+                thapTuyetPreview?.canBreakthrough == true -> "Đột Phá • Thập Tuyệt"
+                state.isPeakPartOne -> "Viên Mãn"
+                isLocked -> stringResource(R.string.action_breakthrough)
+                else -> "${stringResource(R.string.action_breakthrough)} • ${GameFormulas.formatResourceAmount(resType, preview.currentAmount)}/${GameFormulas.formatDecimal(preview.requiredAmount, 0)}"
+            }
+            val breakthroughSubtitle = when {
+                state.isDeceased -> "Thọ nguyên đã cạn"
+                isReadyBreakthrough || state.isPeakPartOne -> "Đủ điều kiện • Chạm để Đột Phá"
+                !state.hasJoinedSect -> "Rèn 10/10 Căn Cốt • Nộp 10 Bạc vào Võ Quán"
+                isLocked -> "Luyện Bát Đoạn Cẩm Tầng 10 & Khai Mạch"
+                else -> "Chạm xem điều kiện"
+            }
+
+            BreakthroughScrollBanner(
+                title = breakthroughTitle,
+                subtitle = breakthroughSubtitle,
+                isReady = isReadyBreakthrough,
+                isPeak = state.isPeakPartOne,
+                isDeceased = state.isDeceased,
+                compact = isTight,
+                onClick = onBreakthroughClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("breakthrough_button")
+            )
         }
     }
 
@@ -338,6 +371,278 @@ fun HomeScreen(
     }
 }
 
+private enum class CourtyardStationStyle {
+    BRASS_GOLD,
+    CINNABAR_ALERT,
+    PINE_JADE,
+    IVORY_JADE_ACTIVE,
+    STONE_PAUSED
+}
+
+private data class StationVisualTokens(
+    val bgBrush: Brush,
+    val outerBorder: Color,
+    val bevelColor: Color,
+    val titleColor: Color,
+    val subColor: Color
+)
+
+@Composable
+private fun CourtyardStationCardButton(
+    title: String,
+    subtitle: String,
+    style: CourtyardStationStyle,
+    isHighlighted: Boolean,
+    enabled: Boolean,
+    compact: Boolean,
+    dimmed: Boolean = false,
+    icon: @Composable (Color) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val tokens = when (style) {
+        CourtyardStationStyle.BRASS_GOLD -> StationVisualTokens(
+            bgBrush = Brush.verticalGradient(listOf(Color(0xFFEBD397), Color(0xFFC5A059))),
+            outerBorder = Color(0xFF8B6A2B),
+            bevelColor = Color(0xFF7D5D22),
+            titleColor = Color(0xFF2B200E),
+            subColor = Color(0xFF4F3B1B)
+        )
+        CourtyardStationStyle.CINNABAR_ALERT -> StationVisualTokens(
+            bgBrush = Brush.verticalGradient(listOf(Color(0xFFC94936), Color(0xFFA72C1E))),
+            outerBorder = Color(0xFFE0B46C),
+            bevelColor = Color(0xFF70180F),
+            titleColor = Color(0xFFFFFBF2),
+            subColor = Color(0xFFFFE4C4)
+        )
+        CourtyardStationStyle.PINE_JADE -> StationVisualTokens(
+            bgBrush = Brush.verticalGradient(listOf(Color(0xFF286459), Color(0xFF1E4D45))),
+            outerBorder = if (isHighlighted) jade.brassGold else Color(0xFF143630),
+            bevelColor = Color(0xFF102E29),
+            titleColor = Color(0xFFFAF6EC),
+            subColor = Color(0xFFD5E7DF)
+        )
+        CourtyardStationStyle.IVORY_JADE_ACTIVE -> StationVisualTokens(
+            bgBrush = if (jade.isDark) {
+                Brush.verticalGradient(listOf(jade.cardElevated, jade.cardBottom))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFFFFFDF7), Color(0xFFF3EFE2)))
+            },
+            outerBorder = jade.pineNavSurface,
+            bevelColor = jade.pineNavSurface.copy(alpha = 0.85f),
+            titleColor = jade.pineNavSurface,
+            subColor = jade.inkMuted
+        )
+        CourtyardStationStyle.STONE_PAUSED -> StationVisualTokens(
+            bgBrush = if (jade.isDark) {
+                Brush.verticalGradient(listOf(jade.progressTrack, jade.cardBottom))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFFF6F1E4), Color(0xFFE8E0CE)))
+            },
+            outerBorder = jade.borderBright.copy(alpha = 0.50f),
+            bevelColor = Color(0xFFB5AA93),
+            titleColor = MaterialTheme.colorScheme.onSurface,
+            subColor = jade.inkMuted
+        )
+    }
+
+    val cardShape = JadeCardShape
+    val strokeColor = tokens.outerBorder
+    val bottomLip = tokens.bevelColor
+    val fgColor = tokens.titleColor
+    val fgSubColor = tokens.subColor
+
+    Box(
+        modifier = modifier
+            .pressScale(interactionSource, enabled = enabled)
+            .alpha(if (dimmed && !isHighlighted) 0.78f else 1f)
+            .shadow(
+                elevation = if (isHighlighted) 3.dp else 1.5.dp,
+                shape = cardShape,
+                ambientColor = jade.cardShadow.copy(alpha = 0.14f)
+            )
+            .clip(cardShape)
+            .background(tokens.bgBrush)
+            .drawBehind {
+                val lipH = 2.2.dp.toPx()
+                drawRect(
+                    color = bottomLip,
+                    topLeft = Offset(0f, size.height - lipH),
+                    size = Size(size.width, lipH)
+                )
+            }
+            .ancientDoubleFrame(
+                outerColor = strokeColor,
+                innerColor = strokeColor.copy(alpha = 0.25f),
+                cornerAccentColor = if (style == CourtyardStationStyle.IVORY_JADE_ACTIVE) jade.brassGold else strokeColor,
+                outerWidth = if (style == CourtyardStationStyle.IVORY_JADE_ACTIVE) 1.6.dp else 1.dp,
+                inset = 2.5.dp,
+                cornerLength = 5.dp,
+                cornerRadius = 8.dp
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(color = fgColor),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(
+                horizontal = 6.dp,
+                vertical = if (compact) 6.dp else 8.dp
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 2.dp)
+        ) {
+            icon(fgColor)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 11.4.sp else 12.2.sp,
+                    lineHeight = 14.sp
+                ),
+                color = fgColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "($subtitle)",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = WuxiaMonoFamily,
+                    fontSize = if (compact) 8.8.sp else 9.5.sp,
+                    lineHeight = 11.5.sp
+                ),
+                color = fgSubColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun BreakthroughScrollBanner(
+    title: String,
+    subtitle: String,
+    isReady: Boolean,
+    isPeak: Boolean,
+    isDeceased: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val scrollBg = when {
+        isReady -> Brush.verticalGradient(listOf(Color(0xFFC94936), Color(0xFFA72C1E)))
+        jade.isDark -> Brush.verticalGradient(listOf(jade.cardElevated, jade.cardBottom))
+        else -> Brush.verticalGradient(listOf(Color(0xFFFCF8EE), Color(0xFFF1E9D6)))
+    }
+    val titleColor = when {
+        isReady -> Color(0xFFFFFBF2)
+        isPeak -> jade.coinGold
+        isDeceased -> jade.inkMuted
+        else -> jade.cinnabar
+    }
+    val subColor = when {
+        isReady -> Color(0xFFFFE7C8)
+        else -> jade.inkMuted
+    }
+    val borderTint = when {
+        isReady -> jade.brassGold
+        else -> jade.brassGold.copy(alpha = 0.78f)
+    }
+
+    Row(
+        modifier = modifier
+            .height(IntrinsicSize.Min)
+            .pressScale(interactionSource, enabled = !isDeceased)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(color = titleColor),
+                role = Role.Button,
+                onClick = onClick
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ScrollRollerRod(
+            isDark = jade.isDark,
+            modifier = Modifier
+                .width(9.dp)
+                .fillMaxHeight()
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .shadow(2.dp, RoundedCornerShape(2.dp))
+                .background(scrollBg)
+                .ancientDoubleFrame(
+                    outerColor = borderTint,
+                    innerColor = borderTint.copy(alpha = 0.25f),
+                    cornerAccentColor = jade.brassGold,
+                    outerWidth = 1.dp,
+                    inset = 2.5.dp,
+                    cornerLength = 6.dp,
+                    cornerRadius = 2.dp
+                )
+                .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    BreakthroughSealIcon(
+                        tint = titleColor,
+                        size = if (compact) 14.dp else 16.dp
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = WuxiaDisplayFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 14.sp else 15.2.sp,
+                            lineHeight = 18.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = if (compact) 9.8.sp else 10.6.sp,
+                        lineHeight = 13.sp
+                    ),
+                    color = subColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        ScrollRollerRod(
+            isDark = jade.isDark,
+            modifier = Modifier
+                .width(9.dp)
+                .fillMaxHeight()
+        )
+    }
+}
+
 @Composable
 private fun CultivatorRingStage(
     state: GameState,
@@ -348,107 +653,116 @@ private fun CultivatorRingStage(
     techniqueLine: String,
     cultivatorDrawable: Int,
     floatingGains: List<FloatingGain>,
+    compact: Boolean,
     onEstateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
     val stageBg = if (jade.isDark) {
-        Brush.radialGradient(
-            listOf(Color(0xFF152C38), Color(0xFF0D1B22))
-        )
+        Brush.radialGradient(listOf(jade.cardElevated, jade.cardBottom))
     } else {
-        Brush.radialGradient(
-            listOf(Color(0xFFFFFFFF), Color(0xFFF0F8FD), Color(0xFFE6F3FB))
-        )
+        Brush.radialGradient(listOf(Color(0xFFFCF9F0), Color(0xFFF5F0E3), Color(0xFFECE4D2)))
     }
     val frameColor = if (state.isCultivating) {
-        jade.borderBright
+        jade.pineNavSurface
     } else {
-        jade.borderBright.copy(alpha = if (jade.isDark) 0.48f else 0.50f)
+        jade.borderBright.copy(alpha = if (jade.isDark) 0.58f else 0.72f)
     }
 
     Box(
         modifier = modifier
-            .clip(RectangleShape)
+            .shadow(2.dp, JadeCardShape, ambientColor = jade.cardShadow.copy(alpha = 0.08f))
+            .clip(JadeCardShape)
             .background(stageBg)
             .ancientDoubleFrame(
                 outerColor = frameColor,
-                innerColor = frameColor.copy(alpha = 0.28f),
-                cornerAccentColor = if (state.isCultivating) jade.accentText else frameColor,
-                outerWidth = if (state.isCultivating) 1.25.dp else 1.dp,
-                inset = 4.dp,
-                cornerLength = 11.dp
+                innerColor = jade.brassGold.copy(alpha = 0.28f),
+                cornerAccentColor = jade.brassGold,
+                outerWidth = 1.25.dp,
+                inset = 3.5.dp,
+                cornerLength = 10.dp,
+                cornerRadius = 8.dp
             )
             .testTag("cultivator_stage")
     ) {
-        // Classical courtyard ink-wash backdrop harmonized behind the meditation stage
+        // Ink-wash courtyard scenery softly blended onto Xuan parchment
         Image(
             painter = painterResource(id = R.drawable.img_courtyard_backdrop_1796799723176),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (jade.isDark) 0.22f else 0.26f)
+                .alpha(if (jade.isDark) 0.18f else 0.24f)
         )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to (if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.72f) else Color(0xFFF6FBFE).copy(alpha = 0.74f)),
-                        0.5f to Color.Transparent,
-                        1.0f to (if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.88f) else Color(0xFFE9F4FB).copy(alpha = 0.86f))
+                        0.0f to (if (jade.isDark) Color(0xFF0E2027).copy(alpha = 0.72f) else Color(0xFFF8F4EA).copy(alpha = 0.72f)),
+                        0.48f to Color.Transparent,
+                        1.0f to (if (jade.isDark) Color(0xFF0E2027).copy(alpha = 0.88f) else Color(0xFFF3ECE0).copy(alpha = 0.88f))
                     )
                 )
         )
+
+        // Subtle bamboo leaves accent on top-left behind ribbon
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val mistColor = if (jade.isDark) Color(0xFF38BDF8).copy(alpha = 0.06f) else Color(0xFF0284C7).copy(alpha = 0.06f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(mistColor, Color.Transparent),
-                    center = Offset(w * 0.5f, h * 0.44f),
-                    radius = size.minDimension * 0.56f
-                ),
-                radius = size.minDimension * 0.56f,
-                center = Offset(w * 0.5f, h * 0.44f)
-            )
+            val leafInk = if (jade.isDark) Color(0xFF7FD1DC).copy(alpha = 0.06f) else Color(0xFF1E4D45).copy(alpha = 0.09f)
+            drawLine(leafInk, Offset(w * 0.02f, h * 0.12f), Offset(w * 0.18f, h * 0.36f), 1.4.dp.toPx(), StrokeCap.Round)
+            fun leaf(ox: Float, oy: Float, tx: Float, ty: Float, bulge: Float) {
+                val mx = (ox + tx) * 0.5f
+                val my = (oy + ty) * 0.5f
+                val p = Path().apply {
+                    moveTo(ox, oy)
+                    quadraticTo(mx - bulge, my - bulge * 0.5f, tx, ty)
+                    quadraticTo(mx + bulge * 0.5f, my + bulge, ox, oy)
+                    close()
+                }
+                drawPath(p, color = leafInk)
+            }
+            leaf(w * 0.09f, h * 0.21f, w * 0.23f, h * 0.17f, 5.dp.toPx())
+            leaf(w * 0.12f, h * 0.25f, w * 0.25f, h * 0.27f, 5.5.dp.toPx())
+            leaf(w * 0.06f, h * 0.18f, w * 0.14f, h * 0.09f, 4.5.dp.toPx())
         }
 
-        // Sharp square poetic posture seal at top-left (CourtyardActivity + starvation warning)
+        // Top-left Swallowtail Status Ribbon (`Tích Lũy Khí Huyết` / dynamic state)
         val postureActive = state.courtyardActivity != CourtyardActivity.IDLE
+        val ribbonBg = when {
+            state.isDeceased || state.isStarving -> jade.cinnabar
+            state.courtyardActivity == CourtyardActivity.RESTING_ON_BED -> jade.pineNavSurface
+            state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> jade.cinnabar
+            !state.hasJoinedSect -> jade.cinnabar
+            else -> jade.pineNavSurface
+        }
+        val swallowtailShape = remember {
+            GenericShape { size, _ ->
+                val notch = size.height * 0.26f
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width - notch, size.height * 0.5f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(11.dp)
-                .background(
-                    if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.80f)
-                    else Color.White.copy(alpha = 0.88f)
-                )
-                .border(
-                    width = 0.8.dp,
-                    color = when {
-                        state.isStarving -> jade.statusDanger
-                        postureActive -> jade.borderBright
-                        else -> jade.borderSubtle
-                    },
-                    shape = RectangleShape
-                )
-                .padding(horizontal = 9.dp, vertical = 3.5.dp)
+                .padding(top = 10.dp, start = 10.dp)
+                .shadow(2.dp, swallowtailShape)
+                .clip(swallowtailShape)
+                .background(ribbonBg)
+                .padding(start = 9.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RegionSealDiamond(
-                    tint = when {
-                        state.isDeceased || state.isStarving -> jade.statusDanger
-                        state.courtyardActivity == CourtyardActivity.RESTING_ON_BED -> jade.staminaStart
-                        state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> jade.glowStart
-                        isLocked -> jade.inkMuted
-                        else -> jade.statusSuccess
-                    },
-                    size = 6.dp
+                    tint = Color(0xFFFFFBF2).copy(alpha = if (postureActive || !state.hasJoinedSect) 0.95f else 0.78f),
+                    size = 5.5.dp
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     text = when {
                         state.isDeceased -> "Đã Tọa Hóa"
@@ -463,83 +777,67 @@ private fun CultivatorRingStage(
                                 state.majorRealm == MajorRealm.TONG_SU || state.majorRealm == MajorRealm.DAI_TONG_SU -> "Đang Vận Kình"
                             else -> "Hành Chu Thiên"
                         }
-                        state.isStarving -> "Đang Đói (-99% tốc độ)"
-                        state.isLowSatiety -> "Hơi Đói (-25% tốc độ)"
+                        state.isStarving -> "Đang Đói (-99%)"
+                        state.isLowSatiety -> "Hơi Đói (-25%)"
                         !state.hasJoinedSect -> "Phàm Nhân Chặng 1"
                         isLocked -> "Chờ Khai Mạch"
                         state.isPeakPartOne -> "Tiên Thiên Đỉnh Phong"
                         else -> "Tĩnh Tọa Tiểu Viện"
                     },
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.35.sp
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 10.sp else 10.6.sp,
+                        letterSpacing = 0.25.sp
                     ),
-                    color = when {
-                        state.isDeceased || state.isStarving -> jade.statusDanger
-                        postureActive -> jade.accentText
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
+                    color = Color(0xFFFFFBF2),
+                    maxLines = 1
                 )
             }
         }
 
-        // Top-right Tiểu Viện level seal (opens 10-tier Estate upgrade dialog)
+        // Top-right Brass-Gold Beveled Estate Button (`Tiểu Viện C1`)
         val estateDef = remember(state.estateLevel) { GameCatalog.estateLevelDef(state.estateLevel) }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(11.dp)
-                .background(
-                    if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.84f)
-                    else Color.White.copy(alpha = 0.90f)
-                )
-                .border(
-                    width = 0.85.dp,
-                    color = jade.coinGold.copy(alpha = 0.72f),
-                    shape = RectangleShape
-                )
-                .clickable(onClick = onEstateClick)
-                .padding(horizontal = 8.dp, vertical = 3.5.dp)
-                .testTag("estate_level_badge")
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+        WuxiaBeveledButton(
+            text = "Tiểu Viện C${estateDef.level}",
+            tone = WuxiaBevelTone.BRASS_GOLD,
+            leadingIcon = { iconTint ->
                 Icon(
                     imageVector = Icons.Filled.HomeWork,
                     contentDescription = "Nâng cấp Tiểu Viện",
-                    tint = jade.coinGold,
+                    tint = iconTint,
                     modifier = Modifier.size(12.dp)
                 )
-                Text(
-                    text = "Tiểu Viện C${estateDef.level}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = jade.coinGold
-                )
-            }
-        }
+            },
+            fontSize = if (compact) 9.8f else 10.4f,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.5.dp),
+            onClick = onEstateClick,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 9.dp, end = 10.dp)
+                .testTag("estate_level_badge")
+        )
 
-        // Main vertical arrangement: Centered Circular Meditating Portrait + Ring above Technique Info
+        // Centerpiece Meditating Cultivator + Bagua Chu Thiên Ring + Realm Title
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 14.dp),
+                .padding(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = if (compact) 34.dp else 40.dp,
+                    bottom = if (compact) 8.dp else 12.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Flexible area holding the circular meditating illustration + glowing Chu Thiên Ring
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                val ringOuterDiameter = min(maxWidth * 0.84f, maxHeight * 0.96f).coerceIn(136.dp, 310.dp)
-                val portraitDiameter = ringOuterDiameter - 26.dp
+                val ringOuterDiameter = min(maxWidth * 0.88f, maxHeight * 0.98f).coerceIn(136.dp, 310.dp)
+                val portraitDiameter = ringOuterDiameter - 30.dp
 
                 Box(
                     modifier = Modifier
@@ -554,7 +852,6 @@ private fun CultivatorRingStage(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    // Meditating cultivator image framed inside the circular ring
                     Image(
                         painter = painterResource(id = cultivatorDrawable),
                         contentDescription = stringResource(R.string.cd_cultivator_art),
@@ -566,7 +863,7 @@ private fun CultivatorRingStage(
                             .clip(CircleShape)
                     )
 
-                    // Subtle rim vignette blending the portrait smoothly into the glowing ring
+                    // Warm Xuan parchment rim vignette blending portrait smoothly into Bagua ring
                     Box(
                         modifier = Modifier
                             .size(portraitDiameter)
@@ -574,17 +871,17 @@ private fun CultivatorRingStage(
                             .background(
                                 Brush.radialGradient(
                                     0.0f to Color.Transparent,
-                                    0.78f to Color.Transparent,
+                                    0.72f to Color.Transparent,
                                     1.0f to if (jade.isDark) {
-                                        Color(0xFF0D1B22).copy(alpha = 0.55f)
+                                        jade.cardBottom.copy(alpha = 0.65f)
                                     } else {
-                                        Color(0xFFE0F2FE).copy(alpha = 0.42f)
+                                        Color(0xFFF5F1E6).copy(alpha = 0.62f)
                                     }
                                 )
                             )
                     )
 
-                    // Luminous Circular Chu Thiên Progress Ring & subtle orbiting qi motes
+                    // Bagua Compass Ring + Cinnabar Chu Thiên Arc + Spirit Mist Wisps
                     ChuThienCircularProgressRing(
                         progress = cycleProgress,
                         isCultivating = state.isCultivating,
@@ -595,32 +892,36 @@ private fun CultivatorRingStage(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
 
-            // Classical Cultivation Technique Info Block
+            // Realm Title & Technique Subtitle
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Flanking classical hairline ornaments around `Minh Kình - Hậu Kỳ`
+                val realmTitleColor = when {
+                    jade.isDark -> jade.accentText
+                    else -> jade.cinnabar
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OrnamentalHairline(
-                        color = jade.borderBright.copy(alpha = if (jade.isDark) 0.50f else 0.55f),
+                        color = jade.brassGold.copy(alpha = 0.72f),
                         reverse = false
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = realmTitle,
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = 21.sp,
+                            fontFamily = WuxiaDisplayFamily,
+                            fontSize = if (compact) 19.sp else 22.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
                         ),
-                        color = jade.accentText,
+                        color = realmTitleColor,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -628,19 +929,19 @@ private fun CultivatorRingStage(
                     )
                     Spacer(Modifier.width(8.dp))
                     OrnamentalHairline(
-                        color = jade.borderBright.copy(alpha = if (jade.isDark) 0.50f else 0.55f),
+                        color = jade.brassGold.copy(alpha = 0.72f),
                         reverse = true
                     )
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
 
                 Text(
                     text = techniqueLine,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
+                        fontSize = if (compact) 10.8.sp else 11.8.sp,
                         fontStyle = FontStyle.Normal,
-                        letterSpacing = 0.2.sp
+                        letterSpacing = 0.15.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -651,7 +952,7 @@ private fun CultivatorRingStage(
             }
         }
 
-        // Rising glowing floating numbers upon completing each 9-second Chu Thiên
+        // Floating gains rising cleanly upon each 9-second Chu Thiên completion
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -674,8 +975,8 @@ private fun OrnamentalHairline(color: Color, reverse: Boolean) {
         if (!reverse) {
             Box(
                 modifier = Modifier
-                    .width(24.dp)
-                    .height(0.9.dp)
+                    .width(26.dp)
+                    .height(1.dp)
                     .background(Brush.horizontalGradient(listOf(Color.Transparent, color)))
             )
             Spacer(Modifier.width(3.dp))
@@ -685,8 +986,8 @@ private fun OrnamentalHairline(color: Color, reverse: Boolean) {
             Spacer(Modifier.width(3.dp))
             Box(
                 modifier = Modifier
-                    .width(24.dp)
-                    .height(0.9.dp)
+                    .width(26.dp)
+                    .height(1.dp)
                     .background(Brush.horizontalGradient(listOf(color, Color.Transparent)))
             )
         }
@@ -694,9 +995,7 @@ private fun OrnamentalHairline(color: Color, reverse: Boolean) {
 }
 
 /**
- * Softly glowing Circular Progress Ring running smoothly around the meditating cultivator portrait,
- * complete with engraved Bagua compass ticks, inner/outer rim hairlines, pulsing aura, and a
- * luminous leading qi-spark gliding along the circumference during Chu Thiên.
+ * Bagua Classical Compass Ring + Cinnabar Red Chu Thiên Arc + Delicate Qi Wisps.
  */
 @Composable
 private fun ChuThienCircularProgressRing(
@@ -714,7 +1013,7 @@ private fun ChuThienCircularProgressRing(
     )
     val inf = rememberInfiniteTransition(label = "ring_aura")
     val glowPulse by inf.animateFloat(
-        initialValue = 0.65f,
+        initialValue = 0.68f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = if (isCultivating) 1150 else 2800, easing = FastOutSlowInEasing),
@@ -723,106 +1022,163 @@ private fun ChuThienCircularProgressRing(
         label = "ring_glow_pulse"
     )
 
-    // Subtle harmonic glow color matched to current energy type (or cerulean jade on ink-wash)
+    // Cinnabar Red (#B83B2A) for Phàm Trần / Khí Huyết & default matching the attached mockup
     val ringPrimary = when {
         isLocked -> jade.inkMuted.copy(alpha = 0.45f)
-        resourceType == RealmResourceType.QI_BLOOD -> if (jade.isDark) QiBloodEnd else QiBloodStart
-        resourceType == RealmResourceType.INTERNAL_FORCE -> if (jade.isDark) Color(0xFFF3E29F) else Color(0xFFD4B24C)
+        resourceType == RealmResourceType.QI_BLOOD -> if (jade.isDark) QiBloodEnd else jade.cinnabar
+        resourceType == RealmResourceType.INTERNAL_FORCE -> if (jade.isDark) Color(0xFFF3E29F) else Color(0xFFC89B3C)
         resourceType == RealmResourceType.TRANSFORM_FORCE -> if (jade.isDark) Color(0xFF9AC7AE) else TransformForceStart
-        resourceType == RealmResourceType.TRUE_QI -> if (jade.isDark) Color(0xFFFFFDF8) else jade.glowStart
-        else -> jade.glowStart
+        resourceType == RealmResourceType.TRUE_QI -> if (jade.isDark) Color(0xFFFFFDF8) else jade.pineNavSurface
+        else -> jade.cinnabar
     }
     val ringSecondary = when {
         isLocked -> jade.inkMuted.copy(alpha = 0.25f)
-        resourceType == RealmResourceType.QI_BLOOD -> Color(0xFFD96B75)
+        resourceType == RealmResourceType.QI_BLOOD -> if (jade.isDark) Color(0xFFD96B75) else Color(0xFFD65440)
         resourceType == RealmResourceType.INTERNAL_FORCE -> InternalForceStart
-        resourceType == RealmResourceType.TRUE_QI -> Color(0xFFE0F2FE)
-        else -> jade.glowEnd
+        resourceType == RealmResourceType.TRUE_QI -> jade.accentText
+        else -> Color(0xFFD65440)
     }
     val trackColor = if (jade.isDark) {
         jade.borderBright.copy(alpha = 0.16f)
     } else {
-        Color(0xFF0284C7).copy(alpha = 0.14f)
+        Color(0xFFC5A059).copy(alpha = 0.22f)
     }
-    val hairlineColor = if (jade.isDark) {
-        jade.borderBright.copy(alpha = 0.36f)
+    val brassRim = if (jade.isDark) {
+        jade.brassGold.copy(alpha = 0.48f)
     } else {
-        Color(0xFF0284C7).copy(alpha = 0.32f)
+        Color(0xFFC5A059).copy(alpha = 0.72f)
     }
+    val mistColor = if (jade.isDark) Color(0xFF7FD1DC) else Color(0xFF7BB8AE)
 
     Canvas(modifier = modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val outerR = size.minDimension * 0.485f
-        val ringStroke = 5.5.dp.toPx()
-        val ringRadius = outerR - ringStroke * 0.9f
-        val innerRimRadius = ringRadius - ringStroke * 0.72f
+        val ringStroke = 5.6.dp.toPx()
+        val ringRadius = outerR - ringStroke * 1.1f
+        val innerRimRadius = ringRadius - ringStroke * 0.95f
 
         // 1. Soft outer ambient halo when cultivating
         if (isCultivating && !isLocked) {
             drawCircle(
-                color = ringPrimary.copy(alpha = (if (jade.isDark) 0.20f else 0.14f) * glowPulse),
+                color = ringPrimary.copy(alpha = (if (jade.isDark) 0.18f else 0.12f) * glowPulse),
                 radius = ringRadius,
                 center = Offset(cx, cy),
-                style = Stroke(width = ringStroke * 2.9f)
+                style = Stroke(width = ringStroke * 2.6f)
             )
         }
 
-        // 2. Engraved Bagua / 12-hour classical compass ticks on outer perimeter
-        val tickCount = 24
-        for (i in 0 until tickCount) {
+        // 2. Outer Antique-Gold Bagua Perimeter Ring & 8 Cardinal Diamonds
+        drawCircle(
+            color = brassRim.copy(alpha = 0.55f),
+            radius = outerR,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.dp.toPx())
+        )
+        for (i in 0 until 24) {
             val isMajor = i % 3 == 0
-            val a = (i * (360.0 / tickCount) - 90.0) * PI / 180.0
-            val r1 = outerR - (if (isMajor) 2.6.dp.toPx() else 1.4.dp.toPx())
-            val r2 = outerR + (if (isMajor) 1.5.dp.toPx() else 0.5.dp.toPx())
+            val a = (i * 15.0 - 90.0) * PI / 180.0
+            val r1 = outerR - (if (isMajor) 3.dp.toPx() else 1.5.dp.toPx())
+            val r2 = outerR + (if (isMajor) 2.dp.toPx() else 0.5.dp.toPx())
             drawLine(
-                color = hairlineColor.copy(alpha = if (isMajor) 0.65f else 0.30f),
+                color = brassRim.copy(alpha = if (isMajor) 0.85f else 0.40f),
                 start = Offset(cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat()),
                 end = Offset(cx + (cos(a) * r2).toFloat(), cy + (sin(a) * r2).toFloat()),
-                strokeWidth = if (isMajor) 1.2.dp.toPx() else 0.75.dp.toPx()
+                strokeWidth = if (isMajor) 1.3.dp.toPx() else 0.75.dp.toPx()
             )
         }
 
-        // 3. Delicate inner portrait border ring
+        // 3. Delicate inner golden rim + 8 faint Bagua trigram marks inside portrait rim
         drawCircle(
-            color = hairlineColor,
+            color = brassRim.copy(alpha = 0.65f),
             radius = innerRimRadius,
             center = Offset(cx, cy),
             style = Stroke(width = 1.dp.toPx())
         )
+        val trigramR = innerRimRadius * 0.84f
+        for (i in 0 until 8) {
+            val a = (i * 45.0 - 90.0) * PI / 180.0
+            val tx = cx + (cos(a) * trigramR).toFloat()
+            val ty = cy + (sin(a) * trigramR).toFloat()
+            val perpX = (-sin(a)).toFloat()
+            val perpY = cos(a).toFloat()
+            val radX = cos(a).toFloat()
+            val radY = sin(a).toFloat()
+            val barHalf = 4.2.dp.toPx()
+            for (lineIdx in 0 until 3) {
+                val offsetR = (lineIdx - 1) * 2.1.dp.toPx()
+                val bx = tx + radX * offsetR
+                val by = ty + radY * offsetR
+                val isBroken = ((i shr lineIdx) and 1) == 1
+                if (!isBroken) {
+                    drawLine(
+                        color = brassRim.copy(alpha = 0.34f),
+                        start = Offset(bx - perpX * barHalf, by - perpY * barHalf),
+                        end = Offset(bx + perpX * barHalf, by + perpY * barHalf),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                } else {
+                    drawLine(
+                        color = brassRim.copy(alpha = 0.34f),
+                        start = Offset(bx - perpX * barHalf, by - perpY * barHalf),
+                        end = Offset(bx - perpX * (barHalf * 0.25f), by - perpY * (barHalf * 0.25f)),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                    drawLine(
+                        color = brassRim.copy(alpha = 0.34f),
+                        start = Offset(bx + perpX * (barHalf * 0.25f), by + perpY * (barHalf * 0.25f)),
+                        end = Offset(bx + perpX * barHalf, by + perpY * barHalf),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+            }
+        }
 
-        // 4 & 5. Single smooth continuous 360-degree circular progress ring (completes in 9 seconds)
+        // 4. Subtle curling cyan-jade spirit qi wisps when meditating
+        if (isCultivating && !isLocked) {
+            val wispStroke = 2.2.dp.toPx()
+            val leftWisp = Path().apply {
+                moveTo(cx - innerRimRadius * 0.44f, cy + innerRimRadius * 0.10f)
+                cubicTo(
+                    cx - innerRimRadius * 0.62f, cy - innerRimRadius * 0.04f,
+                    cx - innerRimRadius * 0.38f, cy - innerRimRadius * 0.18f,
+                    cx - innerRimRadius * 0.56f, cy - innerRimRadius * 0.30f
+                )
+            }
+            val rightWisp = Path().apply {
+                moveTo(cx + innerRimRadius * 0.44f, cy + innerRimRadius * 0.10f)
+                cubicTo(
+                    cx + innerRimRadius * 0.62f, cy - innerRimRadius * 0.04f,
+                    cx + innerRimRadius * 0.38f, cy - innerRimRadius * 0.18f,
+                    cx + innerRimRadius * 0.56f, cy - innerRimRadius * 0.30f
+                )
+            }
+            drawPath(leftWisp, color = mistColor.copy(alpha = 0.32f * glowPulse), style = Stroke(wispStroke, cap = StrokeCap.Round))
+            drawPath(rightWisp, color = mistColor.copy(alpha = 0.32f * glowPulse), style = Stroke(wispStroke, cap = StrokeCap.Round))
+        }
+
+        // 5. Continuous circular Chu Thiên track & active Cinnabar Red progress arc
         val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
         val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
         val sweepAngle = (animatedProgress * 360f).coerceIn(0f, 360f)
 
-        // Recessed continuous full-circle track
         drawCircle(
             color = trackColor,
             radius = ringRadius,
             center = Offset(cx, cy),
             style = Stroke(width = ringStroke)
         )
-        drawCircle(
-            color = hairlineColor.copy(alpha = 0.42f),
-            radius = ringRadius + ringStroke * 0.5f,
-            center = Offset(cx, cy),
-            style = Stroke(width = 0.75.dp.toPx())
-        )
 
         if (!isLocked && isCultivating && sweepAngle > 0.5f) {
-            // Translucent ambient glow beneath active arc
             drawArc(
-                color = ringPrimary.copy(alpha = (if (jade.isDark) 0.38f else 0.28f) * glowPulse),
+                color = ringPrimary.copy(alpha = (if (jade.isDark) 0.34f else 0.24f) * glowPulse),
                 startAngle = -90f,
                 sweepAngle = sweepAngle,
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = ringStroke * 2.1f, cap = StrokeCap.Butt)
+                style = Stroke(width = ringStroke * 1.9f, cap = StrokeCap.Round)
             )
-
-            // Smooth luminous continuous progress arc
             drawArc(
                 brush = Brush.sweepGradient(
                     0.0f to ringSecondary,
@@ -835,27 +1191,27 @@ private fun ChuThienCircularProgressRing(
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = arcSize,
-                style = Stroke(width = ringStroke, cap = StrokeCap.Butt)
+                style = Stroke(width = ringStroke, cap = StrokeCap.Round)
             )
 
-            // Leading qi-spark gliding smoothly along the circle
+            // Leading spark on arc tip
             val tipRad = (-90.0 + sweepAngle) * PI / 180.0
             val tx = cx + (cos(tipRad) * ringRadius).toFloat()
             val ty = cy + (sin(tipRad) * ringRadius).toFloat()
             drawCircle(
-                color = ringPrimary.copy(alpha = 0.40f * glowPulse),
-                radius = ringStroke * 1.4f,
+                color = ringPrimary.copy(alpha = 0.42f * glowPulse),
+                radius = ringStroke * 1.35f,
                 center = Offset(tx, ty)
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.95f),
-                radius = ringStroke * 0.52f,
+                color = Color(0xFFFFFBF2),
+                radius = ringStroke * 0.48f,
                 center = Offset(tx, ty)
             )
         } else if (!isLocked) {
             drawCircle(
-                color = ringPrimary.copy(alpha = 0.55f * glowPulse),
-                radius = 2.6.dp.toPx(),
+                color = ringPrimary.copy(alpha = 0.65f * glowPulse),
+                radius = 2.8.dp.toPx(),
                 center = Offset(cx, cy - ringRadius)
             )
         }
@@ -863,8 +1219,7 @@ private fun ChuThienCircularProgressRing(
 }
 
 /**
- * Luminous floating number/text rising smoothly upward in a sharp classical seal slip
- * upon completing every 9-second Chu Thiên cycle.
+ * Rising glowing slip upon completing each 9-second Chu Thiên cycle.
  */
 @Composable
 private fun RisingFloatingGainBadge(gain: FloatingGain) {
@@ -894,27 +1249,30 @@ private fun RisingFloatingGainBadge(gain: FloatingGain) {
     val textColor = when (gain.resourceType) {
         RealmResourceType.INTERNAL_FORCE -> if (jade.isDark) Color(0xFFF5E6A3) else Color(0xFF926A0E)
         RealmResourceType.TRUE_QI -> if (jade.isDark) Color(0xFFFFFDF8) else jade.accentText
-        RealmResourceType.QI_BLOOD -> if (jade.isDark) Color(0xFFFCA5A5) else QiBloodStart
+        RealmResourceType.QI_BLOOD -> if (jade.isDark) Color(0xFFFCA5A5) else jade.cinnabar
         else -> if (jade.isDark) jade.glowEnd else jade.accentText
     }
-    val glowColor = if (jade.isDark) textColor else Color(0xFF0284C7)
+    val glowColor = if (jade.isDark) textColor else jade.brassGold
 
     Box(
         modifier = Modifier
             .offset { IntOffset(0, rise.value.roundToInt()) }
             .scale(scale.value)
             .alpha(alpha.value)
+            .shadow(3.dp, JadeCardShape)
+            .clip(JadeCardShape)
             .background(
-                if (jade.isDark) Color(0xFF0D1B22).copy(alpha = 0.86f)
-                else Color(0xFFFFFDF9).copy(alpha = 0.94f)
+                if (jade.isDark) jade.cardElevated.copy(alpha = 0.92f)
+                else Color(0xFFFFFDF8).copy(alpha = 0.95f)
             )
             .ancientDoubleFrame(
                 outerColor = textColor.copy(alpha = 0.85f),
-                innerColor = textColor.copy(alpha = 0.30f),
-                cornerAccentColor = textColor,
+                innerColor = textColor.copy(alpha = 0.25f),
+                cornerAccentColor = jade.brassGold,
                 outerWidth = 0.9.dp,
                 inset = 2.dp,
-                cornerLength = 4.dp
+                cornerLength = 4.dp,
+                cornerRadius = 8.dp
             )
             .padding(horizontal = 14.dp, vertical = 5.dp)
     ) {
@@ -925,7 +1283,7 @@ private fun RisingFloatingGainBadge(gain: FloatingGain) {
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
                 shadow = Shadow(
-                    color = glowColor.copy(alpha = 0.35f),
+                    color = glowColor.copy(alpha = 0.30f),
                     offset = Offset(0f, 0f),
                     blurRadius = 8f
                 )
@@ -940,4 +1298,3 @@ private fun formatMasteryStageInParens(rawLabel: String): String {
     if (trimmed.isEmpty()) return trimmed
     return trimmed.first().uppercaseChar() + trimmed.drop(1).lowercase()
 }
-

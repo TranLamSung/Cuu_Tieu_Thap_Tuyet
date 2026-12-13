@@ -3192,7 +3192,7 @@ object GameCatalog {
             statType = RootStatType.LUC_DAO,
             durationSeconds = 5.0,
             staminaCost = 8.0,
-            rewardCopper = 180L,
+            rewardCopper = 1L,
             description = "Bổ củi khô và vác gỗ cho lò rèn Thanh Khê, chuyên rèn Lực Đạo và kiếm tiền công.",
             satietyCost = 1.5
         ),
@@ -3202,7 +3202,7 @@ object GameCatalog {
             statType = RootStatType.THAN_PHAP,
             durationSeconds = 5.0,
             staminaCost = 8.0,
-            rewardCopper = 190L,
+            rewardCopper = 1L,
             description = "Chạy tin gấp qua đèo núi và tuần đêm quanh thôn, chuyên rèn Thân Pháp.",
             satietyCost = 1.5
         ),
@@ -3212,7 +3212,7 @@ object GameCatalog {
             statType = RootStatType.THE_PHACH,
             durationSeconds = 6.0,
             staminaCost = 9.0,
-            rewardCopper = 210L,
+            rewardCopper = 1L,
             description = "Gánh nước giếng và khuân đá đắp đê đầu thôn, chuyên rèn Thể Phách bền bỉ.",
             satietyCost = 1.8
         ),
@@ -3222,7 +3222,7 @@ object GameCatalog {
             statType = RootStatType.NGO_TINH,
             durationSeconds = 6.0,
             staminaCost = 8.0,
-            rewardCopper = 220L,
+            rewardCopper = 1L,
             description = "Sao chép cổ tịch và phân loại dược thảo cho thư phòng thôn, chuyên rèn Ngộ Tính.",
             satietyCost = 1.5
         ),
@@ -3232,7 +3232,7 @@ object GameCatalog {
             statType = RootStatType.CAN_CO,
             durationSeconds = 7.0,
             staminaCost = 10.0,
-            rewardCopper = 250L,
+            rewardCopper = 1L,
             description = "Giữ lửa đều đặn và cảm nhận linh khí thảo mộc, chuyên bồi dưỡng Căn Cơ.",
             satietyCost = 1.8
         )

@@ -1,7 +1,15 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,8 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cancel
@@ -27,11 +37,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WorkHistory
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -44,12 +51,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -59,25 +72,31 @@ import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
+import com.example.model.ItemRarity
 import com.example.model.MajorRealm
 import com.example.model.RealmResourceType
-import com.example.model.SectPrivilegeMode
 import com.example.model.TownBuilding
+import com.example.model.VillageJobDef
 import com.example.ui.components.CopperCoinIcon
 import com.example.ui.components.GlowingProgressBar
 import com.example.ui.components.GoldIngotIcon
 import com.example.ui.components.JadeCard
-import com.example.ui.components.JadeGlowButton
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.RarityItemIconBox
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SilverIngotIcon
+import com.example.ui.components.WuxiaItemCategory
+import com.example.ui.components.ancientDoubleFrame
+import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
 import kotlin.math.floor
 
 /**
  * Tab 5 [Địa Đồ]:
- * Ancient ink-wash world map + 100% angular minimalist detail views with sticky dropdown filters & status bars.
+ * Ancient ink-wash Xuan parchment world map + classical Wuxia building detail views
+ * with sticky dropdown filters & status bars.
  */
 @Composable
 fun TownScreen(
@@ -192,9 +211,18 @@ private fun TownBuildingDetailScreen(
     var estateFilter by remember { mutableStateOf(EstateRealmFilter.ALL) }
     var marketTab by remember { mutableStateOf(MarketTab.SEEDS) }
     var marketSeedFilter by remember { mutableStateOf(MarketSeedFilter.ALL) }
+    var detailJob by remember { mutableStateOf<VillageJobDef?>(null) }
+
+    detailJob?.let { job ->
+        JobDetailDialog(
+            job = job,
+            state = state,
+            onDismiss = { detailJob = null }
+        )
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Minimalist Header: Back Arrow Icon ONLY on top-left + Location Name ONLY on top-right
+        // Minimalist Header: Back Arrow Icon ONLY on top-left + Location Name on top-right (hidden for VILLAGE_JOBS)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -203,10 +231,11 @@ private fun TownBuildingDetailScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val backShape = RoundedCornerShape(6.dp)
             Surface(
                 color = jade.cardElevated,
-                shape = RectangleShape,
-                border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.65f)),
+                shape = backShape,
+                border = BorderStroke(0.9.dp, jade.brassGold.copy(alpha = 0.68f)),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clickable(onClick = onBack)
@@ -224,18 +253,23 @@ private fun TownBuildingDetailScreen(
                     )
                 }
             }
-            Text(
-                text = building.title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = jade.accentText,
-                textAlign = TextAlign.End
-            )
+            if (building != TownBuilding.VILLAGE_JOBS) {
+                Text(
+                    text = building.title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = jade.accentText,
+                    textAlign = TextAlign.End
+                )
+            }
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(0.8.dp)
-                .background(jade.borderBright.copy(alpha = 0.4f))
+                .background(jade.brassGold.copy(alpha = 0.42f))
         )
 
         // Sticky Filter / Summary / Status Bar pinned ABOVE LazyColumn
@@ -268,12 +302,17 @@ private fun TownBuildingDetailScreen(
             onCollectBusinessIncome = onCollectBusinessIncome
         )
 
+        val isJobs = building == TownBuilding.VILLAGE_JOBS
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = if (isJobs) {
+                PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            } else {
+                PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            },
+            verticalArrangement = Arrangement.spacedBy(if (isJobs) 6.dp else 10.dp)
         ) {
             when (building) {
                 TownBuilding.MARTIAL_HALL -> {
@@ -345,37 +384,55 @@ private fun TownBuildingDetailScreen(
                                     else -> " • +${food.qiBloodGain.toInt()} Khí Huyết"
                                 }
                             } else ""
-                            JadeCard(contentPadding = PaddingValues(13.dp)) {
+                            JadeCard(contentPadding = PaddingValues(12.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = food.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (realmOk) MaterialTheme.colorScheme.onSurface else jade.inkMuted
+                                    RarityItemIconBox(
+                                        category = WuxiaItemCategory.FOOD,
+                                        rarityColor = if (realmOk) jade.staminaStart else jade.inkMuted,
+                                        isLocked = !realmOk,
+                                        size = 42.dp
                                     )
-                                    if (ownedQty > 0) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = food.name,
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontFamily = WuxiaDisplayFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = if (realmOk) MaterialTheme.colorScheme.onSurface else jade.inkMuted,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (ownedQty > 0) {
+                                                Text(
+                                                    text = "Có: $ownedQty",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = WuxiaMonoFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = jade.accentText
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.height(3.dp))
                                         Text(
-                                            text = "Có: $ownedQty",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = WuxiaMonoFamily,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = jade.accentText
+                                            text = "+${food.hpRestore.toInt()} Sinh Lực • +${food.staminaRestore.toInt()} Thể Lực" +
+                                                (if (food.satietyRestore > 0.0) " • +${food.satietyRestore.toInt()} Độ No" else "") +
+                                                qiNote,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                            color = jade.staminaEnd
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "+${food.hpRestore.toInt()} Sinh Lực • +${food.staminaRestore.toInt()} Thể Lực" +
-                                        (if (food.satietyRestore > 0.0) " • +${food.satietyRestore.toInt()} Độ No" else "") +
-                                        qiNote,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                    color = jade.staminaEnd
-                                )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(7.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -388,40 +445,24 @@ private fun TownBuildingDetailScreen(
                                             fontFamily = WuxiaMonoFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = if (!realmOk) jade.statusDanger else jade.coinGold
+                                        color = if (!realmOk) jade.cinnabar else jade.coinGold
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        OutlinedButton(
-                                            onClick = { onBuyFood(food.id, 5) },
+                                        TownBeveledActionButton(
+                                            text = "x5",
+                                            tone = if (realmOk && canAfford5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                                             enabled = realmOk && canAfford5,
-                                            shape = RectangleShape,
-                                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                                            border = BorderStroke(
-                                                0.8.dp,
-                                                if (realmOk && canAfford5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f)
-                                            )
-                                        ) {
-                                            Text(
-                                                text = "x5",
-                                                color = if (realmOk && canAfford5) jade.accentText else jade.inkMuted,
-                                                fontSize = 11.5.sp
-                                            )
-                                        }
-                                        Button(
-                                            onClick = { onBuyFood(food.id, 1) },
+                                            onClick = { onBuyFood(food.id, 5) },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                        TownBeveledActionButton(
+                                            text = if (realmOk) "Mua" else "Khóa",
+                                            tone = if (realmOk && canAfford1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                                             enabled = realmOk && canAfford1,
-                                            shape = RectangleShape,
-                                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = jade.glowStart,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                disabledContainerColor = jade.cardElevated,
-                                                disabledContentColor = jade.inkMuted
-                                            ),
+                                            onClick = { onBuyFood(food.id, 1) },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
                                             modifier = Modifier.testTag("buy_food_${food.id}")
-                                        ) {
-                                            Text(if (realmOk) "Mua" else "Khóa", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -454,14 +495,20 @@ private fun TownBuildingDetailScreen(
 
                         JadeCard(
                             highlighted = lvl > 0,
-                            borderColor = if (biz.isSectEstate) jade.coinGold.copy(alpha = 0.7f) else null,
-                            contentPadding = PaddingValues(13.dp)
+                            borderColor = if (biz.isSectEstate) jade.brassGold.copy(alpha = 0.78f) else null,
+                            contentPadding = PaddingValues(12.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                RarityItemIconBox(
+                                    category = WuxiaItemCategory.ESTATE,
+                                    rarityColor = if (biz.isSectEstate || lvl > 0) jade.brassGold else jade.accentText,
+                                    isLocked = !realmOk && lvl == 0,
+                                    size = 44.dp
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     val tierPrefix = when {
                                         biz.isSectEstate -> "Tông Môn • "
@@ -470,7 +517,10 @@ private fun TownBuildingDetailScreen(
                                     }
                                     Text(
                                         text = tierPrefix + if (lvl > 0) "${biz.name} (Cấp $lvl/${biz.maxLevel})" else biz.name,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontFamily = WuxiaDisplayFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = if (biz.isSectEstate) jade.coinGold else MaterialTheme.colorScheme.onSurface
                                     )
                                     if (biz.description.isNotBlank()) {
@@ -504,37 +554,29 @@ private fun TownBuildingDetailScreen(
                                                 Text(
                                                     text = "Yêu cầu: ${biz.minRealm.displayName}",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = if (realmOk) jade.inkMuted else jade.statusDanger
+                                                    color = if (realmOk) jade.inkMuted else jade.cinnabar
                                                 )
                                             }
                                         }
                                     }
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                Button(
-                                    onClick = { onBuyOrUpgradeBusiness(biz.id) },
+                                TownBeveledActionButton(
+                                    text = when {
+                                        isMax -> "Tối đa"
+                                        !realmOk -> "Khóa"
+                                        lvl == 0 -> "Mua"
+                                        else -> "Nâng cấp"
+                                    },
+                                    tone = when {
+                                        !canAfford -> WuxiaBevelTone.STONE
+                                        lvl > 0 -> WuxiaBevelTone.BRASS_GOLD
+                                        else -> WuxiaBevelTone.PINE_JADE
+                                    },
                                     enabled = canAfford,
-                                    shape = RectangleShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = jade.glowStart,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        disabledContainerColor = jade.cardElevated,
-                                        disabledContentColor = jade.inkMuted
-                                    ),
+                                    onClick = { onBuyOrUpgradeBusiness(biz.id) },
+                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
                                     modifier = Modifier.testTag("buy_biz_${biz.id}")
-                                ) {
-                                    Text(
-                                        text = when {
-                                            isMax -> "Tối đa"
-                                            !realmOk -> "Khóa"
-                                            lvl == 0 -> "Mua"
-                                            else -> "Nâng cấp"
-                                        },
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                                )
                             }
                         }
                     }
@@ -570,12 +612,13 @@ private fun TownBuildingDetailScreen(
                                     )
                                 }
                                 item(key = "sell_all_crops_btn") {
-                                    JadeGlowButton(
+                                    TownBeveledActionButton(
                                         text = "Bán Tất Cả Nông Sản (+${GameFormulas.formatCurrencyCompact(totalVal)})",
-                                        accentStart = jade.coinGold,
-                                        accentEnd = Color(0xFFFDE68A),
+                                        tone = WuxiaBevelTone.BRASS_GOLD,
+                                        enabled = true,
                                         onClick = onSellAllCrops,
-                                        minHeight = 46.dp,
+                                        fontSize = 12f,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("sell_all_crops_button")
@@ -585,11 +628,23 @@ private fun TownBuildingDetailScreen(
                                     JadeCard(contentPadding = PaddingValues(12.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            RarityItemIconBox(
+                                                category = WuxiaItemCategory.SEED,
+                                                rarityColor = seed.rarity.color,
+                                                size = 38.dp
+                                            )
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text("${seed.cropName} (x$qty)", style = MaterialTheme.typography.titleSmall, color = seed.rarity.color)
+                                                Text(
+                                                    text = "${seed.cropName} (x$qty)",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = seed.rarity.color
+                                                )
                                                 Text(
                                                     text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(seed.cropSellCopper * qty)}",
                                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
@@ -597,22 +652,20 @@ private fun TownBuildingDetailScreen(
                                                 )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                OutlinedButton(
+                                                TownBeveledActionButton(
+                                                    text = "Bán 1",
+                                                    tone = WuxiaBevelTone.STONE,
+                                                    enabled = true,
                                                     onClick = { onSellCrop(seed.cropId, 1) },
-                                                    shape = RectangleShape,
-                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                                                    border = BorderStroke(0.8.dp, jade.borderBright)
-                                                ) {
-                                                    Text("Bán 1", color = jade.accentText, fontSize = 11.5.sp)
-                                                }
-                                                Button(
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
+                                                )
+                                                TownBeveledActionButton(
+                                                    text = "Bán hết",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    enabled = true,
                                                     onClick = { onSellCrop(seed.cropId, qty) },
-                                                    shape = RectangleShape,
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    colors = ButtonDefaults.buttonColors(containerColor = jade.coinGold, contentColor = MaterialTheme.colorScheme.onPrimary)
-                                                ) {
-                                                    Text("Bán hết", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                                }
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                                )
                                             }
                                         }
                                     }
@@ -628,12 +681,13 @@ private fun TownBuildingDetailScreen(
                                     )
                                 }
                                 item(key = "sell_all_seeds_btn") {
-                                    JadeGlowButton(
+                                    TownBeveledActionButton(
                                         text = "Bán Tất Cả Hạt Giống (+${GameFormulas.formatCurrencyCompact(totalSeedVal)})",
-                                        accentStart = jade.glowStart,
-                                        accentEnd = jade.glowEnd,
+                                        tone = WuxiaBevelTone.PINE_JADE,
+                                        enabled = true,
                                         onClick = onSellAllSeeds,
-                                        minHeight = 46.dp,
+                                        fontSize = 12f,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("sell_all_seeds_button")
@@ -644,11 +698,23 @@ private fun TownBuildingDetailScreen(
                                     JadeCard(contentPadding = PaddingValues(12.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            RarityItemIconBox(
+                                                category = WuxiaItemCategory.SEED,
+                                                rarityColor = seed.rarity.color,
+                                                size = 38.dp
+                                            )
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text("${seed.name} (x$qty)", style = MaterialTheme.typography.titleSmall, color = seed.rarity.color)
+                                                Text(
+                                                    text = "${seed.name} (x$qty)",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = seed.rarity.color
+                                                )
                                                 Text(
                                                     text = "Thu mua: ${GameFormulas.formatCurrencyCompact(sellPrice)} • Tổng: ${GameFormulas.formatCurrencyCompact(sellPrice * qty)}",
                                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
@@ -656,24 +722,22 @@ private fun TownBuildingDetailScreen(
                                                 )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                OutlinedButton(
+                                                TownBeveledActionButton(
+                                                    text = "Bán 1",
+                                                    tone = WuxiaBevelTone.STONE,
+                                                    enabled = true,
                                                     onClick = { onSellSeed(seed.id, 1) },
-                                                    shape = RectangleShape,
-                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                                                    border = BorderStroke(0.8.dp, jade.borderBright),
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
                                                     modifier = Modifier.testTag("sell_seed_1_${seed.id}")
-                                                ) {
-                                                    Text("Bán 1", color = jade.accentText, fontSize = 11.5.sp)
-                                                }
-                                                Button(
+                                                )
+                                                TownBeveledActionButton(
+                                                    text = "Bán hết",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    enabled = true,
                                                     onClick = { onSellSeed(seed.id, qty) },
-                                                    shape = RectangleShape,
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    colors = ButtonDefaults.buttonColors(containerColor = jade.coinGold, contentColor = MaterialTheme.colorScheme.onPrimary),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                                                     modifier = Modifier.testTag("sell_seed_all_${seed.id}")
-                                                ) {
-                                                    Text("Bán hết", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                                }
+                                                )
                                             }
                                         }
                                     }
@@ -713,25 +777,56 @@ private fun TownBuildingDetailScreen(
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(seed.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                            RarityBadge(seed.rarity)
-                                        }
-                                        if (ownedQty > 0) {
-                                            Text("Kho: $ownedQty", style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily), color = jade.accentText)
+                                        RarityItemIconBox(
+                                            category = WuxiaItemCategory.SEED,
+                                            rarityColor = seed.rarity.color,
+                                            size = 40.dp
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Text(
+                                                        text = seed.name,
+                                                        style = MaterialTheme.typography.titleSmall.copy(
+                                                            fontFamily = WuxiaDisplayFamily,
+                                                            fontWeight = FontWeight.Bold
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false)
+                                                    )
+                                                    RarityBadge(seed.rarity)
+                                                }
+                                                if (ownedQty > 0) {
+                                                    Text(
+                                                        text = "Kho: $ownedQty",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                        color = jade.accentText
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = "Đất cấp ${seed.requiredSoilLevel} • Lớn ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}-${seed.yieldMax} (${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)}/cái)" +
+                                                    if (seed.isImmortalHerb) " • Chỉ Đại Linh Nhãn" else "",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                color = if (seed.isImmortalHerb) jade.coinGold else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = "Đất cấp ${seed.requiredSoilLevel} • Lớn ${GameFormulas.formatDuration(seed.growSeconds)} • Thu ${seed.yieldMin}-${seed.yieldMax} (${GameFormulas.formatCurrencyCompact(seed.cropSellCopper)}/cái)" +
-                                            if (seed.isImmortalHerb) " • Chỉ Đại Linh Nhãn" else "",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                        color = if (seed.isImmortalHerb) jade.coinGold else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(7.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -739,34 +834,28 @@ private fun TownBuildingDetailScreen(
                                     ) {
                                         Text(
                                             text = GameFormulas.formatCurrencyCompact(seed.seedPriceCopper),
-                                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
                                             color = jade.coinGold
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            OutlinedButton(
-                                                onClick = { onBuySeed(seed.id, 5) },
+                                            TownBeveledActionButton(
+                                                text = "Mua x5",
+                                                tone = if (can5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                                                 enabled = can5,
-                                                shape = RectangleShape,
-                                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-                                                border = BorderStroke(0.8.dp, if (can5) jade.borderBright else jade.inkMuted.copy(alpha = 0.3f))
-                                            ) {
-                                                Text("Mua x5", color = if (can5) jade.accentText else jade.inkMuted, fontSize = 11.5.sp)
-                                            }
-                                            Button(
-                                                onClick = { onBuySeed(seed.id, 1) },
+                                                onClick = { onBuySeed(seed.id, 5) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                            )
+                                            TownBeveledActionButton(
+                                                text = "Mua x1",
+                                                tone = if (can1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                                                 enabled = can1,
-                                                shape = RectangleShape,
-                                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 4.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = jade.glowStart,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                    disabledContainerColor = jade.cardElevated,
-                                                    disabledContentColor = jade.inkMuted
-                                                ),
+                                                onClick = { onBuySeed(seed.id, 1) },
+                                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
                                                 modifier = Modifier.testTag("buy_seed_${seed.id}")
-                                            ) {
-                                                Text("Mua x1", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                            }
+                                            )
                                         }
                                     }
                                 }
@@ -779,7 +868,8 @@ private fun TownBuildingDetailScreen(
                     villageJobItems(
                         state = state,
                         onStartJob = onStartJob,
-                        onEvolveProfession = onEvolveProfession
+                        onEvolveProfession = onEvolveProfession,
+                        onShowJobDetail = { job -> detailJob = job }
                     )
                 }
             }
@@ -827,6 +917,7 @@ private fun StickyBuildingControlsBar(
         TownBuilding.MANUAL_SHOP -> {
             val floorDef = GameCatalog.libraryFloorDef(selectedLibraryFloor)
             val (floorUnlocked, floorReason) = GameFormulas.canUnlockLibraryFloor(state, selectedLibraryFloor)
+            val chipShape = RoundedCornerShape(5.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -835,32 +926,40 @@ private fun StickyBuildingControlsBar(
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(GameCatalog.libraryFloors, key = { it.floor }) { floor ->
                         val isSelected = selectedLibraryFloor == floor.floor
                         val (unlocked, _) = GameFormulas.canUnlockLibraryFloor(state, floor.floor)
-                        val activeBorder = when {
-                            floor.isForbiddenTuTienFloor -> jade.coinGold
-                            isSelected -> jade.borderBright
-                            unlocked -> jade.borderBright.copy(alpha = 0.45f)
+                        val bgColor = when {
+                            isSelected && floor.isForbiddenTuTienFloor -> jade.brassGold
+                            isSelected -> jade.pineNavSurface
+                            else -> jade.cardElevated
+                        }
+                        val borderColor = when {
+                            floor.isForbiddenTuTienFloor -> jade.brassGold
+                            isSelected -> jade.brassGold.copy(alpha = 0.85f)
+                            unlocked -> jade.borderBright.copy(alpha = 0.42f)
                             else -> jade.inkMuted.copy(alpha = 0.35f)
                         }
+                        val textColor = when {
+                            isSelected && floor.isForbiddenTuTienFloor -> Color(0xFF2B200E)
+                            isSelected -> Color(0xFFFAF6EC)
+                            floor.isForbiddenTuTienFloor -> jade.coinGold
+                            unlocked -> MaterialTheme.colorScheme.onSurface
+                            else -> jade.inkMuted
+                        }
                         Surface(
-                            color = when {
-                                isSelected && floor.isForbiddenTuTienFloor -> jade.coinGold.copy(alpha = 0.22f)
-                                isSelected -> jade.glowStart.copy(alpha = 0.24f)
-                                else -> jade.cardElevated
-                            },
-                            shape = RectangleShape,
-                            border = BorderStroke(if (isSelected) 1.1.dp else 0.75.dp, activeBorder),
+                            color = bgColor,
+                            shape = chipShape,
+                            border = BorderStroke(if (isSelected) 1.1.dp else 0.8.dp, borderColor),
                             modifier = Modifier
                                 .clickable { onSelectLibraryFloor(floor.floor) }
                                 .testTag("library_floor_tab_${floor.floor}")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -868,7 +967,7 @@ private fun StickyBuildingControlsBar(
                                     Icon(
                                         imageVector = Icons.Filled.Lock,
                                         contentDescription = null,
-                                        tint = jade.inkMuted,
+                                        tint = if (isSelected) textColor else jade.inkMuted,
                                         modifier = Modifier.size(11.dp)
                                     )
                                 }
@@ -878,12 +977,7 @@ private fun StickyBuildingControlsBar(
                                         fontFamily = WuxiaMonoFamily,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     ),
-                                    color = when {
-                                        floor.isForbiddenTuTienFloor -> jade.coinGold
-                                        isSelected -> jade.accentText
-                                        unlocked -> MaterialTheme.colorScheme.onSurface
-                                        else -> jade.inkMuted
-                                    }
+                                    color = textColor
                                 )
                             }
                         }
@@ -891,13 +985,13 @@ private fun StickyBuildingControlsBar(
                 }
 
                 Surface(
-                    color = if (floorUnlocked) jade.cardElevated else jade.statusDanger.copy(alpha = if (jade.isDark) 0.14f else 0.08f),
-                    shape = RectangleShape,
+                    color = if (floorUnlocked) jade.cardElevated else jade.cinnabar.copy(alpha = if (jade.isDark) 0.14f else 0.08f),
+                    shape = RoundedCornerShape(6.dp),
                     border = BorderStroke(
-                        0.8.dp,
-                        if (floorDef.isForbiddenTuTienFloor) jade.coinGold.copy(alpha = 0.65f)
-                        else if (floorUnlocked) jade.borderBright.copy(alpha = 0.45f)
-                        else jade.statusDanger.copy(alpha = 0.5f)
+                        0.85.dp,
+                        if (floorDef.isForbiddenTuTienFloor) jade.brassGold.copy(alpha = 0.70f)
+                        else if (floorUnlocked) jade.brassGold.copy(alpha = 0.48f)
+                        else jade.cinnabar.copy(alpha = 0.55f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -909,19 +1003,22 @@ private fun StickyBuildingControlsBar(
                         ) {
                             Text(
                                 text = floorDef.name,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = WuxiaDisplayFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
                                 color = if (floorDef.isForbiddenTuTienFloor) jade.coinGold else jade.accentText
                             )
                             Text(
                                 text = "Danh Vọng: ${state.reputation}/${floorDef.requiredReputation}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                color = if (state.reputation >= floorDef.requiredReputation) jade.statusSuccess else jade.statusDanger
+                                color = if (state.reputation >= floorDef.requiredReputation) jade.statusSuccess else jade.cinnabar
                             )
                         }
                         Text(
                             text = if (floorUnlocked) floorDef.description else floorReason,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (floorUnlocked) MaterialTheme.colorScheme.onSurfaceVariant else jade.statusDanger
+                            color = if (floorUnlocked) MaterialTheme.colorScheme.onSurfaceVariant else jade.cinnabar
                         )
                     }
                 }
@@ -964,6 +1061,9 @@ private fun StickyBuildingControlsBar(
                     EquipmentSetStyle.THAN_PHAP,
                     EquipmentSetStyle.TU_LUYEN
                 ).map { it to it.displayName }
+            val tabTrackShape = RoundedCornerShape(6.dp)
+            val tabPillShape = RoundedCornerShape(5.dp)
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -974,11 +1074,11 @@ private fun StickyBuildingControlsBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RectangleShape)
+                        .clip(tabTrackShape)
                         .background(jade.progressTrack)
-                        .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RectangleShape)
+                        .border(0.85.dp, jade.brassGold.copy(alpha = 0.45f), tabTrackShape)
                         .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf(
                         0 to "Trang Bị",
@@ -988,9 +1088,13 @@ private fun StickyBuildingControlsBar(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RectangleShape)
-                                .background(if (selected) jade.glowStart.copy(alpha = 0.25f) else Color.Transparent)
-                                .border(if (selected) 0.9.dp else 0.dp, if (selected) jade.borderBright else Color.Transparent, RectangleShape)
+                                .clip(tabPillShape)
+                                .background(if (selected) jade.pineNavSurface else Color.Transparent)
+                                .border(
+                                    if (selected) 0.9.dp else 0.dp,
+                                    if (selected) jade.brassGold.copy(alpha = 0.78f) else Color.Transparent,
+                                    tabPillShape
+                                )
                                 .clickable { onSelectEqCategoryTab(tabIdx) }
                                 .padding(vertical = 8.dp)
                                 .testTag("equipment_shop_tab_$tabIdx"),
@@ -998,8 +1102,10 @@ private fun StickyBuildingControlsBar(
                         ) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                                color = if (selected) jade.accentText else jade.inkMuted,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) Color(0xFFFAF6EC) else jade.inkMuted,
                                 maxLines = 1
                             )
                         }
@@ -1063,18 +1169,21 @@ private fun StickyBuildingControlsBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(jade.headerSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Surface(
-                    color = if (pending > 0L) jade.coinGold.copy(alpha = if (jade.isDark) 0.18f else 0.14f) else jade.cardElevated,
-                    shape = RectangleShape,
-                    border = BorderStroke(
-                        1.dp,
-                        if (pending > 0L) jade.coinGold else jade.borderBright.copy(alpha = 0.35f)
-                    ),
+                    color = if (pending > 0L) jade.brassGold.copy(alpha = if (jade.isDark) 0.22f else 0.16f) else jade.cardElevated,
+                    shape = JadeCardShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
+                        .ancientDoubleFrame(
+                            outerColor = if (pending > 0L) jade.brassGold else jade.borderBright.copy(alpha = 0.40f),
+                            innerColor = jade.brassGold.copy(alpha = 0.22f),
+                            cornerAccentColor = if (pending > 0L) jade.brassGold else jade.pineNavSurface,
+                            cornerRadius = 8.dp
+                        )
                         .clickable(enabled = pending > 0L) { onCollectBusinessIncome() }
                         .testTag("collect_estate_income")
                 ) {
@@ -1085,11 +1194,23 @@ private fun StickyBuildingControlsBar(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Chờ Thu",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (pending > 0L) jade.coinGold else jade.inkMuted
-                        )
+                        Column {
+                            Text(
+                                text = "Chờ Thu",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = WuxiaDisplayFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (pending > 0L) jade.coinGold else jade.inkMuted
+                            )
+                            if (pending > 0L) {
+                                Text(
+                                    text = "Chạm thu ngân lượng sản nghiệp",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = jade.inkMuted
+                                )
+                            }
+                        }
                         CurrencyAmountIconDisplay(
                             totalCopper = pending,
                             textColor = if (pending > 0L) jade.coinGold else jade.inkMuted,
@@ -1097,12 +1218,22 @@ private fun StickyBuildingControlsBar(
                         )
                     }
                 }
+                AncientDropdownSelector(
+                    prefix = "Phạm Vi",
+                    selectedLabel = estateFilter.label,
+                    options = EstateRealmFilter.entries.map { it to it.label },
+                    onSelect = onSelectEstateFilter,
+                    testTag = "estate_filter_dropdown"
+                )
             }
             StickyBottomDivider()
         }
 
         TownBuilding.MARKET -> {
             val sellCount = state.crops.values.sum() + state.seeds.values.sum()
+            val tabTrackShape = RoundedCornerShape(6.dp)
+            val tabPillShape = RoundedCornerShape(5.dp)
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1113,9 +1244,9 @@ private fun StickyBuildingControlsBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RectangleShape)
+                        .clip(tabTrackShape)
                         .background(jade.progressTrack)
-                        .border(0.8.dp, jade.borderBright.copy(alpha = 0.35f), RectangleShape)
+                        .border(0.85.dp, jade.brassGold.copy(alpha = 0.45f), tabTrackShape)
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
@@ -1129,9 +1260,13 @@ private fun StickyBuildingControlsBar(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RectangleShape)
-                                .background(if (selected) jade.glowStart.copy(alpha = 0.25f) else Color.Transparent)
-                                .border(if (selected) 0.9.dp else 0.dp, if (selected) jade.borderBright else Color.Transparent, RectangleShape)
+                                .clip(tabPillShape)
+                                .background(if (selected) jade.pineNavSurface else Color.Transparent)
+                                .border(
+                                    if (selected) 0.9.dp else 0.dp,
+                                    if (selected) jade.brassGold.copy(alpha = 0.78f) else Color.Transparent,
+                                    tabPillShape
+                                )
                                 .clickable { onSelectMarketTab(tab) }
                                 .padding(vertical = 8.dp)
                                 .testTag("market_tab_${tab.name.lowercase()}"),
@@ -1139,8 +1274,10 @@ private fun StickyBuildingControlsBar(
                         ) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                                color = if (selected) jade.accentText else jade.inkMuted,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) Color(0xFFFAF6EC) else jade.inkMuted,
                                 maxLines = 1
                             )
                         }
@@ -1160,94 +1297,278 @@ private fun StickyBuildingControlsBar(
         }
 
         TownBuilding.VILLAGE_JOBS -> {
-            val activeDef = state.activeJob?.let { GameCatalog.jobById(it.jobId) }
+            val activeJob = state.activeJob
+            val activeDef = activeJob?.let { GameCatalog.jobById(it.jobId) }
+            val isWorking = activeJob != null && activeDef != null
+            val prog = if (activeJob != null && activeDef != null) {
+                (activeJob.elapsedSeconds / activeDef.durationSeconds).toFloat().coerceIn(0f, 1f)
+            } else 0f
+            val rem = if (activeJob != null && activeDef != null) {
+                (activeDef.durationSeconds - activeJob.elapsedSeconds).coerceAtLeast(0.0)
+            } else 0.0
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(jade.headerSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                if (state.activeJob != null && activeDef != null) {
-                    val prog = (state.activeJob.elapsedSeconds / activeDef.durationSeconds).toFloat().coerceIn(0f, 1f)
-                    val rem = (activeDef.durationSeconds - state.activeJob.elapsedSeconds).coerceAtLeast(0.0)
-                    val profProg = state.professions[activeDef.id] ?: com.example.model.ProfessionProgress()
-                    val wage = GameFormulas.professionRewardCopper(activeDef, profProg.tier, profProg.level)
-                    JadeCard(
-                        highlighted = true,
-                        borderColor = jade.coinGold.copy(alpha = 0.8f),
-                        contentPadding = PaddingValues(12.dp)
+                JadeCard(
+                    highlighted = isWorking,
+                    borderColor = if (isWorking) jade.brassGold.copy(alpha = 0.85f) else jade.borderBright.copy(alpha = 0.50f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag(
+                        if (isWorking) "village_jobs_working_status" else "village_jobs_idle_status"
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Filled.WorkHistory,
-                                    contentDescription = null,
-                                    tint = jade.coinGold,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = "Đang Làm: ${activeDef.name}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = jade.coinGold
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.WorkHistory,
+                                contentDescription = null,
+                                tint = if (isWorking) jade.coinGold else jade.accentText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(7.dp))
                             Text(
-                                text = "+${GameFormulas.formatCurrencyCompact(wage)}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = WuxiaMonoFamily,
+                                text = if (activeDef != null) "Làm việc: ${activeDef.name}" else "Rảnh",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = WuxiaDisplayFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = jade.statusSuccess
+                                color = if (isWorking) jade.coinGold else jade.accentText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(Modifier.height(7.dp))
-                        GlowingProgressBar(
-                            progress = prog,
-                            startColor = jade.coinGold,
-                            endColor = Color(0xFFFDE68A),
-                            height = 15.dp,
-                            showShimmer = true,
-                            labelLeft = "Đang Làm",
-                            labelRight = "Còn ${GameFormulas.formatDecimal(rem, 1)}s",
-                            modifier = Modifier.testTag("active_job_progress_bar")
+                        Spacer(Modifier.width(8.dp))
+                        JobWorkingAnimation(
+                            jobId = activeDef?.id,
+                            isWorking = isWorking
                         )
                     }
-                } else {
-                    Surface(
-                        color = jade.cardElevated,
-                        shape = RectangleShape,
-                        border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("village_jobs_idle_status")
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Trạng thái: Đang Rảnh",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = jade.accentText
-                            )
-                            Text(
-                                text = "Thể Lực: ${state.stamina.toInt()}/${stats.maxStamina.toInt()}",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = WuxiaMonoFamily),
-                                color = jade.staminaEnd
-                            )
-                        }
-                    }
+                    Spacer(Modifier.height(6.dp))
+                    GlowingProgressBar(
+                        progress = prog,
+                        startColor = if (isWorking) jade.coinGold else jade.glowStart,
+                        endColor = if (isWorking) Color(0xFFFDE68A) else jade.glowEnd,
+                        height = 14.dp,
+                        showShimmer = isWorking,
+                        labelRight = if (isWorking) {
+                            "Còn ${GameFormulas.formatDecimal(rem, 1)}s"
+                        } else {
+                            "TL: ${state.stamina.toInt()}/${stats.maxStamina.toInt()}"
+                        },
+                        modifier = Modifier.testTag("active_job_progress_bar")
+                    )
                 }
             }
             StickyBottomDivider()
+        }
+    }
+}
+
+@Composable
+private fun JobWorkingAnimation(
+    jobId: String?,
+    isWorking: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val infinite = rememberInfiniteTransition(label = "job_anim")
+    val swing by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isWorking) 650 else 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "job_swing"
+    )
+    val flow by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isWorking) 900 else 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "job_flow"
+    )
+
+    val gold = jade.coinGold
+    val accent = jade.accentText
+    val water = jade.glowEnd
+    val muted = jade.inkMuted
+
+    Canvas(
+        modifier = modifier
+            .size(width = 48.dp, height = 22.dp)
+            .testTag(if (isWorking) "job_anim_${jobId}" else "job_anim_idle")
+    ) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+
+        if (!isWorking || jobId == null) {
+            val alpha = 0.35f + swing * 0.45f
+            val r = 4.5f + swing * 1.5f
+            val diamond = Path().apply {
+                moveTo(cx, cy - r)
+                lineTo(cx + r, cy)
+                lineTo(cx, cy + r)
+                lineTo(cx - r, cy)
+                close()
+            }
+            drawPath(diamond, color = accent.copy(alpha = alpha))
+            drawLine(
+                color = muted.copy(alpha = 0.45f),
+                start = Offset(w * 0.16f, cy),
+                end = Offset(cx - r - 4f, cy),
+                strokeWidth = 1.6f,
+                cap = StrokeCap.Square
+            )
+            drawLine(
+                color = muted.copy(alpha = 0.45f),
+                start = Offset(cx + r + 4f, cy),
+                end = Offset(w * 0.84f, cy),
+                strokeWidth = 1.6f,
+                cap = StrokeCap.Square
+            )
+            return@Canvas
+        }
+
+        when (jobId) {
+            "job_luc_dao" -> {
+                drawRect(
+                    color = Color(0xFFB45309),
+                    topLeft = Offset(w * 0.14f, h * 0.68f),
+                    size = Size(w * 0.52f, h * 0.24f)
+                )
+                val angle = -38f + swing * 54f
+                rotate(degrees = angle, pivot = Offset(w * 0.78f, h * 0.72f)) {
+                    drawLine(
+                        color = accent,
+                        start = Offset(w * 0.78f, h * 0.72f),
+                        end = Offset(w * 0.44f, h * 0.22f),
+                        strokeWidth = 2.6f,
+                        cap = StrokeCap.Square
+                    )
+                    drawRect(
+                        color = gold,
+                        topLeft = Offset(w * 0.34f, h * 0.14f),
+                        size = Size(w * 0.14f, h * 0.24f)
+                    )
+                }
+                if (swing > 0.75f) {
+                    drawRect(gold, Offset(w * 0.26f, h * 0.44f), Size(3.5f, 3.5f))
+                    drawRect(gold, Offset(w * 0.50f, h * 0.38f), Size(3.5f, 3.5f))
+                }
+            }
+
+            "job_than_phap" -> {
+                val shift = flow * w * 0.45f
+                for (i in 0..2) {
+                    val y = h * (0.24f + i * 0.26f)
+                    val xStart = ((w * 0.1f + i * 11f + shift) % (w * 0.75f))
+                    drawLine(
+                        color = water.copy(alpha = 0.85f),
+                        start = Offset(xStart, y),
+                        end = Offset(xStart + 12f, y),
+                        strokeWidth = 2.0f,
+                        cap = StrokeCap.Square
+                    )
+                }
+                val lanternX = w * (0.55f + swing * 0.22f)
+                drawRect(
+                    color = gold,
+                    topLeft = Offset(lanternX, h * 0.22f),
+                    size = Size(7f, 11f)
+                )
+                drawRect(
+                    color = accent,
+                    topLeft = Offset(lanternX, h * 0.22f),
+                    size = Size(7f, 11f),
+                    style = Stroke(1.3f)
+                )
+            }
+
+            "job_the_phach" -> {
+                val tilt = (swing - 0.5f) * 5f
+                drawLine(
+                    color = gold,
+                    start = Offset(w * 0.15f, h * 0.34f + tilt),
+                    end = Offset(w * 0.85f, h * 0.34f - tilt),
+                    strokeWidth = 2.6f,
+                    cap = StrokeCap.Square
+                )
+                drawLine(accent, Offset(w * 0.24f, h * 0.34f + tilt), Offset(w * 0.24f, h * 0.58f + tilt), 1.5f)
+                drawLine(accent, Offset(w * 0.76f, h * 0.34f - tilt), Offset(w * 0.76f, h * 0.58f - tilt), 1.5f)
+                drawRect(water, Offset(w * 0.16f, h * 0.58f + tilt), Size(w * 0.16f, h * 0.28f))
+                drawRect(water, Offset(w * 0.68f, h * 0.58f - tilt), Size(w * 0.16f, h * 0.28f))
+            }
+
+            "job_ngo_tinh" -> {
+                drawRect(
+                    color = accent.copy(alpha = 0.18f),
+                    topLeft = Offset(w * 0.14f, h * 0.26f),
+                    size = Size(w * 0.72f, h * 0.58f)
+                )
+                drawRect(
+                    color = accent,
+                    topLeft = Offset(w * 0.14f, h * 0.26f),
+                    size = Size(w * 0.72f, h * 0.58f),
+                    style = Stroke(1.4f)
+                )
+                val inkLen = w * (0.15f + swing * 0.42f)
+                drawLine(
+                    color = gold,
+                    start = Offset(w * 0.24f, h * 0.55f),
+                    end = Offset(w * 0.24f + inkLen, h * 0.55f),
+                    strokeWidth = 2.2f,
+                    cap = StrokeCap.Square
+                )
+                val tipX = w * 0.24f + inkLen
+                drawLine(
+                    color = accent,
+                    start = Offset(tipX, h * 0.55f),
+                    end = Offset(tipX + 8f, h * 0.12f),
+                    strokeWidth = 2.4f,
+                    cap = StrokeCap.Square
+                )
+            }
+
+            else -> {
+                drawRect(
+                    color = accent.copy(alpha = 0.25f),
+                    topLeft = Offset(w * 0.24f, h * 0.62f),
+                    size = Size(w * 0.52f, h * 0.30f)
+                )
+                drawRect(
+                    color = accent,
+                    topLeft = Offset(w * 0.24f, h * 0.62f),
+                    size = Size(w * 0.52f, h * 0.30f),
+                    style = Stroke(1.5f)
+                )
+                val flameH = h * (0.28f + swing * 0.20f)
+                val flame = Path().apply {
+                    moveTo(cx, h * 0.62f - flameH)
+                    lineTo(cx + 8f, h * 0.62f)
+                    lineTo(cx - 8f, h * 0.62f)
+                    close()
+                }
+                drawPath(flame, color = gold)
+                val riseY = h * (0.52f - flow * 0.42f)
+                drawRect(water.copy(alpha = 1f - flow * 0.7f), Offset(cx - 8f, riseY), Size(3.5f, 3.5f))
+                drawRect(gold.copy(alpha = 1f - flow * 0.7f), Offset(cx + 5f, riseY + 2f), Size(3.5f, 3.5f))
+            }
         }
     }
 }
@@ -1259,11 +1580,11 @@ private fun StickyBottomDivider() {
         modifier = Modifier
             .fillMaxWidth()
             .height(0.8.dp)
-            .background(jade.borderBright.copy(alpha = 0.35f))
+            .background(jade.brassGold.copy(alpha = 0.35f))
     )
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
+private fun LazyListScope.martialHallItems(
     state: GameState,
     onJoinMartialHall: () -> Unit,
     onPracticeMartialHall: () -> Unit,
@@ -1282,25 +1603,47 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
 
         JadeCard(
             highlighted = !state.hasJoinedSect || state.sectRank >= GameCatalog.MAX_SECT_RANK,
-            borderColor = jade.coinGold.copy(alpha = 0.75f),
+            borderColor = if (!state.hasJoinedSect) jade.cinnabar.copy(alpha = 0.75f) else jade.brassGold.copy(alpha = 0.80f),
             contentPadding = PaddingValues(15.dp)
         ) {
-            Text(
-                text = "Thanh Vân Võ Quán",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = jade.coinGold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Thanh Vân Võ Quán",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = jade.coinGold
+                )
+                CinnabarSealStamp(
+                    text = if (state.hasJoinedSect) rankDef.title else "Nhập Môn",
+                    sealColor = if (state.hasJoinedSect) jade.pineNavSurface else jade.cinnabar
+                )
+            }
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Truyền thụ Tâm Pháp: Bát Đoạn Cẩm (Nhất Phẩm)",
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Truyền thụ Tâm Pháp: Bát Đoạn Cẩm",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                CinnabarSealStamp(text = "Nhất Phẩm", sealColor = jade.cinnabar)
+            }
             if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_TRAN) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Buff Rèn Luyện: +${GameFormulas.formatDecimal(GameFormulas.voQuanTrainingBuff(state), 1)} Khí Huyết/lần (theo Cấp ${state.sectRank})",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = jade.statusSuccess
                 )
             }
@@ -1318,12 +1661,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                JadeGlowButton(
+                TownBeveledActionButton(
                     text = if (canJoin) "Nộp 10 Bạc Nhập Môn" else "Chưa Đủ Điều Kiện Nhập Môn",
+                    tone = if (canJoin) WuxiaBevelTone.CINNABAR else WuxiaBevelTone.STONE,
                     enabled = canJoin,
-                    accentStart = jade.coinGold,
-                    accentEnd = Color(0xFFFDE68A),
                     onClick = onJoinMartialHall,
+                    fontSize = 12f,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("join_martial_hall_button")
@@ -1367,36 +1711,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                     val hasSilver = state.totalCopper >= GameCatalog.SECT_PRACTICE_COST_COPPER
                     val hasStamina = state.stamina >= GameCatalog.SECT_PRACTICE_STAMINA_COST
                     val canPractice = !state.isDeceased && examElapsed == null && hasSilver && hasStamina
-                    Button(
-                        onClick = onPracticeMartialHall,
+                    TownBeveledActionButton(
+                        text = if (examElapsed != null) {
+                            "Đang Khảo Hạch Võ Quán..."
+                        } else {
+                            "Khảo Hạch (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s • -9 Bạc • -${GameCatalog.SECT_PRACTICE_STAMINA_COST.toInt()} TL → +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} CH)"
+                        },
+                        tone = if (canPractice) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                         enabled = canPractice,
-                        shape = RectangleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = jade.glowStart,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            disabledContainerColor = jade.cardElevated,
-                            disabledContentColor = jade.inkMuted
-                        ),
-                        border = if (canPractice) null else BorderStroke(0.8.dp, jade.borderSubtle),
+                        onClick = onPracticeMartialHall,
+                        fontSize = 11f,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("practice_martial_hall_button")
-                    ) {
-                        Text(
-                            text = if (examElapsed != null) {
-                                "Đang Khảo Hạch Võ Quán..."
-                            } else {
-                                "Khảo Hạch (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s • -9 Bạc • -${GameCatalog.SECT_PRACTICE_STAMINA_COST.toInt()} TL → +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} CH)"
-                            },
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    )
                 } else {
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         color = jade.statusSuccess.copy(alpha = if (jade.isDark) 0.16f else 0.10f),
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(0.9.dp, jade.statusSuccess.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1433,7 +1767,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
 
         JadeCard(
             highlighted = state.hasJoinedSect && !state.hasCompletedKhaiMach,
-            borderColor = if (state.hasCompletedKhaiMach) jade.statusSuccess.copy(alpha = 0.7f) else jade.borderBright.copy(alpha = 0.65f),
+            borderColor = if (state.hasCompletedKhaiMach) jade.statusSuccess.copy(alpha = 0.72f) else jade.brassGold.copy(alpha = 0.65f),
             contentPadding = PaddingValues(14.dp)
         ) {
             Row(
@@ -1443,7 +1777,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             ) {
                 Text(
                     text = "Bộ Vật Phẩm Khai Mạch",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = if (state.hasCompletedKhaiMach) jade.statusSuccess else jade.accentText
                 )
                 Text(
@@ -1468,20 +1805,27 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                     val isOwned = item.id in state.ownedKhaiMachItemIds
                     val canBuy = !isOwned && !state.hasCompletedKhaiMach && state.totalCopper >= item.priceCopper
                     Surface(
-                        color = jade.progressTrack.copy(alpha = 0.7f),
-                        shape = RectangleShape,
+                        color = jade.cardElevated,
+                        shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(
-                            0.8.dp,
-                            if (isOwned) jade.statusSuccess.copy(alpha = 0.6f) else item.rarity.color.copy(alpha = 0.45f)
+                            0.85.dp,
+                            if (isOwned || state.hasCompletedKhaiMach) jade.statusSuccess.copy(alpha = 0.60f)
+                            else item.rarity.color.copy(alpha = 0.48f)
                         )
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            RarityItemIconBox(
+                                category = WuxiaItemCategory.ACCESSORY,
+                                rarityColor = if (isOwned || state.hasCompletedKhaiMach) jade.statusSuccess else item.rarity.color,
+                                isLocked = !isOwned && !state.hasCompletedKhaiMach && !canBuy,
+                                size = 38.dp
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1489,7 +1833,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                                 ) {
                                     Text(
                                         text = item.name,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = WuxiaDisplayFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = if (isOwned) jade.statusSuccess else item.rarity.color
                                     )
                                     RarityBadge(item.rarity)
@@ -1508,29 +1855,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                                     color = jade.coinGold
                                 )
                             }
-                            Spacer(Modifier.width(8.dp))
                             if (isOwned || state.hasCompletedKhaiMach) {
-                                Text(
-                                    text = "Đã có",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = jade.statusSuccess
-                                )
+                                CinnabarSealStamp(text = "Đã có", sealColor = jade.statusSuccess)
                             } else {
-                                Button(
-                                    onClick = { onBuyKhaiMachItem(item.id) },
+                                TownBeveledActionButton(
+                                    text = "Mua",
+                                    tone = if (canBuy) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                                     enabled = canBuy,
-                                    shape = RectangleShape,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = jade.glowStart,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        disabledContainerColor = jade.cardElevated,
-                                        disabledContentColor = jade.inkMuted
-                                    ),
+                                    onClick = { onBuyKhaiMachItem(item.id) },
+                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
                                     modifier = Modifier.testTag("buy_khai_mach_${item.id}")
-                                ) {
-                                    Text("Mua", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                }
+                                )
                             }
                         }
                     }
@@ -1559,12 +1894,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                JadeGlowButton(
+                TownBeveledActionButton(
                     text = "Đả Thông Kinh Mạch (Khai Mạch)",
+                    tone = if (canActivate) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                     enabled = canActivate,
-                    accentStart = jade.coinGold,
-                    accentEnd = Color(0xFFFDE68A),
                     onClick = onCompleteKhaiMach,
+                    fontSize = 12f,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("complete_khai_mach_button")
@@ -1590,7 +1926,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             }
             JadeCard(
                 highlighted = true,
-                borderColor = jade.coinGold.copy(alpha = 0.8f),
+                borderColor = jade.brassGold.copy(alpha = 0.8f),
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Row(
@@ -1600,7 +1936,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                 ) {
                     Text(
                         text = patronDef.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = WuxiaDisplayFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
                         color = jade.coinGold
                     )
                     Text(
@@ -1659,7 +1998,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
 
         JadeCard(
             highlighted = hasDebt,
-            borderColor = if (hasDebt) jade.statusDanger.copy(alpha = 0.8f) else jade.borderBright.copy(alpha = 0.4f),
+            borderColor = if (hasDebt) jade.cinnabar.copy(alpha = 0.85f) else jade.borderBright.copy(alpha = 0.42f),
             contentPadding = PaddingValues(14.dp)
         ) {
             Row(
@@ -1673,7 +2012,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                         isStipendRank -> "Bổng Lộc Hàng Tháng"
                         else -> "Học Phí Hàng Tháng"
                     },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = jade.accentText
                 )
                 Text(
@@ -1692,8 +2034,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             Spacer(Modifier.height(8.dp))
             Surface(
                 color = jade.softSky,
-                shape = RectangleShape,
-                border = BorderStroke(0.75.dp, jade.borderBright.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(0.75.dp, jade.borderBright.copy(alpha = 0.40f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -1721,9 +2063,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             if (hasDebt && isTuitionRank) {
                 Spacer(Modifier.height(10.dp))
                 Surface(
-                    color = jade.statusDanger.copy(alpha = if (jade.isDark) 0.16f else 0.10f),
-                    shape = RectangleShape,
-                    border = BorderStroke(0.9.dp, jade.statusDanger.copy(alpha = 0.7f)),
+                    color = jade.cinnabar.copy(alpha = if (jade.isDark) 0.16f else 0.10f),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(0.9.dp, jade.cinnabar.copy(alpha = 0.75f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1733,25 +2075,27 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                         Icon(
                             imageVector = Icons.Filled.Warning,
                             contentDescription = null,
-                            tint = jade.statusDanger,
+                            tint = jade.cinnabar,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Nợ ${state.tuitionDebtMonths}/${GameCatalog.MAX_TUITION_DEBT_MONTHS} tháng (quá 3 tháng sẽ bị trục xuất)",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = jade.statusDanger
+                            color = jade.cinnabar
                         )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 val fee = rankDef.monthlyTuitionCopper
-                JadeGlowButton(
+                val canPay = state.totalCopper >= fee
+                TownBeveledActionButton(
                     text = "Đóng ${GameFormulas.formatCurrencyCompact(fee)} Trả Nợ",
-                    enabled = state.totalCopper >= fee,
-                    accentStart = jade.coinGold,
-                    accentEnd = Color(0xFFFDE68A),
+                    tone = if (canPay) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
+                    enabled = canPay,
                     onClick = onPayMonthlyTuition,
+                    fontSize = 12f,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("pay_tuition_button")
@@ -1774,7 +2118,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
         JadeCard(
             highlighted = isCurrent,
             borderColor = when {
-                isCurrent -> jade.coinGold
+                isCurrent -> jade.brassGold
                 isPassed -> jade.statusSuccess.copy(alpha = 0.55f)
                 else -> null
             },
@@ -1787,7 +2131,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
             ) {
                 Text(
                     text = "Cấp ${tier.rank}: ${tier.title}",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = WuxiaDisplayFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = when {
                         isCurrent -> jade.coinGold
                         isPassed -> jade.statusSuccess
@@ -1800,7 +2147,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.martialHallItems(
                         isPassed -> "Đã đạt"
                         else -> "${tier.requiredContribution.toInt()} Cống Hiến"
                     },
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
                     color = when {
                         isCurrent -> jade.coinGold
                         isPassed -> jade.statusSuccess
@@ -1831,7 +2181,7 @@ private fun PrereqStatusRow(
         Icon(
             imageVector = if (met) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
             contentDescription = null,
-            tint = if (met) jade.statusSuccess else jade.statusDanger,
+            tint = if (met) jade.statusSuccess else jade.cinnabar,
             modifier = Modifier.size(14.dp)
         )
         Text(

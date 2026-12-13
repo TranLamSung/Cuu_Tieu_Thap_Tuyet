@@ -1,6 +1,6 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -11,6 +11,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+
+val JadeCardCornerRadius = 8.dp
+val JadeCardShape = RoundedCornerShape(JadeCardCornerRadius)
 
 @Immutable
 data class JadeExtendedColors(
@@ -42,6 +45,10 @@ data class JadeExtendedColors(
     val goldBtnStart: Color,
     val goldBtnEnd: Color,
     val goldBtnText: Color,
+    val cinnabar: Color = CinnabarDeep,
+    val cardShadow: Color = Color(0xFF222629),
+    val pineNavSurface: Color = InkCerulean,
+    val brassGold: Color = GoldLightAccent,
 )
 
 private val ThuyMacLightExtended = JadeExtendedColors(
@@ -49,12 +56,12 @@ private val ThuyMacLightExtended = JadeExtendedColors(
     abyss = InkPaperBackdrop,
     headerSurface = InkHeaderSurface,
     cardElevated = InkCardElevated,
-    cardBottom = InkPaperBackground,
+    cardBottom = InkCardSurface,
     softSky = InkSkyPale,
     skyWash = InkSkyWash,
     progressTrack = InkTrackLight,
-    borderBright = InkCerulean,
-    borderSubtle = InkSkyWash,
+    borderBright = InkBorderLight,
+    borderSubtle = InkBorderLight.copy(alpha = 0.28f),
     glowStart = InkCerulean,
     glowEnd = InkCeruleanBright,
     accentText = InkCerulean,
@@ -64,15 +71,19 @@ private val ThuyMacLightExtended = JadeExtendedColors(
     hpEnd = HpLightEnd,
     staminaStart = StaminaLightStart,
     staminaEnd = StaminaLightEnd,
-    coinGold = GoldLightAccent,
+    coinGold = Color(0xFFA97822),
     coinSilver = CoinSilverDeep,
     coinCopper = CoinCopperDeep,
-    statusGold = GoldLightAccent,
+    statusGold = Color(0xFFB5761E),
     statusSuccess = StaminaLightStart,
-    statusDanger = Color(0xFFDC2626),
+    statusDanger = StatusDanger,
     goldBtnStart = GoldButtonStart,
     goldBtnEnd = GoldButtonEnd,
-    goldBtnText = Color.White,
+    goldBtnText = Color(0xFF2E2311),
+    cinnabar = CinnabarDeep,
+    cardShadow = SumiInkPrimary,
+    pineNavSurface = InkCerulean,
+    brassGold = GoldLightAccent,
 )
 
 private val DaNgocDarkExtended = JadeExtendedColors(
@@ -85,7 +96,7 @@ private val DaNgocDarkExtended = JadeExtendedColors(
     skyWash = SkyJadeCardElevated,
     progressTrack = SkyJadeTrack,
     borderBright = SkyJadeBorder,
-    borderSubtle = SkyJadeBorder.copy(alpha = 0.34f),
+    borderSubtle = SkyJadeBorder.copy(alpha = 0.24f),
     glowStart = SkyJadeGlowStart,
     glowEnd = SkyJadeGlowEnd,
     accentText = SkyJadeGlowEnd,
@@ -101,9 +112,13 @@ private val DaNgocDarkExtended = JadeExtendedColors(
     statusGold = Color(0xFFFBBF24),
     statusSuccess = Color(0xFF34D399),
     statusDanger = Color(0xFFF87171),
-    goldBtnStart = Color(0xFFF59E0B),
-    goldBtnEnd = Color(0xFFFDE68A),
+    goldBtnStart = Color(0xFFC87D32),
+    goldBtnEnd = Color(0xFFE9B95B),
     goldBtnText = InkOnGlow,
+    cinnabar = Color(0xFFD96452),
+    cardShadow = Color.Black,
+    pineNavSurface = SkyJadeSurface,
+    brassGold = CoinGold,
 )
 
 val LocalJadeColors = staticCompositionLocalOf { ThuyMacLightExtended }
@@ -112,7 +127,7 @@ private val ThuyMacLightColorScheme = lightColorScheme(
     primary = InkCerulean,
     onPrimary = Color.White,
     primaryContainer = InkSkyPale,
-    onPrimaryContainer = Color(0xFF075985),
+    onPrimaryContainer = InkCerulean,
     secondary = InkCeruleanBright,
     onSecondary = Color.White,
     secondaryContainer = InkSkyWash,
@@ -124,10 +139,10 @@ private val ThuyMacLightColorScheme = lightColorScheme(
     surface = InkCardSurface,
     onSurface = SumiInkPrimary,
     surfaceVariant = InkSkyPale,
-    onSurfaceVariant = SumiInkSecondary,
+    onSurfaceVariant = SumiInkMuted,
     outline = InkCerulean,
-    outlineVariant = InkSkyWash,
-    error = Color(0xFFDC2626),
+    outlineVariant = InkCerulean.copy(alpha = 0.20f),
+    error = StatusDanger,
     onError = Color.White
 )
 
@@ -149,17 +164,17 @@ private val DaNgocDarkColorScheme = darkColorScheme(
     surfaceVariant = SkyJadeCardElevated,
     onSurfaceVariant = InkSecondary,
     outline = SkyJadeBorder,
-    outlineVariant = SkyJadeBorder.copy(alpha = 0.28f),
+    outlineVariant = SkyJadeBorder.copy(alpha = 0.24f),
     error = Color(0xFFF87171),
     onError = InkOnGlow
 )
 
 private val SkyJadeShapes = Shapes(
-    extraSmall = CutCornerShape(0.dp),
-    small = CutCornerShape(0.dp),
-    medium = CutCornerShape(0.dp),
-    large = CutCornerShape(0.dp),
-    extraLarge = CutCornerShape(0.dp)
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(8.dp),
+    extraLarge = RoundedCornerShape(12.dp)
 )
 
 @Composable

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -63,12 +62,15 @@ import com.example.ui.components.JadeBottomNavBar
 import com.example.ui.components.MartialChronicleDialog
 import com.example.ui.components.RenameCharacterDialog
 import com.example.ui.components.SettingsDialog
+import com.example.ui.components.ricePaperGrain
+import com.example.ui.components.wuxiaInkWashBackdrop
 import com.example.ui.screens.FarmScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MartialArtsScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.screens.TownScreen
 import com.example.ui.theme.CuuTieuTheme
+import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.viewmodel.GameViewModel
 import kotlin.math.floor
@@ -160,12 +162,14 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                         Modifier
                             .widthIn(max = 460.dp)
                             .fillMaxWidth()
-                            .border(1.dp, jade.borderBright.copy(alpha = 0.45f))
+                            .border(1.dp, jade.borderBright.copy(alpha = 0.25f), JadeCardShape)
                     } else {
                         Modifier.fillMaxWidth()
                     }
                 )
                 .background(MaterialTheme.colorScheme.background)
+                .ricePaperGrain(isDark = jade.isDark)
+                .wuxiaInkWashBackdrop(isDark = jade.isDark)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Fixed Sticky Header across all 5 tabs
@@ -198,6 +202,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onDepositPedestalFund = viewModel::depositPedestalFund,
                                 onWithdrawPedestalFund = viewModel::withdrawPedestalFund,
                                 onUpgradePedestal = viewModel::upgradePedestal,
+                                onAwakenCoreMartial = viewModel::joinMartialHall,
                                 onUpgradeCoreMartial = viewModel::upgradeCoreMartialArt,
                                 onGoToManualShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
@@ -306,9 +311,9 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                     val accent = if (evt.isPositive) jade.accentText else jade.statusGold
                     Surface(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
-                        shape = RectangleShape,
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.85f)),
-                        shadowElevation = 8.dp,
+                        shape = JadeCardShape,
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.70f)),
+                        shadowElevation = 6.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { viewModel.dismissToast() }

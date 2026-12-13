@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,27 +12,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -52,7 +56,12 @@ import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.TownBuilding
 import com.example.ui.components.ancientDoubleFrame
+import com.example.ui.components.pressScale
+import com.example.ui.components.ricePaperGrain
+import com.example.ui.theme.JadeCardCornerRadius
+import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
 import kotlin.math.PI
 import kotlin.math.cos
@@ -77,6 +86,8 @@ private data class MapPalette(
     val roadDash: Color,
     val wallFill: Color,
     val wallStroke: Color,
+    val gatePlaqueBg: Color,
+    val gatePlaqueText: Color,
     val sealRed: Color,
     val plaqueBg: Color,
     val plaqueBorder: Color,
@@ -96,53 +107,58 @@ private fun rememberMapPalette(isDark: Boolean): MapPalette {
             paperMid = Color(0xFF122732),
             paperBottom = Color(0xFF0C1B23),
             frameOuter = jade.borderBright.copy(alpha = 0.72f),
-            frameInner = jade.borderBright.copy(alpha = 0.28f),
-            frameCorner = jade.glowEnd,
+            frameInner = jade.brassGold.copy(alpha = 0.36f),
+            frameCorner = jade.brassGold,
             inkDark = Color(0xFFE0F2FE),
             inkMid = Color(0xFF8CC4DA),
-            inkSoft = Color(0xFF38BDF8).copy(alpha = 0.14f),
+            inkSoft = Color(0xFF38BDF8).copy(alpha = 0.10f),
             mountainFar = Color(0xFF1D4354).copy(alpha = 0.62f),
             mountainNear = Color(0xFF163544).copy(alpha = 0.85f),
             riverFill = Color(0xFF0B3A4E).copy(alpha = 0.78f),
             riverEdge = Color(0xFF38BDF8).copy(alpha = 0.42f),
-            roadDash = Color(0xFF7DD3FC).copy(alpha = 0.55f),
+            roadDash = Color(0xFF7DD3FC).copy(alpha = 0.50f),
             wallFill = Color(0xFF1B3442),
             wallStroke = Color(0xFF7DD3FC).copy(alpha = 0.75f),
-            sealRed = Color(0xFFDC4C58),
+            gatePlaqueBg = jade.pineNavSurface,
+            gatePlaqueText = Color(0xFFFAF6EC),
+            sealRed = jade.cinnabar,
             plaqueBg = Color(0xFF0E212B).copy(alpha = 0.94f),
-            plaqueBorder = Color(0xFF38BDF8).copy(alpha = 0.62f),
+            plaqueBorder = jade.brassGold.copy(alpha = 0.70f),
             plaqueText = Color(0xFFEBF6FA),
-            alertGold = Color(0xFFFBBF24),
-            alertRed = Color(0xFFEF4444),
-            treeInk = Color(0xFF34D399).copy(alpha = 0.34f),
-            compassInk = Color(0xFF7DD3FC).copy(alpha = 0.24f)
+            alertGold = jade.coinGold,
+            alertRed = jade.cinnabar,
+            treeInk = Color(0xFF34D399).copy(alpha = 0.30f),
+            compassInk = Color(0xFF7DD3FC).copy(alpha = 0.22f)
         )
     } else {
+        // Warm Xuan Parchment (#F5F1E6) + Pine-Jade (#1E4D45) + Antique Brass Gold (#C5A059) + Cinnabar (#B83B2A)
         MapPalette(
-            paperTop = Color(0xFFF3F8FB),
-            paperMid = Color(0xFFF8F6EF),
-            paperBottom = Color(0xFFEAF3F7),
-            frameOuter = Color(0xFF0369A1).copy(alpha = 0.76f),
-            frameInner = Color(0xFF0284C7).copy(alpha = 0.28f),
-            frameCorner = Color(0xFF0C4A6E),
-            inkDark = Color(0xFF0F172A),
-            inkMid = Color(0xFF334155),
-            inkSoft = Color(0xFF0369A1).copy(alpha = 0.10f),
-            mountainFar = Color(0xFF93C5DF).copy(alpha = 0.34f),
-            mountainNear = Color(0xFF64748B).copy(alpha = 0.20f),
-            riverFill = Color(0xFFBAE6FD).copy(alpha = 0.72f),
-            riverEdge = Color(0xFF0284C7).copy(alpha = 0.44f),
-            roadDash = Color(0xFF475569).copy(alpha = 0.62f),
-            wallFill = Color(0xFFDBE7EF),
-            wallStroke = Color(0xFF0C4A6E).copy(alpha = 0.78f),
-            sealRed = Color(0xFF9E2A35),
-            plaqueBg = Color(0xFFFFFFFF).copy(alpha = 0.95f),
-            plaqueBorder = Color(0xFF0369A1).copy(alpha = 0.62f),
-            plaqueText = Color(0xFF0F172A),
-            alertGold = Color(0xFFD97706),
-            alertRed = Color(0xFFDC2626),
-            treeInk = Color(0xFF0F766E).copy(alpha = 0.28f),
-            compassInk = Color(0xFF0C4A6E).copy(alpha = 0.19f)
+            paperTop = Color(0xFFF7F3E8),
+            paperMid = Color(0xFFF5F1E6),
+            paperBottom = Color(0xFFEDE5D2),
+            frameOuter = jade.pineNavSurface.copy(alpha = 0.86f),
+            frameInner = jade.brassGold.copy(alpha = 0.46f),
+            frameCorner = jade.pineNavSurface,
+            inkDark = Color(0xFF222629),
+            inkMid = Color(0xFF555148),
+            inkSoft = Color(0xFF1E4D45).copy(alpha = 0.06f),
+            mountainFar = Color(0xFF8CA8A0).copy(alpha = 0.26f),
+            mountainNear = Color(0xFF6B7F79).copy(alpha = 0.16f),
+            riverFill = Color(0xFFC8DCD7).copy(alpha = 0.72f),
+            riverEdge = Color(0xFF1E4D45).copy(alpha = 0.36f),
+            roadDash = Color(0xFF635B4C).copy(alpha = 0.56f),
+            wallFill = Color(0xFFE9E0CB),
+            wallStroke = Color(0xFF1E4D45).copy(alpha = 0.85f),
+            gatePlaqueBg = jade.pineNavSurface,
+            gatePlaqueText = Color(0xFFFAF6EC),
+            sealRed = jade.cinnabar,
+            plaqueBg = Color(0xFFFAF6EC).copy(alpha = 0.96f),
+            plaqueBorder = jade.brassGold.copy(alpha = 0.82f),
+            plaqueText = Color(0xFF222629),
+            alertGold = jade.brassGold,
+            alertRed = jade.cinnabar,
+            treeInk = Color(0xFF1E4D45).copy(alpha = 0.24f),
+            compassInk = Color(0xFF1E4D45).copy(alpha = 0.18f)
         )
     }
 }
@@ -171,14 +187,14 @@ private data class MapMarkerSpec(
     val microTagColor: Color? = null,
     val accentColor: Color,
     val isPrimary: Boolean = false,
+    val highlightCinnabar: Boolean = false,
     val onClick: () -> Unit
 )
 
 /**
- * Interactive single-sheet Ancient Ink-Wash Map ([Địa Đồ]) replacing the old Phường Thị list.
- * Sharp 0dp square classical framing:
+ * Interactive single-sheet Ancient Ink-Wash Map ([Địa Đồ]) matching Xuan Parchment & Wuxia art direction:
  * - Upper Region: [Thanh Khê Thành] with 7 buildings arranged along ancient city avenues.
- * - Center Divider: Crenellated ink-wash city wall & [Thanh Khê Môn] gatehouse.
+ * - Center Divider: Crenellated ink-wash city wall & Pine-Jade [THANH KHÊ MÔN] gatehouse.
  * - Lower Region: [Thôn Thanh Khê] countryside along a winding river with [Tiểu Viện] & [Làm Thuê Thôn].
  */
 @Composable
@@ -201,7 +217,7 @@ fun AncientWorldMapView(
     }
 
     val markers = listOf(
-        // === VÙNG THƯỢNG: THANH KHÊ THÀNH (7 công trình phân bố 2 bên trục phố cổ) ===
+        // === VÙNG THƯỢNG: THANH KHÊ THÀNH ===
         MapMarkerSpec(
             id = "martial_hall",
             title = "Võ Quán",
@@ -212,15 +228,16 @@ fun AncientWorldMapView(
             badgeDotColor = if (martialNeedsAction) palette.alertRed else null,
             microTag = martialTag,
             microTagColor = palette.alertRed,
-            accentColor = jade.coinGold,
+            accentColor = if (martialNeedsAction) palette.sealRed else jade.brassGold,
             isPrimary = true,
+            highlightCinnabar = martialNeedsAction,
             onClick = { onOpenBuilding(TownBuilding.MARTIAL_HALL) }
         ),
         MapMarkerSpec(
             id = "manual_shop",
             title = "Tàng Thư Các",
             xFraction = 0.24f,
-            yFraction = 0.275f,
+            yFraction = 0.278f,
             iconType = MapIconType.MANUAL_SHOP,
             testTag = TownBuilding.MANUAL_SHOP.testTag,
             accentColor = jade.accentText,
@@ -230,27 +247,27 @@ fun AncientWorldMapView(
             id = "alchemy_shop",
             title = "Đan Dược Đường",
             xFraction = 0.76f,
-            yFraction = 0.275f,
+            yFraction = 0.278f,
             iconType = MapIconType.ALCHEMY_SHOP,
             testTag = TownBuilding.ALCHEMY_SHOP.testTag,
-            accentColor = if (jade.isDark) Color(0xFFC084FC) else Color(0xFF7E22CE),
+            accentColor = if (jade.isDark) Color(0xFFC084FC) else Color(0xFF7E3A8E),
             onClick = { onOpenBuilding(TownBuilding.ALCHEMY_SHOP) }
         ),
         MapMarkerSpec(
             id = "equipment_shop",
             title = "Thần Binh Phố",
             xFraction = 0.23f,
-            yFraction = 0.405f,
+            yFraction = 0.408f,
             iconType = MapIconType.EQUIPMENT_SHOP,
             testTag = TownBuilding.EQUIPMENT_SHOP.testTag,
-            accentColor = if (jade.isDark) Color(0xFF38BDF8) else Color(0xFF0369A1),
+            accentColor = if (jade.isDark) Color(0xFF38BDF8) else jade.pineNavSurface,
             onClick = { onOpenBuilding(TownBuilding.EQUIPMENT_SHOP) }
         ),
         MapMarkerSpec(
             id = "estate",
             title = "Sản Nghiệp",
             xFraction = 0.77f,
-            yFraction = 0.405f,
+            yFraction = 0.408f,
             iconType = MapIconType.ESTATE,
             testTag = TownBuilding.ESTATE.testTag,
             badgeDotColor = if (pendingCopper > 0L) palette.alertGold else null,
@@ -259,15 +276,15 @@ fun AncientWorldMapView(
                 stats.passiveIncomePerSecCopper > 0L -> "+${GameFormulas.formatCurrencyCompact(stats.passiveIncomePerSecCopper)}/s"
                 else -> null
             },
-            microTagColor = palette.alertGold,
-            accentColor = jade.coinGold,
+            microTagColor = jade.coinGold,
+            accentColor = jade.brassGold,
             onClick = { onOpenBuilding(TownBuilding.ESTATE) }
         ),
         MapMarkerSpec(
             id = "inn",
             title = "Tửu Quán",
             xFraction = 0.25f,
-            yFraction = 0.530f,
+            yFraction = 0.532f,
             iconType = MapIconType.INN,
             testTag = TownBuilding.INN.testTag,
             accentColor = jade.staminaStart,
@@ -277,7 +294,7 @@ fun AncientWorldMapView(
             id = "market",
             title = "Thương Thị",
             xFraction = 0.75f,
-            yFraction = 0.530f,
+            yFraction = 0.532f,
             iconType = MapIconType.MARKET,
             testTag = TownBuilding.MARKET.testTag,
             badgeDotColor = if (totalCrops > 0) palette.alertGold else null,
@@ -287,12 +304,12 @@ fun AncientWorldMapView(
             onClick = { onOpenBuilding(TownBuilding.MARKET) }
         ),
 
-        // === VÙNG HẠ: THÔN THANH KHÊ (2 điểm mốc ven sông / chân núi) ===
+        // === VÙNG HẠ: THÔN THANH KHÊ ===
         MapMarkerSpec(
             id = "home_courtyard",
             title = "Tiểu Viện",
             xFraction = 0.27f,
-            yFraction = 0.835f,
+            yFraction = 0.838f,
             iconType = MapIconType.HOME_COURTYARD,
             testTag = "map_marker_home",
             accentColor = jade.accentText,
@@ -302,13 +319,13 @@ fun AncientWorldMapView(
             id = "village_jobs",
             title = "Làm Thuê Thôn",
             xFraction = 0.73f,
-            yFraction = 0.835f,
+            yFraction = 0.838f,
             iconType = MapIconType.VILLAGE_JOBS,
             testTag = TownBuilding.VILLAGE_JOBS.testTag,
             badgeDotColor = if (state.activeJob != null) palette.alertGold else null,
             microTag = if (state.activeJob != null) "Đang làm!" else null,
-            microTagColor = palette.alertGold,
-            accentColor = if (jade.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7),
+            microTagColor = jade.coinGold,
+            accentColor = jade.brassGold,
             onClick = { onOpenBuilding(TownBuilding.VILLAGE_JOBS) }
         )
     )
@@ -321,16 +338,23 @@ fun AncientWorldMapView(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RectangleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to palette.paperTop,
-                            0.55f to palette.paperMid,
-                            1.0f to palette.paperBottom
-                        )
+                .shadow(
+                    elevation = if (jade.isDark) 4.dp else 3.dp,
+                    shape = JadeCardShape,
+                    ambientColor = jade.cardShadow.copy(alpha = 0.14f),
+                    spotColor = jade.cardShadow.copy(alpha = 0.16f)
+                )
+                .clip(JadeCardShape)
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to palette.paperTop,
+                        0.55f to palette.paperMid,
+                        1.0f to palette.paperBottom
                     )
-                    .testTag("ancient_world_map")
-            ) {
+                )
+                .ricePaperGrain(isDark = jade.isDark)
+                .testTag("ancient_world_map")
+        ) {
             // 1. Base Ink-Wash Landscape, Mountains, River, Dashed Roads, City Wall & Watermarks
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawPaperTextureAndGrid(palette)
@@ -343,14 +367,14 @@ fun AncientWorldMapView(
                 drawOrnateCornerFretworkFrame(palette)
             }
 
-            // 2. Top-left vertical cinnabar seal stamp (Ấn triện cổ)
+            // 2. Top-left vertical cinnabar seal stamp (Ấn triện cổ ĐỊA ĐỒ)
             AncientCinnabarSeal(
                 line1 = "ĐỊA",
                 line2 = "ĐỒ",
                 sealColor = palette.sealRed,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 15.dp, top = 15.dp)
+                    .padding(start = 16.dp, top = 16.dp)
             )
 
             // 3. Fractional coordinate overlay for region plaques, gatehouse sign & all 9 markers
@@ -359,7 +383,7 @@ fun AncientWorldMapView(
                 items = buildList {
                     // Upper Region Plaque: Thanh Khê Thành
                     add(
-                        FractionalItem(0.50f, 0.055f) {
+                        FractionalItem(0.50f, 0.056f) {
                             RegionNamePlaque(
                                 name = "Thanh Khê Thành",
                                 sealChar = "THÀNH",
@@ -368,23 +392,27 @@ fun AncientWorldMapView(
                             )
                         }
                     )
-                    // Center Gate Plaque: Thanh Khê Môn
+                    // Center Gate Plaque: THANH KHÊ MÔN (Pine-Jade with Antique Brass Gold trim)
                     add(
                         FractionalItem(0.50f, 0.656f) {
+                            val gateShape = RoundedCornerShape(4.dp)
                             Box(
                                 modifier = Modifier
-                                    .background(palette.wallStroke)
-                                    .border(0.8.dp, palette.paperTop.copy(alpha = 0.7f), RectangleShape)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .shadow(2.dp, gateShape)
+                                    .clip(gateShape)
+                                    .background(palette.gatePlaqueBg)
+                                    .border(0.9.dp, jade.brassGold.copy(alpha = 0.80f), gateShape)
+                                    .padding(horizontal = 10.dp, vertical = 2.5.dp)
                             ) {
                                 Text(
                                     text = "THANH KHÊ MÔN",
                                     style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = WuxiaDisplayFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 8.5.sp,
-                                        letterSpacing = 1.1.sp
+                                        fontSize = 9.sp,
+                                        letterSpacing = 1.2.sp
                                     ),
-                                    color = if (jade.isDark) Color(0xFF07161E) else Color(0xFFF8FAFC),
+                                    color = palette.gatePlaqueText,
                                     maxLines = 1
                                 )
                             }
@@ -465,9 +493,13 @@ private fun RegionNamePlaque(
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val plaqueShape = RoundedCornerShape(6.dp)
+    val sealShape = RoundedCornerShape(3.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .shadow(2.dp, plaqueShape, ambientColor = Color.Black.copy(alpha = 0.08f))
+            .clip(plaqueShape)
             .background(palette.plaqueBg)
             .ancientDoubleFrame(
                 outerColor = palette.frameOuter,
@@ -475,23 +507,25 @@ private fun RegionNamePlaque(
                 cornerAccentColor = palette.sealRed,
                 outerWidth = 1.dp,
                 inset = 2.5.dp,
-                cornerLength = 4.5.dp
+                cornerLength = 5.dp,
+                cornerRadius = 6.dp
             )
             .padding(
-                horizontal = if (compact) 7.dp else 10.dp,
-                vertical = if (compact) 3.dp else 4.dp
+                horizontal = if (compact) 8.dp else 11.dp,
+                vertical = if (compact) 3.5.dp else 4.5.dp
             )
     ) {
         Box(
             modifier = Modifier
+                .clip(sealShape)
                 .background(palette.sealRed)
-                .padding(horizontal = 3.5.dp, vertical = 1.dp)
+                .padding(horizontal = 4.5.dp, vertical = 1.dp)
         ) {
             Text(
                 text = sealChar,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (compact) 6.5.sp else 7.sp,
+                    fontSize = if (compact) 6.5.sp else 7.2.sp,
                     letterSpacing = 0.5.sp
                 ),
                 color = Color(0xFFFFFBF2),
@@ -502,9 +536,10 @@ private fun RegionNamePlaque(
         Text(
             text = name,
             style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = WuxiaDisplayFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = if (compact) 10.5.sp else 12.sp,
-                letterSpacing = 0.6.sp
+                fontSize = if (compact) 11.sp else 12.8.sp,
+                letterSpacing = 0.4.sp
             ),
             color = palette.plaqueText,
             maxLines = 1
@@ -519,38 +554,42 @@ private fun AncientCinnabarSeal(
     sealColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val sealShape = RoundedCornerShape(4.dp)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .border(1.2.dp, sealColor.copy(alpha = 0.52f), RectangleShape)
-            .background(sealColor.copy(alpha = 0.08f))
-            .padding(horizontal = 4.dp, vertical = 3.dp)
+            .clip(sealShape)
+            .border(1.2.dp, sealColor.copy(alpha = 0.65f), sealShape)
+            .background(sealColor.copy(alpha = 0.10f))
+            .padding(horizontal = 5.dp, vertical = 3.5.dp)
     ) {
         Text(
             text = line1,
             style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = WuxiaDisplayFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 8.sp,
-                lineHeight = 9.sp,
+                fontSize = 8.5.sp,
+                lineHeight = 9.5.sp,
                 letterSpacing = 0.6.sp
             ),
-            color = sealColor.copy(alpha = 0.68f)
+            color = sealColor.copy(alpha = 0.85f)
         )
         Box(
             modifier = Modifier
-                .width(14.dp)
-                .height(0.6.dp)
-                .background(sealColor.copy(alpha = 0.35f))
+                .width(15.dp)
+                .height(0.7.dp)
+                .background(sealColor.copy(alpha = 0.38f))
         )
         Text(
             text = line2,
             style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = WuxiaDisplayFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 8.sp,
-                lineHeight = 9.sp,
+                fontSize = 8.5.sp,
+                lineHeight = 9.5.sp,
                 letterSpacing = 0.6.sp
             ),
-            color = sealColor.copy(alpha = 0.68f)
+            color = sealColor.copy(alpha = 0.85f)
         )
     }
 }
@@ -561,21 +600,33 @@ private fun AncientMapLocationMarker(
     palette: MapPalette,
     modifier: Modifier = Modifier
 ) {
-    val hasAlert = spec.badgeDotColor != null
-    val borderColor = if (hasAlert) {
-        spec.badgeDotColor!!.copy(alpha = 0.88f)
-    } else if (spec.isPrimary) {
-        spec.accentColor.copy(alpha = 0.85f)
+    val interactionSource = remember { MutableInteractionSource() }
+    val badgeDot = spec.badgeDotColor
+    val hasAlert = badgeDot != null
+    val borderColor = when {
+        spec.highlightCinnabar -> palette.sealRed.copy(alpha = 0.90f)
+        badgeDot != null -> badgeDot.copy(alpha = 0.88f)
+        spec.isPrimary -> spec.accentColor.copy(alpha = 0.88f)
+        else -> palette.plaqueBorder
+    }
+    val plaqueShape = RoundedCornerShape(6.dp)
+    val plaqueBackground = if (spec.highlightCinnabar) {
+        palette.sealRed.copy(alpha = 0.08f)
     } else {
-        palette.plaqueBorder
+        Color.Transparent
     }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
+            .pressScale(interactionSource)
             .minimumInteractiveComponentSize()
-            .clickable(onClick = spec.onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = spec.onClick
+            )
             .padding(horizontal = 2.dp, vertical = 1.dp)
             .semantics {
                 contentDescription = buildString {
@@ -588,7 +639,7 @@ private fun AncientMapLocationMarker(
             }
             .testTag(spec.testTag)
     ) {
-        // Miniature ink-wash building vector silhouette + sharp corner notification dot
+        // Miniature ink-wash building vector silhouette
         Box(contentAlignment = Alignment.Center) {
             MiniatureBuildingArt(
                 type = spec.iconType,
@@ -600,32 +651,37 @@ private fun AncientMapLocationMarker(
 
         Spacer(Modifier.height(1.dp))
 
-        // Crisp angular rectangular wooden/paper nameplate
+        // Classical Xuan parchment & Brass-Gold / Cinnabar nameplate
         Box(contentAlignment = Alignment.TopEnd) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .widthIn(min = 74.dp, max = 128.dp)
+                    .widthIn(min = 76.dp, max = 132.dp)
+                    .shadow(2.dp, plaqueShape, ambientColor = Color.Black.copy(alpha = 0.08f))
+                    .clip(plaqueShape)
                     .background(palette.plaqueBg)
+                    .background(plaqueBackground)
                     .ancientDoubleFrame(
                         outerColor = borderColor,
-                        innerColor = borderColor.copy(alpha = 0.28f),
-                        cornerAccentColor = if (hasAlert) spec.badgeDotColor!! else spec.accentColor,
-                        outerWidth = if (spec.isPrimary || hasAlert) 1.1.dp else 0.85.dp,
+                        innerColor = borderColor.copy(alpha = 0.30f),
+                        cornerAccentColor = if (spec.highlightCinnabar) palette.sealRed else badgeDot ?: spec.accentColor,
+                        outerWidth = if (spec.isPrimary || hasAlert) 1.15.dp else 0.9.dp,
                         inset = 2.dp,
-                        cornerLength = 3.5.dp,
-                        drawInnerLine = spec.isPrimary || hasAlert
+                        cornerLength = 4.dp,
+                        drawInnerLine = spec.isPrimary || hasAlert,
+                        cornerRadius = 6.dp
                     )
-                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = spec.title,
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaDisplayFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (spec.isPrimary) 10.5.sp else 9.8.sp,
+                        fontSize = if (spec.isPrimary) 11.sp else 10.sp,
                         letterSpacing = 0.15.sp
                     ),
-                    color = palette.plaqueText,
+                    color = if (spec.highlightCinnabar) palette.sealRed else palette.plaqueText,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -637,7 +693,8 @@ private fun AncientMapLocationMarker(
                             fontFamily = WuxiaMonoFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 8.sp,
-                            lineHeight = 9.5.sp
+                            lineHeight = 9.5.sp,
+                            fontFeatureSettings = "tnum"
                         ),
                         color = spec.microTagColor ?: spec.accentColor,
                         textAlign = TextAlign.Center,
@@ -647,14 +704,15 @@ private fun AncientMapLocationMarker(
                 }
             }
 
-            // Crisp square red/gold notification dot pinned to the top-right corner of the nameplate
+            // Crisp notification dot pinned to the top-right corner of the nameplate
             if (spec.badgeDotColor != null) {
                 Box(
                     modifier = Modifier
                         .offset(x = 3.dp, y = (-3).dp)
-                        .size(7.dp)
+                        .size(7.5.dp)
+                        .clip(CircleShape)
                         .background(spec.badgeDotColor)
-                        .border(0.8.dp, palette.plaqueBg, RectangleShape)
+                        .border(1.dp, palette.plaqueBg, CircleShape)
                 )
             }
         }
@@ -685,12 +743,11 @@ private fun MiniatureBuildingArt(
             start = Offset(w * 0.10f, h * 0.92f),
             end = Offset(w * 0.90f, h * 0.92f),
             strokeWidth = sw * 0.9f,
-            cap = StrokeCap.Square
+            cap = StrokeCap.Round
         )
 
         when (type) {
             MapIconType.MARTIAL_HALL -> {
-                // Grand twin-eave martial hall roof + finial + tall central pillars
                 val upperRoof = Path().apply {
                     moveTo(w * 0.16f, h * 0.38f)
                     quadraticTo(w * 0.36f, h * 0.28f, cx, h * 0.12f)
@@ -713,11 +770,10 @@ private fun MiniatureBuildingArt(
 
                 drawRect(wallFill, Offset(w * 0.20f, h * 0.58f), Size(w * 0.60f, h * 0.34f))
                 drawRect(inkColor, Offset(w * 0.20f, h * 0.58f), Size(w * 0.60f, h * 0.34f), style = Stroke(sw * 0.9f))
-                drawRect(accentColor.copy(alpha = 0.72f), Offset(w * 0.41f, h * 0.68f), Size(w * 0.18f, h * 0.24f))
+                drawRect(accentColor.copy(alpha = 0.76f), Offset(w * 0.41f, h * 0.68f), Size(w * 0.18f, h * 0.24f))
             }
 
             MapIconType.MANUAL_SHOP -> {
-                // Tall 2-tier scripture pavilion (Tàng Thư Các)
                 val tier1 = Path().apply {
                     moveTo(w * 0.22f, h * 0.34f)
                     lineTo(cx, h * 0.10f)
@@ -744,7 +800,6 @@ private fun MiniatureBuildingArt(
             }
 
             MapIconType.ALCHEMY_SHOP -> {
-                // Alchemy hall roof + square elixir plaque / mini cauldron crest
                 val roof = Path().apply {
                     moveTo(w * 0.12f, h * 0.48f)
                     quadraticTo(w * 0.34f, h * 0.36f, cx, h * 0.18f)
@@ -755,14 +810,12 @@ private fun MiniatureBuildingArt(
                 drawPath(roof, color = inkColor, style = Stroke(sw, join = StrokeJoin.Miter))
                 drawRect(wallFill, Offset(w * 0.22f, h * 0.48f), Size(w * 0.56f, h * 0.44f))
                 drawRect(inkColor, Offset(w * 0.22f, h * 0.48f), Size(w * 0.56f, h * 0.44f), style = Stroke(sw * 0.9f))
-                // Mini alchemy tripod cauldron in center
                 drawRect(accentColor, Offset(w * 0.39f, h * 0.64f), Size(w * 0.22f, h * 0.15f))
                 drawLine(accentColor, Offset(w * 0.42f, h * 0.79f), Offset(w * 0.40f, h * 0.88f), sw * 0.85f)
                 drawLine(accentColor, Offset(w * 0.58f, h * 0.79f), Offset(w * 0.60f, h * 0.88f), sw * 0.85f)
             }
 
             MapIconType.EQUIPMENT_SHOP -> {
-                // Sharp angular forge house with rising chimney & blade roof ridge
                 val roof = Path().apply {
                     moveTo(w * 0.10f, h * 0.50f)
                     lineTo(w * 0.26f, h * 0.24f)
@@ -772,10 +825,8 @@ private fun MiniatureBuildingArt(
                 }
                 drawPath(roof, color = roofFill)
                 drawPath(roof, color = inkColor, style = Stroke(sw, join = StrokeJoin.Miter))
-                // Forge chimney on right
                 drawRect(accentColor.copy(alpha = 0.45f), Offset(w * 0.66f, h * 0.10f), Size(w * 0.12f, h * 0.14f))
                 drawRect(inkColor, Offset(w * 0.66f, h * 0.10f), Size(w * 0.12f, h * 0.14f), style = Stroke(sw * 0.75f))
-                // Body & crossed blade motif
                 drawRect(wallFill, Offset(w * 0.20f, h * 0.50f), Size(w * 0.60f, h * 0.42f))
                 drawRect(inkColor, Offset(w * 0.20f, h * 0.50f), Size(w * 0.60f, h * 0.42f), style = Stroke(sw * 0.9f))
                 drawLine(accentColor, Offset(w * 0.38f, h * 0.60f), Offset(w * 0.62f, h * 0.84f), sw * 0.9f)
@@ -783,7 +834,6 @@ private fun MiniatureBuildingArt(
             }
 
             MapIconType.INN -> {
-                // Tavern roof + hanging vertical wine flag (tửu kỳ)
                 val roof = Path().apply {
                     moveTo(w * 0.10f, h * 0.48f)
                     lineTo(w * 0.24f, h * 0.22f)
@@ -795,14 +845,12 @@ private fun MiniatureBuildingArt(
                 drawPath(roof, color = inkColor, style = Stroke(sw, join = StrokeJoin.Miter))
                 drawRect(wallFill, Offset(w * 0.18f, h * 0.48f), Size(w * 0.58f, h * 0.44f))
                 drawRect(inkColor, Offset(w * 0.18f, h * 0.48f), Size(w * 0.58f, h * 0.44f), style = Stroke(sw * 0.9f))
-                // Wine pennant flag sticking out right eave
                 drawLine(inkColor, Offset(w * 0.76f, h * 0.44f), Offset(w * 0.92f, h * 0.34f), sw * 0.8f)
                 drawRect(accentColor, Offset(w * 0.83f, h * 0.40f), Size(w * 0.09f, h * 0.26f))
                 drawRect(inkColor.copy(alpha = 0.6f), Offset(w * 0.38f, h * 0.64f), Size(w * 0.18f, h * 0.28f), style = Stroke(sw * 0.75f))
             }
 
             MapIconType.ESTATE -> {
-                // Grand merchant mansion compound with stepped gable walls
                 val roof = Path().apply {
                     moveTo(w * 0.14f, h * 0.42f)
                     lineTo(w * 0.30f, h * 0.20f)
@@ -812,20 +860,16 @@ private fun MiniatureBuildingArt(
                 }
                 drawPath(roof, color = roofFill)
                 drawPath(roof, color = inkColor, style = Stroke(sw, join = StrokeJoin.Miter))
-                // Outer courtyard walls flanking main hall
                 drawRect(wallFill, Offset(w * 0.12f, h * 0.42f), Size(w * 0.76f, h * 0.50f))
                 drawRect(inkColor, Offset(w * 0.12f, h * 0.42f), Size(w * 0.76f, h * 0.50f), style = Stroke(sw * 0.9f))
-                // Golden treasure coin square emblem above twin gate
                 drawRect(accentColor, Offset(cx - w * 0.08f, h * 0.50f), Size(w * 0.16f, h * 0.14f))
                 drawRect(inkColor, Offset(w * 0.36f, h * 0.70f), Size(w * 0.28f, h * 0.22f), style = Stroke(sw * 0.8f))
                 drawLine(inkColor, Offset(cx, h * 0.70f), Offset(cx, h * 0.92f), sw * 0.7f)
             }
 
             MapIconType.MARKET -> {
-                // Classical market archway (phường bài) with hanging side lanterns
                 drawLine(inkColor, Offset(w * 0.22f, h * 0.30f), Offset(w * 0.22f, h * 0.92f), sw * 1.05f)
                 drawLine(inkColor, Offset(w * 0.78f, h * 0.30f), Offset(w * 0.78f, h * 0.92f), sw * 1.05f)
-                // Archway eaves
                 val cap = Path().apply {
                     moveTo(w * 0.08f, h * 0.36f)
                     lineTo(w * 0.20f, h * 0.18f)
@@ -835,7 +879,6 @@ private fun MiniatureBuildingArt(
                 }
                 drawPath(cap, color = roofFill)
                 drawPath(cap, color = inkColor, style = Stroke(sw, join = StrokeJoin.Miter))
-                // Center lintel beam & square lantern boxes
                 drawRect(accentColor.copy(alpha = 0.78f), Offset(w * 0.36f, h * 0.40f), Size(w * 0.28f, h * 0.14f))
                 drawRect(inkColor, Offset(w * 0.22f, h * 0.44f), Size(w * 0.56f, h * 0.06f), style = Stroke(sw * 0.7f))
                 drawRect(accentColor, Offset(w * 0.28f, h * 0.56f), Size(w * 0.08f, h * 0.14f))
@@ -843,7 +886,6 @@ private fun MiniatureBuildingArt(
             }
 
             MapIconType.HOME_COURTYARD -> {
-                // Serene courtyard pavilion (Tiểu Viện) with upturned eave & door
                 val roof = Path().apply {
                     moveTo(w * 0.10f, h * 0.48f)
                     quadraticTo(w * 0.34f, h * 0.36f, cx, h * 0.16f)
@@ -860,7 +902,6 @@ private fun MiniatureBuildingArt(
             }
 
             MapIconType.VILLAGE_JOBS -> {
-                // Village notice board pavilion (bảng cáo thị làm thuê)
                 val roof = Path().apply {
                     moveTo(w * 0.14f, h * 0.38f)
                     lineTo(cx, h * 0.18f)
@@ -887,7 +928,6 @@ private fun DrawScope.drawPaperTextureAndGrid(palette: MapPalette) {
     val h = size.height
     val gridColor = palette.inkSoft
 
-    // Subtle ancient scroll cartography grid lines
     val cols = 6
     val rows = 10
     for (i in 1 until cols) {
@@ -899,7 +939,6 @@ private fun DrawScope.drawPaperTextureAndGrid(palette: MapPalette) {
         drawLine(gridColor, Offset(12f, y), Offset(w - 12f, y), strokeWidth = 0.8f)
     }
 
-    // Soft radial ink vignette wash in top city & bottom rural zones
     drawRect(
         brush = Brush.verticalGradient(
             0.0f to palette.mountainFar.copy(alpha = 0.22f),
@@ -915,7 +954,6 @@ private fun DrawScope.drawDistantMountains(palette: MapPalette) {
     val w = size.width
     val h = size.height
 
-    // Upper far mountain range behind Thanh Khê Thành
     val farRange = Path().apply {
         moveTo(0f, h * 0.21f)
         quadraticTo(w * 0.12f, h * 0.09f, w * 0.24f, h * 0.16f)
@@ -935,7 +973,6 @@ private fun DrawScope.drawDistantMountains(palette: MapPalette) {
         )
     )
 
-    // Delicate ink ridge strokes on distant peaks
     val ridgeStroke = Path().apply {
         moveTo(0f, h * 0.21f)
         quadraticTo(w * 0.12f, h * 0.09f, w * 0.24f, h * 0.16f)
@@ -945,7 +982,6 @@ private fun DrawScope.drawDistantMountains(palette: MapPalette) {
     }
     drawPath(ridgeStroke, color = palette.inkMid.copy(alpha = 0.22f), style = Stroke(width = 1.6f))
 
-    // Left lower foothills beside Thôn Thanh Khê
     val leftHill = Path().apply {
         moveTo(0f, h * 0.96f)
         quadraticTo(w * 0.08f, h * 0.88f, w * 0.18f, h * 0.93f)
@@ -955,7 +991,6 @@ private fun DrawScope.drawDistantMountains(palette: MapPalette) {
     }
     drawPath(leftHill, color = palette.mountainNear)
 
-    // Right shoulder ridge behind city wall edge
     val rightRidge = Path().apply {
         moveTo(w * 0.84f, h * 0.63f)
         quadraticTo(w * 0.92f, h * 0.55f, w, h * 0.59f)
@@ -969,7 +1004,6 @@ private fun DrawScope.drawMeanderingRiver(palette: MapPalette) {
     val w = size.width
     val h = size.height
 
-    // Winding Thanh Khê river sweeping gently across the village zone
     val riverCenter = Path().apply {
         moveTo(-10f, h * 0.77f)
         cubicTo(w * 0.26f, h * 0.73f, w * 0.36f, h * 0.93f, w * 0.56f, h * 0.92f)
@@ -986,7 +1020,6 @@ private fun DrawScope.drawMeanderingRiver(palette: MapPalette) {
         style = Stroke(width = 1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f), 0f))
     )
 
-    // Parallel delicate bank outline ripples
     val rippleOffset = Path().apply {
         moveTo(w * 0.05f, h * 0.765f)
         quadraticTo(w * 0.17f, h * 0.755f, w * 0.24f, h * 0.79f)
@@ -1003,7 +1036,6 @@ private fun DrawScope.drawVillageFoliageAndTerraces(palette: MapPalette) {
     val h = size.height
     val c = palette.treeInk
 
-    // Minimalist ink pine / cypress tufts scattered around hills & corners
     val tufts = listOf(
         Offset(w * 0.09f, h * 0.26f),
         Offset(w * 0.91f, h * 0.24f),
@@ -1029,7 +1061,6 @@ private fun DrawScope.drawVillageFoliageAndTerraces(palette: MapPalette) {
         drawLine(c, Offset(p.x, p.y + 8f), Offset(p.x, p.y + 14f), strokeWidth = 1.8f)
     }
 
-    // Subtle square field plot lines near Thôn Thanh Khê (bottom center-left)
     val terraceColor = palette.inkMid.copy(alpha = 0.14f)
     drawRect(terraceColor, Offset(w * 0.08f, h * 0.695f), Size(w * 0.09f, h * 0.032f), style = Stroke(1f))
     drawRect(terraceColor, Offset(w * 0.17f, h * 0.695f), Size(w * 0.07f, h * 0.032f), style = Stroke(1f))
@@ -1041,9 +1072,8 @@ private fun DrawScope.drawDashedRoadNetwork(palette: MapPalette) {
     val cx = w * 0.50f
     val mainDash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
     val subDash = PathEffect.dashPathEffect(floatArrayOf(8f, 7f), 0f)
-    val roadBg = palette.roadDash.copy(alpha = 0.16f)
+    val roadBg = palette.roadDash.copy(alpha = 0.14f)
 
-    // Grand North-South Avenue from Võ Quán straight down through Thanh Khê Môn into village crossroads
     val spine = Path().apply {
         moveTo(cx, h * 0.165f)
         lineTo(cx, h * 0.785f)
@@ -1051,8 +1081,7 @@ private fun DrawScope.drawDashedRoadNetwork(palette: MapPalette) {
     drawPath(spine, color = roadBg, style = Stroke(width = 12f))
     drawPath(spine, color = palette.roadDash, style = Stroke(width = 2.4f, pathEffect = mainDash))
 
-    // 3 East-West city avenues inside Thanh Khê Thành linking all 6 flanking buildings
-    listOf(0.285f, 0.415f, 0.540f).forEach { yFrac ->
+    listOf(0.288f, 0.418f, 0.542f).forEach { yFrac ->
         val y = h * yFrac
         drawLine(roadBg, Offset(w * 0.24f, y), Offset(w * 0.76f, y), strokeWidth = 8f)
         drawLine(
@@ -1062,7 +1091,6 @@ private fun DrawScope.drawDashedRoadNetwork(palette: MapPalette) {
             strokeWidth = 1.8f,
             pathEffect = subDash
         )
-        // Small square intersection junction stone
         drawRect(
             color = palette.roadDash,
             topLeft = Offset(cx - 3.5f, y - 3.5f),
@@ -1070,7 +1098,6 @@ private fun DrawScope.drawDashedRoadNetwork(palette: MapPalette) {
         )
     }
 
-    // Winding village dirt trails branching from crossroads (cx, 0.785) to Tiểu Viện & Làm Thuê Thôn
     val toHome = Path().apply {
         moveTo(cx, h * 0.785f)
         quadraticTo(w * 0.40f, h * 0.80f, w * 0.27f, h * 0.84f)
@@ -1084,7 +1111,6 @@ private fun DrawScope.drawDashedRoadNetwork(palette: MapPalette) {
     drawPath(toJobs, color = roadBg, style = Stroke(width = 7f))
     drawPath(toJobs, color = palette.roadDash, style = Stroke(width = 2.0f, pathEffect = subDash))
 
-    // Tiny square stone bridge spanning the river along the central village fork
     val bridgeY = h * 0.825f
     drawRect(
         color = palette.wallFill,
@@ -1108,7 +1134,6 @@ private fun DrawScope.drawCityWallAndGatehouse(palette: MapPalette) {
     val gateHalfW = w * 0.145f
     val insetX = 12f
 
-    // Left & Right continuous masonry wall segments
     drawRect(
         color = palette.wallFill,
         topLeft = Offset(insetX, wallTop),
@@ -1120,13 +1145,11 @@ private fun DrawScope.drawCityWallAndGatehouse(palette: MapPalette) {
         size = Size(w - insetX - (cx + gateHalfW), wallH)
     )
 
-    // Wall horizontal strokes & stone courses
     drawLine(palette.wallStroke, Offset(insetX, wallTop), Offset(cx - gateHalfW, wallTop), 2.0f)
     drawLine(palette.wallStroke, Offset(insetX, wallTop + wallH), Offset(cx - gateHalfW, wallTop + wallH), 2.0f)
     drawLine(palette.wallStroke, Offset(cx + gateHalfW, wallTop), Offset(w - insetX, wallTop), 2.0f)
     drawLine(palette.wallStroke, Offset(cx + gateHalfW, wallTop + wallH), Offset(w - insetX, wallTop + wallH), 2.0f)
 
-    // Crenellated square battlements (răng cưa tường thành)
     val merlonW = 11f
     val merlonH = 6f
     val step = 19f
@@ -1143,13 +1166,11 @@ private fun DrawScope.drawCityWallAndGatehouse(palette: MapPalette) {
         x += step
     }
 
-    // Center Gatehouse Base (Thanh Khê Môn)
     val baseTop = wallTop - 10f
     val baseH = wallH + 12f
     drawRect(palette.wallFill, Offset(cx - gateHalfW, baseTop), Size(gateHalfW * 2f, baseH))
     drawRect(palette.wallStroke, Offset(cx - gateHalfW, baseTop), Size(gateHalfW * 2f, baseH), style = Stroke(2.0f))
 
-    // Gate archway opening where the dashed road enters the city
     val archW = gateHalfW * 0.56f
     val archH = wallH * 0.92f
     drawRect(
@@ -1158,7 +1179,6 @@ private fun DrawScope.drawCityWallAndGatehouse(palette: MapPalette) {
         size = Size(archW, archH)
     )
 
-    // Classical upturned double-eaved gatehouse watchtower roof
     val towerRoof = Path().apply {
         moveTo(cx - gateHalfW * 1.18f, baseTop + 1f)
         quadraticTo(cx - gateHalfW * 0.45f, baseTop - 10f, cx, baseTop - 22f)
@@ -1168,7 +1188,6 @@ private fun DrawScope.drawCityWallAndGatehouse(palette: MapPalette) {
     drawPath(towerRoof, color = palette.wallFill)
     drawPath(towerRoof, color = palette.wallStroke, style = Stroke(2.0f, join = StrokeJoin.Miter))
 
-    // Side bastion watchtowers near left & right borders
     listOf(insetX + 18f, w - insetX - 18f).forEach { tx ->
         drawRect(palette.wallFill, Offset(tx - 10f, wallTop - 12f), Size(20f, wallH + 12f))
         drawRect(palette.wallStroke, Offset(tx - 10f, wallTop - 12f), Size(20f, wallH + 12f), style = Stroke(1.6f))
@@ -1189,7 +1208,6 @@ private fun DrawScope.drawBaguaCompassWatermark(palette: MapPalette) {
     val innerR = outerR * 0.62f
     val c = palette.compassInk
 
-    // Outer octagon (Bát Quái)
     val oct = Path()
     for (i in 0 until 8) {
         val a = (i * 45.0 - 22.5) * PI / 180.0
@@ -1201,7 +1219,6 @@ private fun DrawScope.drawBaguaCompassWatermark(palette: MapPalette) {
     drawPath(oct, color = c, style = Stroke(width = 1.5f, join = StrokeJoin.Miter))
     drawCircle(c, radius = innerR, center = Offset(cx, cy), style = Stroke(width = 1.1f))
 
-    // 8 trigram radial ticks
     for (i in 0 until 8) {
         val a = (i * 45.0) * PI / 180.0
         val rStart = if (i % 2 == 0) innerR * 0.72f else innerR * 1.05f
@@ -1214,7 +1231,6 @@ private fun DrawScope.drawBaguaCompassWatermark(palette: MapPalette) {
         )
     }
 
-    // North-South sharp compass diamond pointer
     val needle = Path().apply {
         moveTo(cx, cy - innerR * 0.9f)
         lineTo(cx + innerR * 0.24f, cy)
@@ -1229,47 +1245,57 @@ private fun DrawScope.drawBaguaCompassWatermark(palette: MapPalette) {
         lineTo(cx - innerR * 0.22f, cy)
         close()
     }
-    drawPath(northTip, color = palette.sealRed.copy(alpha = 0.26f))
+    drawPath(northTip, color = palette.sealRed.copy(alpha = 0.28f))
 }
 
 private fun DrawScope.drawOrnateCornerFretworkFrame(palette: MapPalette) {
     val w = size.width
     val h = size.height
     val outerStroke = 1.6.dp.toPx()
+    val half = outerStroke / 2f
     val inset = 5.dp.toPx()
-    val cl = 15.dp.toPx()
-    val step = 6.dp.toPx()
-    val cw = 2.0.dp.toPx()
+    val rPx = JadeCardCornerRadius.toPx().coerceAtMost(size.minDimension * 0.35f)
+    val innerR = (rPx - inset * 0.55f).coerceAtLeast(0f)
 
-    // Outer border rectangle
-    drawRect(
+    // Rounded outer scroll border
+    drawRoundRect(
         color = palette.frameOuter,
-        topLeft = Offset(outerStroke / 2f, outerStroke / 2f),
-        size = Size(w - outerStroke, h - outerStroke),
+        topLeft = Offset(half, half),
+        size = Size((w - outerStroke).coerceAtLeast(0f), (h - outerStroke).coerceAtLeast(0f)),
+        cornerRadius = CornerRadius(rPx, rPx),
         style = Stroke(outerStroke)
     )
-    // Inner hairline rectangle
-    drawRect(
+    // Inner antique brass hairline
+    drawRoundRect(
         color = palette.frameInner,
         topLeft = Offset(inset, inset),
-        size = Size(w - inset * 2f, h - inset * 2f),
+        size = Size((w - inset * 2f).coerceAtLeast(0f), (h - inset * 2f).coerceAtLeast(0f)),
+        cornerRadius = CornerRadius(innerR, innerR),
         style = Stroke(0.9.dp.toPx())
     )
 
-    // 4 stepped ancient Hồi Văn (key fret) corner brackets
+    // 4 stepped ancient Hồi Văn (key fret) corner brackets inset cleanly inside rounded corners
+    val cl = 14.dp.toPx()
+    val hook = cl * 0.38f
+    val cw = 1.8.dp.toPx()
+    val m = inset + 2.dp.toPx()
+
     fun drawCorner(ox: Float, oy: Float, dx: Float, dy: Float) {
         val p = Path().apply {
             moveTo(ox + dx * cl, oy)
             lineTo(ox, oy)
             lineTo(ox, oy + dy * cl)
-            moveTo(ox + dx * step, oy + dy * (cl * 0.62f))
-            lineTo(ox + dx * step, oy + dy * step)
-            lineTo(ox + dx * (cl * 0.62f), oy + dy * step)
+            lineTo(ox + dx * hook, oy + dy * cl)
+            lineTo(ox + dx * hook, oy + dy * hook)
+            lineTo(ox + dx * cl, oy + dy * hook)
         }
-        drawPath(p, color = palette.frameCorner, style = Stroke(width = cw, cap = StrokeCap.Square, join = StrokeJoin.Miter))
+        drawPath(
+            path = p,
+            color = palette.frameCorner.copy(alpha = 0.78f),
+            style = Stroke(width = cw, cap = StrokeCap.Square, join = StrokeJoin.Miter)
+        )
     }
 
-    val m = 2.dp.toPx()
     drawCorner(m, m, 1f, 1f)
     drawCorner(w - m, m, -1f, 1f)
     drawCorner(m, h - m, 1f, -1f)

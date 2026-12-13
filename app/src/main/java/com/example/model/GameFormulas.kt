@@ -59,8 +59,11 @@ object GameFormulas {
     fun starvationHpDrainPerGameDay(majorRealm: MajorRealm): Double =
         GameCatalog.starvationHpDrainPerGameDay(majorRealm)
 
-    fun formatProfessionStatGain(gain: Double): String =
-        if (gain >= 1.0) formatStatValue(gain) else formatDecimal(gain, 2)
+    fun formatProfessionStatGain(gain: Double): String = when {
+        gain >= 1.0 -> formatStatValue(gain)
+        (gain * 10.0) % 1.0 < 0.001 -> formatDecimal(gain, 1)
+        else -> formatDecimal(gain, 2)
+    }
 
     fun professionTierMultiplier(tier: Int): Double =
         10.0.pow(tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER) - 1)
@@ -76,23 +79,35 @@ object GameFormulas {
         val safeLevel = level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
         val tierRealm = MajorRealm.entries.getOrNull(safeTier - 1) ?: MajorRealm.PHAM_TRAN
         val realmPeakCap = statCapFor(tierRealm, SubRealm.TRONG_10)
-        return (realmPeakCap / 1000.0) * safeLevel
+        return (realmPeakCap / 100.0) * safeLevel
     }
 
     fun professionRewardCopper(job: VillageJobDef, tier: Int, level: Int): Long {
         val safeTier = tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER)
         val safeLevel = level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
-        val tierMult = when (safeTier) {
+        val tierBase = when (safeTier) {
             1 -> 1.0
-            2 -> 25.0
-            3 -> 300.0
-            4 -> 3_000.0
-            5 -> 30_000.0
-            6 -> 250_000.0
-            else -> 2_000_000.0
+            2 -> 35.0
+            3 -> 1_200.0
+            4 -> 40_000.0
+            5 -> 1_500_000.0
+            6 -> 50_000_000.0
+            else -> 1_800_000_000.0
         }
-        val levelMult = 1.0 + (safeLevel - 1) * 0.35
-        return (job.rewardCopper * tierMult * levelMult).roundToLong()
+        val levelMult = when (safeLevel) {
+            1 -> 1.0
+            2 -> 2.0
+            3 -> 4.0
+            4 -> 6.0
+            5 -> 9.0
+            6 -> 12.0
+            7 -> 16.0
+            8 -> 20.0
+            9 -> 25.0
+            else -> 30.0
+        }
+        val durationBonus = if (safeTier == 1 && safeLevel == 1) 1.0 else (job.durationSeconds / 5.0).coerceAtLeast(1.0)
+        return (job.rewardCopper.coerceAtLeast(1L) * tierBase * levelMult * durationBonus).roundToLong()
     }
 
     fun canEvolveProfession(progress: ProfessionProgress, majorRealm: MajorRealm): Boolean =
