@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,10 +78,14 @@ import com.example.ui.components.ScrollRollerRod
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.pressScale
+import com.example.ui.components.thapTuyetShimmer
 import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.RarityThapTuyet
+import com.example.ui.theme.RarityThapTuyetGold
 import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
+import kotlinx.coroutines.delay
 import kotlin.math.floor
 
 /**
@@ -428,14 +433,25 @@ internal fun WuxiaBeveledButton(
 internal fun CinnabarSealStamp(
     text: String,
     sealColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isUltimate: Boolean = (sealColor == RarityThapTuyet)
 ) {
     val shape = RoundedCornerShape(4.dp)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(sealColor)
-            .border(0.9.dp, Color(0xFFFFE4C4).copy(alpha = 0.65f), shape)
+            .then(
+                if (isUltimate) {
+                    Modifier
+                        .background(Brush.horizontalGradient(listOf(RarityThapTuyet, Color(0xFF822727))))
+                        .border(1.dp, RarityThapTuyetGold.copy(alpha = 0.90f), shape)
+                        .thapTuyetShimmer(enabled = true, cornerRadius = 4.dp)
+                } else {
+                    Modifier
+                        .background(sealColor)
+                        .border(0.9.dp, Color(0xFFFFE4C4).copy(alpha = 0.65f), shape)
+                }
+            )
             .padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -446,7 +462,7 @@ internal fun CinnabarSealStamp(
                 fontSize = 9.2.sp,
                 letterSpacing = 0.2.sp
             ),
-            color = Color(0xFFFFFBF2),
+            color = if (isUltimate) RarityThapTuyetGold else Color(0xFFFFFBF2),
             maxLines = 1
         )
     }
@@ -560,6 +576,7 @@ private fun CoreBanMenhScrollCard(
         )
 
         // Center Parchment Scroll Sheet
+        val isCoreUltimate = coreActive && coreDef.rarity.isUltimate
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -571,14 +588,19 @@ private fun CoreBanMenhScrollCard(
                 )
                 .background(scrollBg, RoundedCornerShape(3.dp))
                 .ancientDoubleFrame(
-                    outerColor = if (coreActive) jade.brassGold else jade.borderBright.copy(alpha = 0.85f),
-                    innerColor = jade.borderBright.copy(alpha = 0.25f),
-                    cornerAccentColor = jade.brassGold,
-                    outerWidth = 1.05.dp,
+                    outerColor = when {
+                        isCoreUltimate -> RarityThapTuyet
+                        coreActive -> jade.brassGold
+                        else -> jade.borderBright.copy(alpha = 0.85f)
+                    },
+                    innerColor = if (isCoreUltimate) RarityThapTuyetGold.copy(alpha = 0.42f) else jade.borderBright.copy(alpha = 0.25f),
+                    cornerAccentColor = if (isCoreUltimate) RarityThapTuyetGold else jade.brassGold,
+                    outerWidth = if (isCoreUltimate) 1.25.dp else 1.05.dp,
                     inset = 3.dp,
                     cornerLength = 6.dp,
                     cornerRadius = 3.dp
                 )
+                .thapTuyetShimmer(enabled = isCoreUltimate, cornerRadius = 3.dp)
                 .clickable(role = Role.Button, onClick = onOpenDetail)
                 .padding(horizontal = 10.dp, vertical = if (ultraCompact) 6.dp else if (compact) 7.dp else 8.5.dp)
         ) {
@@ -602,14 +624,19 @@ private fun CoreBanMenhScrollCard(
                                     fontSize = if (compact) 13.sp else 14.sp,
                                     lineHeight = 17.sp
                                 ),
-                                color = MaterialTheme.colorScheme.onBackground,
+                                color = if (isCoreUltimate) {
+                                    if (jade.isDark) RarityThapTuyetGold else RarityThapTuyet
+                                } else {
+                                    MaterialTheme.colorScheme.onBackground
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             CinnabarSealStamp(
                                 text = coreDef.rarity.displayName,
-                                sealColor = if (coreActive && coreDef.rarity.tier > 1) coreDef.rarity.color else jade.cinnabar
+                                sealColor = if (coreActive && coreDef.rarity.tier > 1) coreDef.rarity.color else jade.cinnabar,
+                                isUltimate = isCoreUltimate
                             )
                         }
                         Spacer(Modifier.height(1.dp))
@@ -883,7 +910,18 @@ private fun AutoPedestalCard(
                 )
             }
 
-            // Fund Bar: Quỹ Đài + 4 Physical Beveled Buttons
+            // Fund Bar: Quỹ Đài + Silver group cleanly separated from Gold-spend guard & Withdraw
+            var confirmGoldArmed by remember { mutableStateOf(false) }
+            LaunchedEffect(confirmGoldArmed, state.totalCopper) {
+                if (state.totalCopper < 1_000_000L && confirmGoldArmed) {
+                    confirmGoldArmed = false
+                }
+                if (confirmGoldArmed) {
+                    delay(3_500L)
+                    confirmGoldArmed = false
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -899,17 +937,27 @@ private fun AutoPedestalCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Quỹ Đài: ${GameFormulas.formatCurrencyCompact(fundWhole)}",
+                        text = if (confirmGoldArmed) {
+                            "Chạm lại để xác nhận nạp 1 Vàng!"
+                        } else {
+                            "Quỹ Đài: ${GameFormulas.formatCurrencyCompact(fundWhole)}"
+                        },
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFamily = WuxiaMonoFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 10.5.sp else 11.2.sp,
+                            fontSize = if (compact) 10.2.sp else 11.sp,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = if (fundWhole > 0L) jade.coinGold else MaterialTheme.colorScheme.onSurface,
+                        color = when {
+                            confirmGoldArmed -> jade.statusDanger
+                            fundWhole > 0L -> jade.coinGold
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    Spacer(Modifier.width(6.dp))
                     val activeBurnSec = hungIds.size * pedestalDef.costPerSecCopper
                     val burnHint = if (activeBurnSec > 0.0 && fundWhole > 0L) {
                         "~${GameFormulas.formatDuration(state.pedestalFundCopper / activeBurnSec)}"
@@ -932,54 +980,93 @@ private fun AutoPedestalCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    WuxiaBeveledButton(
-                        text = "+1 Bạc",
-                        tone = WuxiaBevelTone.STONE,
-                        enabled = state.totalCopper >= 1_000L,
-                        dimmedWhenDisabled = false,
-                        fontSize = if (compact) 9.4f else 10f,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                        onClick = { onDepositFund(1_000L) },
+                    // Silver deposit cluster (+1 Bạc, +10 Bạc)
+                    Row(
+                        modifier = Modifier.weight(1.9f),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        WuxiaBeveledButton(
+                            text = "+1 Bạc",
+                            tone = WuxiaBevelTone.STONE,
+                            enabled = state.totalCopper >= 1_000L,
+                            dimmedWhenDisabled = false,
+                            fontSize = if (compact) 9.2f else 9.8f,
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
+                            onClick = {
+                                confirmGoldArmed = false
+                                onDepositFund(1_000L)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("deposit_pedestal_1s")
+                        )
+                        WuxiaBeveledButton(
+                            text = "+10 Bạc",
+                            tone = WuxiaBevelTone.STONE,
+                            enabled = state.totalCopper >= 10_000L,
+                            dimmedWhenDisabled = false,
+                            fontSize = if (compact) 9.2f else 9.8f,
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
+                            onClick = {
+                                confirmGoldArmed = false
+                                onDepositFund(10_000L)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("deposit_pedestal_10s")
+                        )
+                    }
+
+                    // Distinct divider separating Silver actions from Gold-spend action
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("deposit_pedestal_1s")
+                            .padding(horizontal = 5.dp)
+                            .width(1.dp)
+                            .height(20.dp)
+                            .background(jade.brassGold.copy(alpha = 0.55f))
                     )
+
+                    // Gold deposit button with 2-tap anti-misclick guard
                     WuxiaBeveledButton(
-                        text = "+10 Bạc",
-                        tone = WuxiaBevelTone.STONE,
-                        enabled = state.totalCopper >= 10_000L,
-                        dimmedWhenDisabled = false,
-                        fontSize = if (compact) 9.4f else 10f,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                        onClick = { onDepositFund(10_000L) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("deposit_pedestal_10s")
-                    )
-                    WuxiaBeveledButton(
-                        text = "+1 Vàng",
-                        tone = WuxiaBevelTone.BRASS_GOLD,
+                        text = if (confirmGoldArmed) "Nạp 1V?" else "+1 Vàng",
+                        tone = if (confirmGoldArmed) WuxiaBevelTone.CINNABAR else WuxiaBevelTone.BRASS_GOLD,
                         enabled = state.totalCopper >= 1_000_000L,
                         dimmedWhenDisabled = false,
-                        fontSize = if (compact) 9.4f else 10f,
+                        fontSize = if (compact) 9.2f else 9.8f,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                        onClick = { onDepositFund(1_000_000L) },
+                        onClick = {
+                            if (state.totalCopper < 1_000_000L) {
+                                confirmGoldArmed = false
+                                onDepositFund(1_000_000L)
+                            } else if (!confirmGoldArmed) {
+                                confirmGoldArmed = true
+                            } else {
+                                confirmGoldArmed = false
+                                onDepositFund(1_000_000L)
+                            }
+                        },
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1.05f)
                             .testTag("deposit_pedestal_1g")
                     )
+
+                    Spacer(Modifier.width(5.dp))
+
                     WuxiaBeveledButton(
                         text = "Rút Quỹ",
                         tone = WuxiaBevelTone.CINNABAR,
                         enabled = fundWhole > 0L,
                         dimmedWhenDisabled = false,
-                        fontSize = if (compact) 9.4f else 10f,
+                        fontSize = if (compact) 9.2f else 9.8f,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                        onClick = onWithdrawFund,
+                        onClick = {
+                            confirmGoldArmed = false
+                            onWithdrawFund()
+                        },
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(0.95f)
                             .testTag("withdraw_pedestal_fund")
                     )
                 }
@@ -1160,11 +1247,24 @@ private fun PedestalHangingSlotCard(
     val stage = GameFormulas.masteryStage(xp)
     val expRate = GameFormulas.pedestalExpPerSecForManual(state.pedestalLevel, def.rarity, stats.total)
 
+    val isSlotUltimate = def.rarity.isUltimate
     Row(
         modifier = modifier
             .clip(slotShape)
             .background(jade.cardElevated)
-            .border(1.dp, def.rarity.color.copy(alpha = 0.68f), slotShape)
+            .then(
+                if (isSlotUltimate) {
+                    Modifier
+                        .border(
+                            1.15.dp,
+                            Brush.linearGradient(listOf(RarityThapTuyet, RarityThapTuyetGold)),
+                            slotShape
+                        )
+                        .thapTuyetShimmer(enabled = true, cornerRadius = 6.dp)
+                } else {
+                    Modifier.border(1.dp, def.rarity.color.copy(alpha = 0.68f), slotShape)
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = if (ultraCompact) 4.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1173,7 +1273,8 @@ private fun PedestalHangingSlotCard(
         RarityItemIconBox(
             category = WuxiaItemCategory.MANUAL,
             rarityColor = def.rarity.color,
-            size = if (ultraCompact) 32.dp else 36.dp
+            size = if (ultraCompact) 32.dp else 36.dp,
+            isUltimate = isSlotUltimate
         )
 
         Column(

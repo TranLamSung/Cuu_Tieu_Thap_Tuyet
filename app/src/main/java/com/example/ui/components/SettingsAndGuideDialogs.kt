@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -44,8 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.model.GameFormulas
 import com.example.model.MajorRealm
 import com.example.model.SubRealm
+import com.example.ui.theme.JadeCardCornerRadius
+import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 import com.example.update.AppUpdateStatus
@@ -107,10 +110,12 @@ fun SettingsDialog(
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 360.dp)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -122,7 +127,8 @@ fun SettingsDialog(
                         cornerAccentColor = jade.accentText,
                         outerWidth = 1.15.dp,
                         inset = 3.5.dp,
-                        cornerLength = 8.dp
+                        cornerLength = 8.dp,
+                        cornerRadius = JadeCardCornerRadius
                     )
                     .testTag("settings_dialog")
             ) {
@@ -155,12 +161,13 @@ fun SettingsDialog(
                     HorizontalDivider(color = jade.borderSubtle)
 
                     // 1. Single compact Switch row for Light / Dark theme
+                    val itemShape = RoundedCornerShape(6.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RectangleShape)
+                            .clip(itemShape)
                             .background(jade.softSky.copy(alpha = 0.75f))
-                            .border(0.8.dp, jade.borderSubtle, RectangleShape)
+                            .border(0.8.dp, jade.borderSubtle, itemShape)
                             .clickable { onSetDarkMode(!isDarkMode) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -209,9 +216,9 @@ fun SettingsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RectangleShape)
+                            .clip(itemShape)
                             .background(jade.softSky.copy(alpha = 0.75f))
-                            .border(0.8.dp, jade.borderSubtle, RectangleShape)
+                            .border(0.8.dp, jade.borderSubtle, itemShape)
                             .clickable { onSetAutoSustain(!autoSustainEnabled) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -261,9 +268,9 @@ fun SettingsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RectangleShape)
+                            .clip(itemShape)
                             .background(jade.cardElevated)
-                            .border(1.dp, jade.borderBright.copy(alpha = 0.75f), RectangleShape)
+                            .border(1.dp, jade.borderBright.copy(alpha = 0.75f), itemShape)
                             .clickable {
                                 onDismiss()
                                 onOpenChronicle()
@@ -319,7 +326,7 @@ fun SettingsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RectangleShape)
+                            .clip(itemShape)
                             .background(jade.softSky.copy(alpha = 0.75f))
                             .border(
                                 width = if (updateStatus is AppUpdateStatus.UpdateAvailable) 1.dp else 0.8.dp,
@@ -328,7 +335,7 @@ fun SettingsDialog(
                                 } else {
                                     jade.borderSubtle
                                 },
-                                shape = RectangleShape
+                                shape = itemShape
                             )
                             .clickable(onClick = onCheckUpdateClick)
                             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -387,7 +394,7 @@ fun SettingsDialog(
                             is AppUpdateStatus.UpdateAvailable -> {
                                 Surface(
                                     color = jade.coinGold.copy(alpha = if (jade.isDark) 0.22f else 0.14f),
-                                    shape = RectangleShape,
+                                    shape = RoundedCornerShape(4.dp),
                                     border = BorderStroke(0.8.dp, jade.coinGold)
                                 ) {
                                     Text(
@@ -406,7 +413,7 @@ fun SettingsDialog(
                             else -> {
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = RectangleShape,
+                                    shape = RoundedCornerShape(4.dp),
                                     border = BorderStroke(0.7.dp, jade.borderSubtle)
                                 ) {
                                     Text(
@@ -428,9 +435,9 @@ fun SettingsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RectangleShape)
+                            .clip(itemShape)
                             .background(jade.coinGold.copy(alpha = if (jade.isDark) 0.14f else 0.08f))
-                            .border(1.dp, jade.coinGold.copy(alpha = 0.65f), RectangleShape)
+                            .border(1.dp, jade.coinGold.copy(alpha = 0.65f), itemShape)
                             .clickable {
                                 onDismiss()
                                 onOpenDebugPanel()
@@ -475,15 +482,19 @@ fun MartialChronicleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RectangleShape,
-        modifier = Modifier.ancientDoubleFrame(
-            outerColor = jade.borderBright.copy(alpha = 0.72f),
-            innerColor = jade.borderSubtle,
-            cornerAccentColor = jade.accentText,
-            outerWidth = 1.1.dp,
-            inset = 3.dp,
-            cornerLength = 8.dp
-        ),
+        shape = JadeCardShape,
+        modifier = Modifier
+            .clip(JadeCardShape)
+            .ancientDoubleFrame(
+                outerColor = jade.borderBright.copy(alpha = 0.72f),
+                innerColor = jade.borderSubtle,
+                cornerAccentColor = jade.accentText,
+                outerWidth = 1.1.dp,
+                inset = 3.dp,
+                cornerLength = 8.dp,
+                cornerRadius = JadeCardCornerRadius
+            )
+            .testTag("chronicle_dialog"),
         icon = {
             Icon(
                 imageVector = Icons.Filled.MenuBook,
@@ -549,7 +560,7 @@ fun MartialChronicleDialog(
 
                 Surface(
                     color = jade.progressTrack,
-                    shape = RectangleShape,
+                    shape = RoundedCornerShape(6.dp),
                     border = BorderStroke(0.8.dp, jade.coinGold.copy(alpha = 0.55f))
                 ) {
                     Column(
@@ -608,7 +619,7 @@ fun MartialChronicleDialog(
                     val isCurrent = realm == currentRealm
                     Surface(
                         color = if (isCurrent) jade.cardElevated else MaterialTheme.colorScheme.background,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(
                             width = if (isCurrent) 1.2.dp else 0.7.dp,
                             color = if (isCurrent) jade.borderBright else jade.borderSubtle
@@ -677,7 +688,7 @@ private fun ChronicleCard(content: @Composable () -> Unit) {
     val jade = JadeTheme.colors
     Surface(
         color = jade.softSky,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(6.dp),
         border = BorderStroke(0.8.dp, jade.borderSubtle)
     ) {
         Column(

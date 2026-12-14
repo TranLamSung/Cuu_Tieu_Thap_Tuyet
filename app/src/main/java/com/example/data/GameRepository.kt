@@ -32,6 +32,8 @@ class GameRepository(private val dao: GameSaveDao) {
                     autoJobId = null,
                     sectExamElapsedSec = null,
                     suspendedActivityForRest = null,
+                    activeExpedition = null,
+                    isAutoExpedition = false,
                     lastUpdatedEpochMs = nowEpochMs
                 ) to 0.0
             }
@@ -588,13 +590,54 @@ class GameRepository(private val dao: GameSaveDao) {
                 nextTuitionCdFinal = cd.coerceIn(0.0, GameCatalog.SECT_MONTH_COOLDOWN_SEC)
             }
 
+            var finalHp = newHp
+            var finalStam = newStam
+            var finalReputation = parsed.reputation
+            var finalMaterials = parsed.equipmentMaterials
+            var finalRawIngredients = parsed.rawIngredients
+            var finalActiveExpedition = parsed.activeExpedition
+            var finalIsAutoExpedition = parsed.isAutoExpedition
+
+            if (finalActiveExpedition != null || nextSuspended?.startsWith("EXPEDITION:") == true) {
+                val bedHpPerSec = (computed.hpRegenPerSec * GameFormulas.bedRestHpMultiplier(parsed.estateLevel) * effRatio).coerceAtLeast(0.05)
+                val expSeedState = parsed.copy(
+                    hp = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && nextSuspended?.startsWith("EXPEDITION:") == true) parsed.hp else finalHp,
+                    stamina = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && nextSuspended?.startsWith("EXPEDITION:") == true) parsed.stamina else finalStam,
+                    reputation = finalReputation,
+                    equipmentMaterials = finalMaterials,
+                    consumables = nextConsumables,
+                    rawIngredients = finalRawIngredients,
+                    activeExpedition = finalActiveExpedition,
+                    isAutoExpedition = finalIsAutoExpedition,
+                    courtyardActivity = courtyardActivity,
+                    suspendedActivityForRest = nextSuspended
+                )
+                val expResult = GameFormulas.applyOfflineExpedition(
+                    state = expSeedState,
+                    effectiveEfficiencySec = effectiveEfficiencySec,
+                    bedHpPerSec = bedHpPerSec,
+                    bedStamPerSec = bedStamPerSec,
+                    stats = computed
+                )
+                finalHp = expResult.hp
+                finalStam = expResult.stamina
+                finalReputation = expResult.reputation
+                finalMaterials = expResult.equipmentMaterials
+                nextConsumables = expResult.consumables.toMutableMap()
+                finalRawIngredients = expResult.rawIngredients
+                finalActiveExpedition = expResult.activeExpedition
+                finalIsAutoExpedition = expResult.isAutoExpedition
+                courtyardActivity = expResult.courtyardActivity
+                nextSuspended = expResult.suspendedActivityForRest
+            }
+
             val caughtUp = parsed.copy(
                 inGameElapsedDays = nextElapsedDays,
                 isDeceased = reachedLifespanCap,
                 totalCopper = nextCopper,
-                hp = newHp,
+                hp = finalHp,
                 maxHp = computed.maxHp,
-                stamina = newStam,
+                stamina = finalStam,
                 maxStamina = computed.maxStamina,
                 satiety = newSatiety,
                 maxSatiety = computed.maxSatiety,
@@ -604,6 +647,7 @@ class GameRepository(private val dao: GameSaveDao) {
                 cultivationMax = GameFormulas.cultivationMaxFor(parsed.majorRealm, parsed.subRealm),
                 nutritionEssence = nutritionEssence,
                 compressedQiBloodPeak = compressedPeak,
+                reputation = finalReputation,
                 baseStats = nextBaseStats,
                 sectRank = nextSectRank,
                 sectContribution = nextSectContribution,
@@ -627,11 +671,15 @@ class GameRepository(private val dao: GameSaveDao) {
                 cookingSpeedBuffPct = nextCookBuffPct,
                 cookingSpeedBuffRemainingSec = nextCookBuffRem,
                 consumables = nextConsumables,
+                equipmentMaterials = finalMaterials,
+                rawIngredients = finalRawIngredients,
                 plots = newPlots,
                 activeJob = nextActiveJob,
                 autoJobId = nextAutoJobId,
                 professions = nextProfessions,
                 sectExamElapsedSec = nextSectExamElapsed,
+                isAutoExpedition = finalIsAutoExpedition,
+                activeExpedition = finalActiveExpedition,
                 businessLevels = nextBusinessLevels,
                 pendingBusinessCopper = parsed.pendingBusinessCopper + offlineBizCopper,
                 lastUpdatedEpochMs = nowEpochMs

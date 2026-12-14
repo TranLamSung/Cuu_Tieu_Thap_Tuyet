@@ -60,10 +60,12 @@ import com.example.ui.components.DebugTestDialog
 import com.example.ui.components.FixedGameHeader
 import com.example.ui.components.JadeBottomNavBar
 import com.example.ui.components.MartialChronicleDialog
+import com.example.ui.components.MilestoneSealOverlay
 import com.example.ui.components.RenameCharacterDialog
 import com.example.ui.components.SettingsDialog
 import com.example.ui.components.ricePaperGrain
 import com.example.ui.components.wuxiaInkWashBackdrop
+import com.example.ui.screens.ExpeditionDialog
 import com.example.ui.screens.FarmScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MartialArtsScreen
@@ -120,9 +122,12 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     val showSettings by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
     val showChronicle by viewModel.showChronicleDialog.collectAsStateWithLifecycle()
     val showDebug by viewModel.showDebugDialog.collectAsStateWithLifecycle()
+    val showExpedition by viewModel.showExpeditionDialog.collectAsStateWithLifecycle()
+    val lastExpeditionReport by viewModel.lastExpeditionReport.collectAsStateWithLifecycle()
     val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
     val floatingGains by viewModel.floatingGains.collectAsStateWithLifecycle()
+    val milestoneCelebration by viewModel.milestoneCelebration.collectAsStateWithLifecycle()
 
     // Pressing back from secondary bottom tabs returns cleanly to center tab [Tiểu Viện]
     BackHandler(enabled = selectedTab != BottomTab.HOME && activeBuilding == null) {
@@ -223,7 +228,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onGoToEquipmentShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
                                     viewModel.openTownBuilding(TownBuilding.EQUIPMENT_SHOP)
-                                }
+                                },
+                                onOpenExpedition = { viewModel.openExpeditionDialog(true) }
                             )
 
                             BottomTab.HOME -> HomeScreen(
@@ -286,7 +292,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onToggleAutoJob = viewModel::toggleAutoVillageJob,
                                 onEvolveProfession = viewModel::evolveVillageProfession,
                                 onToggleAutoExam = viewModel::setAutoRepeatExam,
-                                onToggleAutoJobRepeat = viewModel::setAutoRepeatJob
+                                onToggleAutoJobRepeat = viewModel::setAutoRepeatJob,
+                                onOpenExpedition = { viewModel.openExpeditionDialog(true) }
                             )
                         }
                     }
@@ -344,6 +351,17 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                     }
                 }
             }
+        }
+
+        milestoneCelebration?.let { ev ->
+            MilestoneSealOverlay(
+                badge = ev.badge,
+                title = ev.title,
+                subtitle = ev.subtitle,
+                isUltimate = ev.isUltimate,
+                onDismiss = viewModel::dismissMilestoneCelebration,
+                modifier = Modifier.zIndex(30f)
+            )
         }
     }
 
@@ -426,6 +444,18 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
             currentName = state.characterName,
             onDismiss = { viewModel.openRenameDialog(false) },
             onConfirm = viewModel::updateCharacterName
+        )
+    }
+
+    if (showExpedition) {
+        ExpeditionDialog(
+            state = state,
+            stats = stats,
+            lastReport = lastExpeditionReport,
+            onStartExpedition = viewModel::startExpedition,
+            onStopExpedition = viewModel::stopExpedition,
+            onToggleAutoExpedition = viewModel::setAutoExpedition,
+            onDismiss = { viewModel.openExpeditionDialog(false) }
         )
     }
 }

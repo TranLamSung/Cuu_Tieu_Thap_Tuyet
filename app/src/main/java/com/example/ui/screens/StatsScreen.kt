@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,8 +77,12 @@ import com.example.model.MajorRealm
 import com.example.ui.components.EquipmentSlotSilhouetteIcon
 import com.example.ui.components.InkWashCultivatorSilhouette
 import com.example.ui.components.ancientDoubleFrame
+import com.example.ui.components.thapTuyetShimmer
+import com.example.ui.theme.JadeCardCornerRadius
 import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.RarityThapTuyet
+import com.example.ui.theme.RarityThapTuyetGold
 import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
 
@@ -100,6 +105,7 @@ fun StatsScreen(
     onUseBoNguyenTaiTao: (String, Int) -> Unit,
     onUseFood: (String) -> Unit,
     onGoToEquipmentShop: () -> Unit,
+    onOpenExpedition: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -344,25 +350,14 @@ fun StatsScreen(
                                     maxLines = 1,
                                     modifier = Modifier.testTag("stat_value_${row.name}")
                                 )
-                                Box(
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = jade.inkMuted.copy(alpha = 0.85f),
                                     modifier = Modifier
-                                        .size(if (isUltraTight) 16.dp else 18.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(if (jade.isDark) jade.progressTrack else Color(0xFFF3EEE2))
-                                        .border(
-                                            0.75.dp,
-                                            jade.brassGold.copy(alpha = 0.60f),
-                                            RoundedCornerShape(4.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = if (jade.isDark) jade.accentText else Color(0xFF7B633A),
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
+                                        .size(12.dp)
+                                        .testTag("stat_info_icon_${row.type.name.lowercase()}")
+                                )
                             }
                         }
                     }
@@ -373,7 +368,37 @@ fun StatsScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 StatsWuxiaSectionHeader(
                     title = "Hồi Phục",
-                    compact = isTight
+                    compact = isTight,
+                    trailingContent = {
+                        val isBattling = state.activeExpedition != null
+                        Box(
+                            modifier = Modifier
+                                .clip(RectangleShape)
+                                .background(if (isBattling) jade.cinnabar else jade.pineNavSurface)
+                                .border(
+                                    0.85.dp,
+                                    if (isBattling) jade.cinnabar else jade.brassGold.copy(alpha = 0.85f),
+                                    RectangleShape
+                                )
+                                .clickable(onClick = onOpenExpedition)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .semantics {
+                                    contentDescription = "Mở Lịch Luyện và Thí Luyện"
+                                }
+                                .testTag("open_expedition_button")
+                        ) {
+                            Text(
+                                text = if (isBattling) "Đang Thí Luyện ›" else "Thí Luyện & Chiến Lực ›",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isTight) 8.8.sp else 9.4.sp
+                                ),
+                                color = Color(0xFFFAF6EC),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 )
                 Spacer(Modifier.height(headerGap))
                 Row(
@@ -825,7 +850,14 @@ private fun ParchmentRegenCard(
                     fontFeatureSettings = "tnum"
                 ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = jade.inkMuted.copy(alpha = 0.85f),
+                modifier = Modifier.size(12.dp)
             )
         }
     }
@@ -966,8 +998,17 @@ private fun EquipmentSlotCard(
     val effMaxHp = equipped?.let { GameFormulas.effectiveEquipmentMaxHpBonus(it, effTier, effEnh) } ?: 0.0
     val effMaxStam = equipped?.let { GameFormulas.effectiveEquipmentMaxStaminaBonus(it, effTier, effEnh) } ?: 0.0
 
-    val outerColor = effRarity?.color?.copy(alpha = 0.85f) ?: jade.brassGold.copy(alpha = 0.55f)
-    val cornerColor = effRarity?.color ?: jade.brassGold
+    val isSlotUltimate = equipped != null && effRarity?.isUltimate == true
+    val outerColor = when {
+        isSlotUltimate -> RarityThapTuyet
+        effRarity != null -> effRarity.color.copy(alpha = 0.85f)
+        else -> jade.brassGold.copy(alpha = 0.55f)
+    }
+    val cornerColor = when {
+        isSlotUltimate -> RarityThapTuyetGold
+        effRarity != null -> effRarity.color
+        else -> jade.brassGold
+    }
 
     Box(modifier = modifier.testTag("equip_slot_${slot.name.lowercase()}")) {
         Box(
@@ -980,14 +1021,15 @@ private fun EquipmentSlotCard(
                 )
                 .ancientDoubleFrame(
                     outerColor = outerColor,
-                    innerColor = jade.borderBright.copy(alpha = 0.18f),
+                    innerColor = if (isSlotUltimate) RarityThapTuyetGold.copy(alpha = 0.35f) else jade.borderBright.copy(alpha = 0.18f),
                     cornerAccentColor = cornerColor,
-                    outerWidth = if (equipped != null) 1.05.dp else 0.85.dp,
+                    outerWidth = if (isSlotUltimate) 1.2.dp else if (equipped != null) 1.05.dp else 0.85.dp,
                     inset = 2.dp,
                     cornerLength = 4.dp,
                     drawInnerLine = false,
-                    cornerRadius = 8.dp
+                    cornerRadius = JadeCardCornerRadius
                 )
+                .thapTuyetShimmer(enabled = isSlotUltimate, cornerRadius = JadeCardCornerRadius)
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 4.dp, vertical = if (compact) 3.dp else 4.dp),
             contentAlignment = Alignment.Center

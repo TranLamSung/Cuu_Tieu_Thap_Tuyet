@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ComputedStats
+import com.example.model.CourtyardActivity
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.TownBuilding
@@ -172,7 +173,8 @@ private enum class MapIconType {
     ESTATE,
     MARKET,
     VILLAGE_JOBS,
-    HOME_COURTYARD
+    HOME_COURTYARD,
+    EXPEDITION
 }
 
 private data class MapMarkerSpec(
@@ -203,6 +205,7 @@ fun AncientWorldMapView(
     stats: ComputedStats,
     onOpenBuilding: (TownBuilding) -> Unit,
     onGoToHome: () -> Unit,
+    onOpenExpedition: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -327,6 +330,26 @@ fun AncientWorldMapView(
             microTagColor = jade.coinGold,
             accentColor = jade.brassGold,
             onClick = { onOpenBuilding(TownBuilding.VILLAGE_JOBS) }
+        ),
+        MapMarkerSpec(
+            id = "expedition",
+            title = "Lịch Luyện",
+            xFraction = 0.76f,
+            yFraction = 0.728f,
+            iconType = MapIconType.EXPEDITION,
+            testTag = "map_marker_expedition",
+            badgeDotColor = if (state.activeExpedition != null) palette.sealRed else null,
+            microTag = when {
+                state.activeExpedition != null &&
+                    state.courtyardActivity == CourtyardActivity.RESTING_ON_BED &&
+                    state.suspendedActivityForRest?.startsWith("EXPEDITION:") == true -> "Nghỉ hồi"
+                state.activeExpedition != null -> "Đang chiến!"
+                else -> "7 khu vực"
+            },
+            microTagColor = if (state.activeExpedition != null) palette.sealRed else jade.accentText,
+            accentColor = palette.sealRed,
+            highlightCinnabar = state.activeExpedition != null,
+            onClick = onOpenExpedition
         )
     )
 
@@ -916,6 +939,25 @@ private fun MiniatureBuildingArt(
                 drawRect(inkColor, Offset(w * 0.28f, h * 0.42f), Size(w * 0.44f, h * 0.34f), style = Stroke(sw * 0.85f))
                 drawLine(accentColor, Offset(w * 0.35f, h * 0.53f), Offset(w * 0.65f, h * 0.53f), sw * 0.8f)
                 drawLine(accentColor.copy(alpha = 0.75f), Offset(w * 0.35f, h * 0.65f), Offset(w * 0.58f, h * 0.65f), sw * 0.8f)
+            }
+
+            MapIconType.EXPEDITION -> {
+                // Mountain silhouette + crossed ancient blades
+                val peak = Path().apply {
+                    moveTo(w * 0.14f, h * 0.90f)
+                    lineTo(w * 0.40f, h * 0.34f)
+                    lineTo(cx, h * 0.52f)
+                    lineTo(w * 0.66f, h * 0.24f)
+                    lineTo(w * 0.88f, h * 0.90f)
+                    close()
+                }
+                drawPath(peak, color = roofFill)
+                drawPath(peak, color = inkColor, style = Stroke(sw * 0.85f, join = StrokeJoin.Miter))
+                // Crossed swords
+                drawLine(accentColor, Offset(w * 0.28f, h * 0.82f), Offset(w * 0.72f, h * 0.14f), sw * 1.15f, StrokeCap.Square)
+                drawLine(accentColor, Offset(w * 0.72f, h * 0.82f), Offset(w * 0.28f, h * 0.14f), sw * 1.15f, StrokeCap.Square)
+                drawLine(inkColor, Offset(w * 0.24f, h * 0.64f), Offset(w * 0.38f, h * 0.74f), sw * 0.8f)
+                drawLine(inkColor, Offset(w * 0.76f, h * 0.64f), Offset(w * 0.62f, h * 0.74f), sw * 0.8f)
             }
         }
     }

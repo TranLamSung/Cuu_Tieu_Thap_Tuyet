@@ -47,4 +47,9 @@
     <string name="cd_gold_ingot">Kim nguyên bảo</string>
     <string name="cd_silver_ingot">Ngân nguyên bảo</string>
     <string name="cd_copper_coin">Đồng tiền cổ</string>
+
+    <!-- Lịch Luyện & Thí Luyện -->
+    <string name="title_expedition">Lịch Luyện &amp; Thí Luyện</string>
+    <string name="action_expedition_entry">Thí Luyện</string>
+    <string name="cd_open_expedition">Mở bảng Lịch Luyện và Thí Luyện</string>
 </resources>

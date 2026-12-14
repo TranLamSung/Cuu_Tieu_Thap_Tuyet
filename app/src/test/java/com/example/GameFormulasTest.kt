@@ -1,8 +1,11 @@
 package com.example
 
 import com.example.data.GameRepository
+import com.example.model.ActiveExpedition
 import com.example.model.ActiveJob
+import com.example.model.CourtyardActivity
 import com.example.model.EquipmentSlot
+import com.example.model.ExpeditionDropKind
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
@@ -1419,5 +1422,115 @@ class GameFormulasTest {
         val (afterTenMonthsOffline, _) = GameRepository.applyOfflineCatchup(poorDisciple, startMs + 900_000L)
         assertTrue(afterTenMonthsOffline.hasJoinedSect)
         assertEquals(2, afterTenMonthsOffline.tuitionDebtMonths)
+    }
+
+    @Test
+    fun expeditionLoop_capsDropCatalogAutoHealAutoRestResumeAndOffline_workAccurately() {
+        // 1. Verify Dodge <= 0.45, Crit <= 0.50, CritDamageTaken in [1.15..1.75]
+        assertEquals(0.45, GameFormulas.playerDodgeChance(thanPhap = 1_000_000.0, enemySpd = 10.0), 0.0001)
+        assertEquals(0.50, GameFormulas.playerCritChance(ngoTinh = 1_000_000.0, enemyAntiCrit = 10.0), 0.0001)
+        assertTrue(GameFormulas.critDamageTakenMultiplier(playerCanCo = 1_000_000.0, enemyNgoTinh = 10.0) >= 1.15)
+        assertTrue(GameFormulas.critDamageTakenMultiplier(playerCanCo = 0.0, enemyNgoTinh = 100.0) <= 1.75)
+
+        // 2. Verify every drop item across all 7 areas resolves cleanly to an existing catalog definition
+        GameCatalog.expeditionAreas.forEach { area ->
+            assertTrue(area.drops.isNotEmpty())
+            assertTrue(area.reputationReward > 0)
+            area.drops.forEach { drop ->
+                val resolved = when (drop.itemKind) {
+                    ExpeditionDropKind.MATERIAL -> GameCatalog.equipmentMaterialById(drop.itemId)?.name
+                    ExpeditionDropKind.CONSUMABLE -> GameCatalog.consumableById(drop.itemId)?.name
+                    ExpeditionDropKind.RAW_INGREDIENT -> GameCatalog.cookingIngredientById(drop.itemId)?.name
+                }
+                assertNotNull("Unresolved expedition drop ${drop.itemId} in ${area.id}", resolved)
+            }
+        }
+
+        // 3. Single 15s battle step executes combat, grants reputation + drops, and clears activeExpedition
+        val fighter = GameState(
+            majorRealm = MajorRealm.PHAM_TRAN,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            baseStats = StatBlock(10.0, 10.0, 10.0, 10.0, 10.0),
+            cultivationProgress = 999.0,
+            hp = 400.0,
+            stamina = 80.0,
+            satiety = 100.0,
+            isAutoExpedition = false,
+            activeExpedition = ActiveExpedition(areaId = "exp_thanh_khe", elapsedSeconds = 14.5)
+        )
+        val fighterStats = GameFormulas.computeStats(fighter)
+        val singleStep = GameFormulas.stepExpeditionTick(
+            state = fighter,
+            dt = 0.6,
+            stats = fighterStats,
+            rng = kotlin.random.Random(7)
+        )
+        assertEquals(null, singleStep.nextState.activeExpedition)
+        assertNotNull(singleStep.battleReport)
+        assertTrue(singleStep.battleReport!!.won)
+        assertTrue(singleStep.nextState.reputation >= 2)
+        assertTrue((singleStep.nextState.equipmentMaterials["mat_khoang_tho"] ?: 0) >= 1)
+        assertTrue(singleStep.nextState.stamina < 80.0)
+
+        // 4. Auto-heal picks cheapest healing pill (< 35% HP)
+        val healResult = GameFormulas.tryAutoHealForExpedition(
+            consumables = mapOf("pill_tieu_hoan_dan" to 2, "pill_kim_sang" to 1),
+            currentHp = 20.0,
+            maxHp = 200.0,
+            currentStamina = 50.0,
+            maxStamina = 100.0
+        )
+        assertEquals("Kim Sang Dược", healResult.healedWithPillName)
+        assertEquals(null, healResult.nextConsumables["pill_kim_sang"])
+        assertEquals(2, healResult.nextConsumables["pill_tieu_hoan_dan"])
+        assertEquals(75.0, healResult.nextHp, 0.0001)
+
+        // 5. Low HP (<= 15%) or insufficient stamina with autoSustain pauses expedition to RESTING_ON_BED,
+        //    and does NOT resume until BOTH stamina >= 90 AND hp >= 80% maxHp
+        val weakState = GameState(
+            majorRealm = MajorRealm.PHAM_TRAN,
+            hp = 10.0,
+            stamina = 3.0, // below exp_thanh_khe staminaCost (5.0)
+            satiety = 100.0,
+            autoSustainEnabled = true,
+            isAutoExpedition = true,
+            activeExpedition = ActiveExpedition(areaId = "exp_thanh_khe", elapsedSeconds = 14.9)
+        )
+        val weakStats = GameFormulas.computeStats(weakState)
+        val retreatOutcome = GameFormulas.stepExpeditionTick(weakState, dt = 0.2, stats = weakStats)
+        assertEquals(CourtyardActivity.RESTING_ON_BED, retreatOutcome.nextState.courtyardActivity)
+        assertEquals("EXPEDITION:exp_thanh_khe", retreatOutcome.nextState.suspendedActivityForRest)
+
+        // Stamina >= 90 but HP < 80% -> MUST keep resting!
+        val halfRecovered = retreatOutcome.nextState.copy(
+            stamina = 95.0,
+            hp = weakStats.maxHp * 0.50
+        )
+        val stillResting = GameFormulas.stepExpeditionTick(halfRecovered, dt = 1.0, stats = weakStats)
+        assertEquals(CourtyardActivity.RESTING_ON_BED, stillResting.nextState.courtyardActivity)
+        assertEquals("EXPEDITION:exp_thanh_khe", stillResting.nextState.suspendedActivityForRest)
+
+        // Stamina >= 90 AND HP >= 80% -> wakes up and resumes!
+        val fullyRecovered = retreatOutcome.nextState.copy(
+            stamina = 95.0,
+            hp = weakStats.maxHp * 0.85
+        )
+        val resumed = GameFormulas.stepExpeditionTick(fullyRecovered, dt = 1.0, stats = weakStats)
+        assertEquals(CourtyardActivity.IDLE, resumed.nextState.courtyardActivity)
+        assertEquals(null, resumed.nextState.suspendedActivityForRest)
+        assertNotNull(resumed.nextState.activeExpedition)
+
+        // 6. Offline catchup advances auto-expedition battles & accumulates reputation + materials
+        val startMs = 90_000_000L
+        val offlineRunner = fighter.copy(
+            stamina = 100.0,
+            isAutoExpedition = true,
+            activeExpedition = ActiveExpedition(areaId = "exp_thanh_khe", elapsedSeconds = 0.0),
+            lastUpdatedEpochMs = startMs
+        )
+        val (afterOfflineExp, _) = GameRepository.applyOfflineCatchup(offlineRunner, startMs + 90_000L)
+        assertTrue(afterOfflineExp.reputation >= 4)
+        assertTrue((afterOfflineExp.equipmentMaterials["mat_khoang_tho"] ?: 0) >= 2)
     }
 }

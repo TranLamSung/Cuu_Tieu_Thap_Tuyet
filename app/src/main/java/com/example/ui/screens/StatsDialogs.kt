@@ -46,7 +46,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +72,7 @@ import com.example.ui.components.RarityItemIconBox
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.ricePaperGrain
+import com.example.ui.theme.JadeCardCornerRadius
 import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaDisplayFamily
@@ -1491,12 +1491,12 @@ internal fun ConsumablesBagDialog(
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 440.dp)
-                    .shadow(10.dp, RectangleShape)
-                    .clip(RectangleShape)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1510,7 +1510,7 @@ internal fun ConsumablesBagDialog(
                         outerWidth = 1.2.dp,
                         inset = 3.dp,
                         cornerLength = 8.dp,
-                        cornerRadius = 0.dp
+                        cornerRadius = JadeCardCornerRadius
                     )
                     .testTag("consumables_bag_dialog")
             ) {
@@ -1525,12 +1525,13 @@ internal fun ConsumablesBagDialog(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val iconShape = RoundedCornerShape(6.dp)
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
-                                .clip(RectangleShape)
+                                .clip(iconShape)
                                 .background(jade.brassGold.copy(alpha = 0.18f))
-                                .border(0.8.dp, jade.brassGold.copy(alpha = 0.55f), RectangleShape),
+                                .border(0.8.dp, jade.brassGold.copy(alpha = 0.55f), iconShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1553,7 +1554,7 @@ internal fun ConsumablesBagDialog(
                     if (ownedPills.isEmpty() && ownedFoods.isEmpty()) {
                         Surface(
                             color = jade.cardElevated,
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(0.8.dp, jade.borderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1583,7 +1584,7 @@ internal fun ConsumablesBagDialog(
                                 val statTemperGain = GameFormulas.effectiveConsumableStatTemperGain(pill, currentStatCap)
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = RectangleShape,
+                                    shape = JadeCardShape,
                                     border = BorderStroke(0.85.dp, pill.rarity.color.copy(alpha = 0.55f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -1679,7 +1680,7 @@ internal fun ConsumablesBagDialog(
                                 }.joinToString(" • ")
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = RectangleShape,
+                                    shape = JadeCardShape,
                                     border = BorderStroke(0.85.dp, jade.staminaEnd.copy(alpha = 0.55f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -1789,12 +1790,12 @@ internal fun BoNguyenTaiTaoDialog(
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 440.dp)
-                    .shadow(10.dp, RectangleShape)
-                    .clip(RectangleShape)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1808,7 +1809,7 @@ internal fun BoNguyenTaiTaoDialog(
                         outerWidth = 1.2.dp,
                         inset = 3.dp,
                         cornerLength = 8.dp,
-                        cornerRadius = 0.dp
+                        cornerRadius = JadeCardCornerRadius
                     )
                     .testTag("bo_nguyen_dialog")
             ) {
@@ -1829,7 +1830,7 @@ internal fun BoNguyenTaiTaoDialog(
 
                     Surface(
                         color = jade.cardElevated,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(0.85.dp, jade.brassGold.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1856,7 +1857,7 @@ internal fun BoNguyenTaiTaoDialog(
                     if (!GameFormulas.canUseBoNguyenTaiTao(state)) {
                         Surface(
                             color = jade.statusSuccess.copy(alpha = 0.12f),
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(0.85.dp, jade.statusSuccess.copy(alpha = 0.55f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1870,7 +1871,7 @@ internal fun BoNguyenTaiTaoDialog(
                     } else if (boNguyenItems.isEmpty()) {
                         Surface(
                             color = jade.cardElevated,
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(0.8.dp, jade.borderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1900,7 +1901,7 @@ internal fun BoNguyenTaiTaoDialog(
                                 val (pts, qty) = ptsQty
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = RectangleShape,
+                                    shape = JadeCardShape,
                                     border = BorderStroke(0.85.dp, jade.borderBright.copy(alpha = 0.50f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {

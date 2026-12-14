@@ -95,11 +95,11 @@
   - `3 Tam Phẩm`: `#2B6CB0` (Lam thanh)
   - `4 Tứ Phẩm`: `#805AD5` (Tử sắc)
   - `5 Ngũ Phẩm`: `#D69E2E` (Kim sắc)
-  - `6 Lục Phẩm`: `#D69E2E` (Kim sắc)
-  - `7 Thất Phẩm`: `#C87D32` (Hổ phách)
-  - `8 Bát Phẩm`: `#B83B2A` (Chu sa)
-  - `9 Cửu Phẩm`: `#9B2C2C` (Huyết hồng)
-  - `10 Thập Tuyệt`: `#C53030` (Thập Tuyệt rực đỏ)
+  - `6 Lục Phẩm`: `#DD6B20` (Cam Hổ Phách rực — tách biệt rõ với Ngũ Phẩm và tiền Vàng)
+  - `7 Thất Phẩm`: `#C05621` (Đỏ Đồng Cổ)
+  - `8 Bát Phẩm`: `#B83B2A` (Chu Sa)
+  - `9 Cửu Phẩm`: `#822727` (Huyết Hồng Trầm)
+  - `10 Thập Tuyệt`: **Huyết Kim** (`#C53030` kết hợp ánh kim `#F6E05E`) kèm hiệu ứng viền/thẻ phát sáng quét nhẹ (`thapTuyetShimmer`) trên thẻ, ấn triện, ô trang bị và huy hiệu phẩm 10.
 - **4 Tông màu Nút Vát Cạnh 3D (`WuxiaBeveledButton` / `TownBeveledActionButton`):**
   - `CINNABAR` (Đỏ ấn triện): Nền `#B83B2A` -> `#982B1D`, gờ vát đáy `#6F1A10`, chữ `#FFFFFF`.
   - `BRASS_GOLD` (Vàng đồng): Nền `#C5A059` -> `#B1883E`, gờ vát đáy `#7D5D24`, chữ `#2E2311`.
@@ -135,20 +135,20 @@
 ### 1.4. Phong Cách Khung Viền, Nút Bấm, Đổ Bóng, Thanh Tiến Trình & Icon
 
 #### A. Khung Viền & Bo Góc (Corner & Frame Conventions)
-- **Hệ bo góc lai (Hybrid Shape Convention trong mã nguồn hiện tại):**
-  - **Nhóm thẻ Gameplay & Modal Gameplay (`JadeCardShape`):** Sử dụng `RoundedCornerShape(8.dp)` cho `JadeCard`, sân tu luyện `HomeScreen`, thẻ chỉ số `StatsScreen`, `AutoPedestalCard`, ô đất `FarmGridCell`, khung bản đồ `AncientWorldMapView`, và các hộp thoại gameplay (`BreakthroughDialog`, `KitchenCookingDialog`, `EstateUpgradeDialog`, `RenameCharacterDialog`, các picker/library modal).
-  - **Nhóm Hộp thoại Hệ thống & Tiện ích:** Sử dụng `RectangleShape` (`0.dp` vuông vức tuyệt đối) cho `SettingsDialog`, `MartialChronicleDialog`, `AppUpdateDialog`, và `DebugTestDialog`.
-  - **Nhóm Cuộn Thư (`CoreBanMenhScrollCard`, `BreakthroughScrollBanner`):** Thân giấy cuộn dùng `2.dp`–`3.dp` kèm 2 trục cuộn gỗ `ScrollRollerRod` nhô hai đầu trên/dưới hoặc trái/phải.
-  - **Nhóm Nút phụ / Chip / Pill:** Nút vát cạnh dùng `3.dp`–`6.dp` (`CourtyardStationCardButton` và `FarmQuickActionButton` dùng `8.dp`); thanh tiến trình dùng `999.dp` (dạng viên thuốc).
+- **Hệ bo góc thống nhất (`JadeCardShape` — `RoundedCornerShape(8.dp)`):**
+  - **Thẻ Gameplay & Toàn Bộ Hộp Thoại (Gameplay + System Dialogs):** Chuẩn hóa đồng nhất sử dụng `RoundedCornerShape(8.dp)` (`JadeCardShape`) kết hợp viền cổ phong `ancientDoubleFrame(..., cornerRadius = 8.dp)` cho `JadeCard`, sân tu luyện `HomeScreen`, thẻ chỉ số `StatsScreen`, `AutoPedestalCard`, ô đất `FarmGridCell`, khung bản đồ `AncientWorldMapView`, toàn bộ modal gameplay (`BreakthroughDialog`, `KitchenCookingDialog`, `EstateUpgradeDialog`, `RenameCharacterDialog`, `ExpeditionDialog`, các picker/library modal) VÀ cả 4 hộp thoại hệ thống (`SettingsDialog`, `MartialChronicleDialog`, `AppUpdateDialog`, `DebugTestDialog`).
+  - **Nhóm Cuộn Thư (`CoreBanMenhScrollCard`, `BreakthroughScrollBanner`):** Giữ nguyên tạo hình cuộn thư cổ điển: thân giấy cuộn `2.dp`–`3.dp` kèm 2 trục cuộn gỗ `ScrollRollerRod` nhô hai đầu.
+  - **Nhóm Nút phụ / Chip / Pill:** Nút vát cạnh dùng `4.dp`–`6.dp` (`CourtyardStationCardButton` và `FarmQuickActionButton` dùng `8.dp`); thanh tiến trình dùng `999.dp` (dạng viên thuốc).
 - **Kỹ thuật vẽ khung (`JadeComponents.kt`):**
   - `ancientDoubleFrame(...)`: Viền kép gồm 1 đường viền ngoài (`1.dp`–`1.2.dp`), 1 đường mảnh bên trong cách lề `3.dp`, và 4 hoa văn góc kiểu L / Hồi Văn (Meander) ở 4 góc.
+  - `thapTuyetShimmer(...)`: Vệt sáng Huyết Kim (`#C53030` / `#F6E05E`) quét nhẹ dọc bề mặt & viền cho phẩm chất `10 Thập Tuyệt`.
   - `dashedAncientCellFrame(...)`: Đường viền nét đứt cổ phong dùng cho ô đất trống (`Linh Điền`) và khe đặt bí tịch trống trên Bàn Tự Động (`Tàng Kinh`).
 
 #### B. Nút Bấm & Phản Hồi Chạm (Buttons & Touch Feedback)
-- **`JadeGlowButton`:** Nút CTA chính chiều cao tối thiểu `50.dp` (`46.dp` ở `AppUpdateDialog`), nền gradient ngang (`glowStart` -> `glowEnd`), bọc `ancientDoubleFrame`, có bóng đổ nhẹ và hiệu ứng gợn sóng Material Ripple.
+- **`JadeGlowButton`:** Nút CTA chính chiều cao tối thiểu `50.dp` (`46.dp` ở `AppUpdateDialog`), nền gradient ngang (`glowStart` -> `glowEnd`), bọc `ancientDoubleFrame` (`8.dp`), có bóng đổ nhẹ và hiệu ứng gợn sóng Material Ripple.
 - **`WuxiaBeveledButton` / `TownBeveledActionButton`:** Nút hành động dạng khối nổi 3D giả cổ, có viền sáng đỉnh (`0.8.dp` white specular highlight) và gờ vát tối phía đáy (`2.dp`–`2.2.dp`), hỗ trợ 4 tông màu (`CINNABAR`, `BRASS_GOLD`, `STONE`, `PINE_JADE`).
 - **`pressScale(0.97f)`:** Khi người dùng nhấn giữ nút hoặc thẻ tương tác, toàn khối thu nhỏ mượt về `97%` rồi bật lại khi thả tay.
-- **Đóng Modal:** Mọi hộp thoại đều bật `dismissOnClickOutside = true` (chạm vùng tối bên ngoài để đóng) và nút Back hệ thống. Các modal gameplay có thêm nút tròn/vuông `DialogCloseXButton` (`30.dp`, dấu `✕`) ở góc trên bên phải; các hộp thoại hệ thống (`SettingsDialog`, `MartialChronicleDialog`, `AppUpdateDialog`, `DebugTestDialog`) bỏ nút `✕` thừa.
+- **Đóng Modal:** Mọi hộp thoại đều bật `dismissOnClickOutside = true` (chạm vùng tối bên ngoài để đóng) và nút Back hệ thống; không đặt nút `Đóng` / `X` dư thừa ở 4 hộp thoại hệ thống (`SettingsDialog`, `MartialChronicleDialog`, `AppUpdateDialog`, `DebugTestDialog`).
 
 #### C. Thanh Tiến Trình & Biểu Đồ Tròn (Progress Bars & Rings)
 - **`GlowingProgressBar`:** Dạng viên thuốc (`999.dp`), hoạt ảnh chuyển dịch mượt `120ms`, vệt sáng mảnh dọc mép trên, hỗ trợ:
@@ -175,22 +175,19 @@
 
 Hiển thị xuyên suốt ở mọi tab chính (riêng khi mở `TownBuildingDetailScreen` của Địa Đồ, thanh tiêu đề tòa nhà sẽ hiển thị trong viewport hoặc giữ cấu trúc shell tùy tầng điều hướng).
 
-1. **Header Cố Định (`FixedGameHeader`) — Chia 3 Tầng từ trên xuống:**
-   - **Tầng 1 (Thời gian, Thọ nguyên & Cài đặt):**
-     - Trái: `Năm X • Th.Y • Ng.Z` + chỉ số tuổi thọ `Thọ A/B` (kèm tag `(Cạn)` màu đỏ nếu gần hết).
-     - Giữa-Phải: Badge Cảnh giới hiện tại (ví dụ: `Phàm Trần`, `Đỉnh Phong Khí Huyết...` — nhấn được hoặc hiển thị màu tầng).
-     - Phải cùng: Nút `BaguaSealIcon` (bánh răng Bát Quái) -> mở `SettingsDialog`.
-   - **Tầng 2 (Danh tính & Tài sản):**
-     - Trái: Tên nhân vật + biểu tượng `BrushPenIcon` (chạm để mở `RenameCharacterDialog`).
-     - Phải: Cụm tiền tệ `[Vàng | Bạc | Đồng]` kèm tốc độ thu nhập thụ động `+X/s` (màu xanh thành công khi có sản nghiệp).
-   - **Tầng 3 (Lưới 2x2 Thanh Sinh Tồn — khoảng cách `8.dp`):**
-     - Ô Trên-Trái: `Sinh Lực` (`HP hiện tại / tối đa`).
-     - Ô Trên-Phải: `Thể Lực` (`Stamina hiện tại / tối đa`).
-     - Ô Dưới-Trái: `Độ No` (`%` hoặc nhãn `ĐÓI` nhấp nháy đỏ khi về `0`).
-     - Ô Dưới-Phải: Thanh Năng Lượng 4 tầng (`Chưa Khai Mạch` -> `Khí Huyết` -> `Nội Kình` -> `Hóa Kình` -> `Chân Khí`).
+1. **Header Cố Định (`FixedGameHeader`) — Tối Ưu 2 Tầng Gọn Gàng (tiết kiệm `24.dp–32.dp` chiều cao):**
+   - **Tầng 1 (Gộp Danh tính, Thời gian, Thọ nguyên & Hệ thống):**
+     - Trái: Dòng trên gồm `Tên nhân vật + BrushPenIcon` (chạm mở `RenameCharacterDialog`) đi kèm badge `Cảnh giới hiện tại`; dòng phụ gọn ngay dưới gồm `Năm X • Th.Y • Ng.Z | Thọ A/B` (giữ tag `(Cạn)` màu đỏ nếu gần hết thọ / đã tọa hóa).
+     - Phải: Nút `BaguaSealIcon` (Cài đặt) -> mở `SettingsDialog`.
+   - **Tầng 2 (Tài sản & Lưới 2x2 Thanh Sinh Tồn):**
+     - Hàng trên: Cụm tiền tệ `[Vàng | Bạc | Đồng]` ở bên trái và tốc độ thu nhập thụ động `+X/s` ở bên phải.
+     - Hàng dưới (Lưới `2x2` thanh cao `14.5.dp` gọn sắc nét): `Sinh Lực` (Trên-Trái), `Thể Lực` (Trên-Phải), `Độ No` (Dưới-Trái, nhãn `ĐÓI` nhấp nháy đỏ khi về `0`), và `Năng Lượng 4 tầng` (Dưới-Phải: `Chưa Khai Mạch` -> `Khí Huyết` -> `Nội Kình` -> `Hóa Kình` -> `Chân Khí`).
 2. **Banner Thông Báo Nổi Duy Nhất (Floating Toast Banner):**
    - Nằm ở mép trên cùng vùng nội dung (`zIndex = 20f`), hiện/ẩn bằng `AnimatedVisibility` (fade + slide), tự đóng sau ~`2.8s` hoặc chạm để tắt ngay. Không đẩy/xô lệch layout bên dưới.
-3. **Thanh Điều Hướng Đáy (`JadeBottomNavBar` — `60.dp` + `navigationBarsPadding`):**
+3. **Overlay "Đóng Ấn Đột Phá / Thức Tỉnh" (`MilestoneSealOverlay`):**
+   - Lớp phủ toàn màn hình (`zIndex = 30f`) thời lượng ngắn `1.8s` (chạm vào bất kỳ đâu để bỏ qua ngay), kích hoạt khi **Đột Phá Cảnh Giới thành công**, **Thức Tỉnh Cửu Tiêu Thập Tuyệt Quyết** hoặc **Tiến Hóa Bậc 10 Thập Tuyệt**.
+   - Gồm: nền tối mờ nhẹ, luồng khí lan tỏa dạng vòng tròn đồng tâm, bảng chữ thư pháp (`WuxiaCalligraphyFamily`) hiển thị tên Cảnh Giới / Tuyệt Học mới và hoạt ảnh **Ấn Triện Đỏ (`BreakthroughSealIcon`) đóng dấu** xuống góc dưới phải kèm sóng chấn động.
+4. **Thanh Điều Hướng Đáy (`JadeBottomNavBar` — `60.dp` + `navigationBarsPadding`):**
    - Gồm 5 nút theo thứ tự: `Tàng Kinh` (`MARTIAL`) | `Căn Cốt` (`STATS`) | **`Tiểu Viện` (`HOME` — trung tâm, tỷ lệ rộng `1.06f`, icon `22.dp`)** | `Linh Điền` (`FARM`) | `Địa Đồ` (`TOWN`).
    - Tab đang chọn có vạch vàng `brassGold` dày `2.5.dp` ở cạnh trên và phóng to `1.08x`.
    - Chấm thông báo hình thoi (`Diamond Dot`) xuất hiện ở góc icon khi:
@@ -206,14 +203,14 @@ Hiển thị xuyên suốt ở mọi tab chính (riêng khi mở `TownBuildingDe
 - **Bố cục tổng thể (từ trên xuống, co giãn không cuộn dọc):**
   1. **Phần trên — Cuộn Thư Bản Mệnh (`CoreBanMenhScrollCard`):**
      - Khung cuộn giấy cổ hai đầu có trục gỗ (`ScrollRollerRod`).
-     - Hiển thị tên tuyệt học bản mệnh: `Cửu Tiêu Thập Tuyệt Quyết` (Tầng 1–10), phẩm chất & hiệu quả cộng thêm.
+     - Hiển thị tên tuyệt học bản mệnh: `Cửu Tiêu Thập Tuyệt Quyết` (Tầng 1–10), phẩm chất & hiệu quả cộng thêm (tầng 10 mang viền Huyết Kim + shimmer).
      - Trạng thái khóa: Nút vàng `Thức Tỉnh (10 Bạc)`. Trạng thái đã thức tỉnh: Nút `Tiến Hóa` -> mở `CoreBanMenhEvolutionDialog`.
   2. **Phần giữa — Bàn Tự Động Tu Luyện (`AutoPedestalCard`):**
      - Tiêu đề + Cấp Đài (`Cấp 1..10`) + Nút `Nâng Đài` (-> `PedestalUpgradeDialog`).
-     - Thanh thông tin `Quỹ Đài Đồng` (hiển thị số tiền đang nạp) + hàng 4 nút vát cạnh nhỏ: `+1 Bạc`, `+10 Bạc`, `+1 Vàng`, `Rút Quỹ`.
+     - Thanh thông tin `Quỹ Đài Đồng` + hàng 4 nút vát cạnh phân vùng an toàn: cụm nạp Bạc (`+1 Bạc`, `+10 Bạc`) tách biệt bằng vạch ngăn dọc khỏi nút **`+1 Vàng`** (trang bị cơ chế xác nhận 2 chạm `Nạp 1V?` / tự hủy sau `3.5s` chống bấm nhầm tiêu Vàng) và nút `Rút Quỹ`.
      - Hàng 3 khe bí tịch tự động (`Slot 1..3`):
        - Khe mở trống: Viền nét đứt (`dashedAncientCellFrame`), chạm để mở `PedestalManualPickerPopup`.
-       - Khe đang chạy: Tên bí tịch, tiến độ chuyển hóa, nút `Tháo` (hoặc chạm để đổi).
+       - Khe đang chạy: Tên bí tịch, tiến độ chuyển hóa, nút `Tháo` (hoặc chạm để đổi); bí tịch phẩm `10 Thập Tuyệt` có viền & shimmer Huyết Kim.
        - Khe khóa: Hiển thị cấp Đài yêu cầu để mở.
   3. **Phần đáy — 2 Thẻ Tiện Ích Ngang Bằng (`Row` 50/50):**
      - Trái: Thẻ **`Khắc Cốt`** (số bí tịch đã khắc vĩnh viễn / bộ chiêu thức) -> mở `MartialHeritageSetsDialog`.
@@ -223,10 +220,10 @@ Hiển thị xuyên suốt ở mọi tab chính (riêng khi mở `TownBuildingDe
 - **Bố cục tổng thể (từ trên xuống, không cuộn dọc):**
   1. **Khối trên — Thẻ `Ngũ Đại Căn Cốt`:**
      - Gồm 5 hàng `StatPillBar` có thể chạm từng hàng: `Lực Đạo`, `Thân Pháp`, `Thể Phách`, `Ngộ Tính`, `Căn Cơ`.
-     - Mỗi hàng hiển thị tên, giá trị tổng, thanh màu định danh, và badge `Trần` (điểm nền bẩm sinh/từ công pháp). Chạm vào hàng bất kỳ -> mở `StatSourceDialog` giải thích nguồn cộng.
+     - Mỗi hàng hiển thị tên, thanh màu định danh, giá trị gốc `(+cộng thêm)`, và biểu tượng chỉ dẫn `(i)` `12.dp` màu `inkMuted` ở mép phải để nhận biết có thể chạm -> mở `StatSourceDialog` giải thích nguồn cộng.
   2. **Khối giữa-trên — Cụm `Hồi Phục` (2 Thẻ ngang):**
-     - Trái: `Hồi Sinh Lực` (`/s`) -> chạm mở `RegenSourceDialog` (tab Sinh Lực).
-     - Phải: `Hồi Thể Lực` (`/s`) -> chạm mở `RegenSourceDialog` (tab Thể Lực).
+     - Trái: `Hồi Sinh Lực` (`/s`) kèm icon `(i)` `12.dp` `inkMuted` ở mép phải -> chạm mở `RegenSourceDialog` (tab Sinh Lực).
+     - Phải: `Hồi Thể Lực` (`/s`) kèm icon `(i)` `12.dp` `inkMuted` ở mép phải -> chạm mở `RegenSourceDialog` (tab Thể Lực).
   3. **Khối giữa-dưới — `Trang Bị Võ Lâm` (Bố cục 3 cột đối xứng):**
      - **Cột Trái (3 ô dọc):** `Mũ`, `Áo`, `Quần`.
      - **Cột Giữa:** Thẻ trung tâm `CultivatorPaperDollCard` hiển thị bóng võ giả thủy mặc (`InkWashCultivatorSilhouette`), tổng lực chiến/chỉ số bộ, và 2 nút dưới chân: `[Phụ Kiện]` (ô trang bị thứ 7) & `[Túi Đồ]` (-> `ConsumablesBagDialog`).
@@ -313,12 +310,12 @@ Tất cả Modal đều đóng được khi chạm vùng tối bên ngoài (`dis
 
 | # | Tên Dialog | Hình dáng & Chrome | Cấu trúc nội dung & Thao tác |
 | :--- | :--- | :--- | :--- |
-| **1** | `SettingsDialog` | `RectangleShape` (`0.dp`), không nút `✕` | Header tên game & phiên bản -> Công tắc Theme (**Thủy Mặc Cổ Phong** / **Dạ Ngọc**) -> Nút mở **`Biên Niên Sử Cảnh Giới`** -> Cụm nút **`Kiểm Tra Cập Nhật`**, **`Chế Độ Debug`** (nếu bật), **`Lưu Trữ / Xuất Nhập Save`**, **`Chơi Lại Từ Đầu`** (có bước xác nhận). |
-| **2** | `MartialChronicleDialog` | `RectangleShape` (`0.dp`), không nút `✕` | Danh sách cuộn dọc toàn bộ lịch sử cảnh giới, các mốc tu luyện và hệ thống bách khoa hướng dẫn cơ chế game. |
-| **3** | `AppUpdateDialog` | `RectangleShape` (`0.dp`), không nút `✕` | Hiển thị phiên bản hiện tại vs phiên bản mới (`releaseNotes`), thanh tiến trình tải APK (`GlowingProgressBar`), cảnh báo cấp quyền cài đặt nguồn ngoài, và nút CTA `JadeGlowButton` (`46.dp`): `Tải Xuống` / `Cài Đặt` / `Thử Lại`. |
-| **4** | `DebugTestDialog` | `RectangleShape` (`0.dp`), không nút `✕` | Công cụ kiểm thử nhanh (cộng Vàng/Bạc/Xu Đồng, chỉnh Độ No/Sinh Lực/Năng Lượng, mở khóa cảnh giới, tua nhanh thời gian). |
-| **5** | `BreakthroughDialog` | `8.dp`, có nút `✕` | **2 Tab chuyển đổi:** `Đột Phá Chuẩn` vs `Thập Tuyệt (Độ Khó Cao / Phần Thưởng Cực Phẩm)`. Hiển thị tỷ lệ thành công, danh sách điều kiện đạt/chưa đạt (màu xanh/đỏ), ô chọn **Đan Dược Hộ Pháp**, nút **`Đột Phá`** hoặc **`Chuyển Đột Phá Thập Tuyệt`**. |
-| **6** | `RenameCharacterDialog` | `8.dp`, có nút `✕` | Ô nhập liệu `OutlinedTextField` cho tên đạo hiệu mới (giới hạn ký tự hợp lệ) + nút **`Xác Nhận`** (lưu và cập nhật ngay lên Header). |
+| **1** | `SettingsDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Header tên game & phiên bản -> Công tắc Theme (**Thủy Mặc Cổ Phong** / **Dạ Ngọc**) -> Nút mở **`Biên Niên Sử Cảnh Giới`** -> Cụm nút **`Kiểm Tra Cập Nhật`**, **`Chế Độ Debug`**, **`Lưu Trữ / Xuất Nhập Save`**, **`Chơi Lại Từ Đầu`** (có bước xác nhận). |
+| **2** | `MartialChronicleDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Danh sách cuộn dọc toàn bộ lịch sử cảnh giới, các mốc tu luyện và hệ thống bách khoa hướng dẫn cơ chế game. |
+| **3** | `AppUpdateDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Hiển thị phiên bản hiện tại vs phiên bản mới (`releaseNotes`), thanh tiến trình tải APK (`GlowingProgressBar`), cảnh báo cấp quyền cài đặt nguồn ngoài, và nút CTA `JadeGlowButton` (`46.dp`): `Tải Xuống` / `Cài Đặt` / `Thử Lại`. |
+| **4** | `DebugTestDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Công cụ kiểm thử nhanh (cộng Vàng/Bạc/Xu Đồng, chỉnh Độ No/Sinh Lực/Năng Lượng, mở khóa cảnh giới, tua nhanh thời gian). |
+| **5** | `BreakthroughDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, có nút `✕` | **2 Tab chuyển đổi:** `Đột Phá Chuẩn` vs `Thập Tuyệt (Độ Khó Cao / Phần Thưởng Cực Phẩm)`. Hiển thị tỷ lệ thành công, danh sách điều kiện đạt/chưa đạt (màu xanh/đỏ), ô chọn **Đan Dược Hộ Pháp**, nút **`Đột Phá`** hoặc **`Phá Hạn Thập Tuyệt`**. |
+| **6** | `RenameCharacterDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) | Ô nhập liệu `OutlinedTextField` cho tên đạo hiệu mới (giới hạn 20 ký tự) + nút **`Xác Nhận`** (lưu và cập nhật ngay lên Header). |
 
 #### Nhóm B: Modal của Tab `Tiểu Viện` (`HomeDialogs.kt`)
 
@@ -412,5 +409,6 @@ Tất cả Modal đều đóng được khi chạm vùng tối bên ngoài (`dis
 | **Thọ nguyên cạn / Tọa hóa (`Deceased`)** | Nhân vật hết thọ nguyên hoặc sinh lực rơi vào trạng thái tọa hóa | Header hiện tag `(Cạn)` cạnh tuổi thọ; nút trạm thứ 3 trên sân `Tiểu Viện` đổi nhãn thành `Tọa Hóa`, khóa hành động tu luyện thông thường. |
 | **Đang Tu Luyện / Đang Làm Thuê (Active Progress)** | Đang `Hành Công`, `Luyện Thể`, `Ngồi Nghỉ`, trồng cây, vận hành `Bàn Tự Động`, hoặc `Làm Thuê` | • **Tiểu Viện:** Dải cờ góc trái đổi tên hoạt động, vòng `ChuThienCircularProgressRing` chạy cung sáng, chữ `+Khí/+Kình` (`RisingFloatingGainBadge`) bay lên và mờ dần.<br>• **Làm Thuê Thôn:** Thẻ ghim chạy hoạt ảnh Canvas nghề nghiệp (`JobWorkingAnimation`) + thanh `GlowingProgressBar` tăng dần.<br>• **Linh Điền:** Thanh `GlowingProgressBar` + bộ đếm giây `tnum` nhảy ổn định từng giây. |
 | **Sẵn sàng Đột Phá / Nâng Cấp / Thu Hoạch** | Năng lượng đạt mốc đột phá, cây chín, tiền Sản Nghiệp `>= 1`, ô trang bị trống có đồ trong túi | • Hiện `Diamond Dot` trên `BottomNav` (`HOME`, `FARM`, `TOWN`).<br>• Hiện chấm đỏ `!` trên ô trang bị trống ở `Căn Cốt`.<br>• Cuộn thư đáy `BreakthroughScrollBanner` và thanh `GlowingProgressBar` kích hoạt hiệu ứng vệt sáng quét (`showShimmer`, chu kỳ `900ms`). |
-| **Thao tác Nâng Cấp / Nhận Thưởng** | Khi nâng cấp Tiểu Viện, Bàn Tự Động, Cường Hóa/Dung Hợp trang bị, Thu hoạch Nông Trại/Sản Nghiệp, Đột Phá thành công | Số liệu trên thanh Header & Căn Cốt cập nhật mượt (`120ms` ở thanh tiến trình), phát Toast phản hồi kết quả, badge nguồn lực/cấp độ tăng cấp tức thì. |
+| **Thao tác Nâng Cấp / Nhận Thưởng** | Khi nâng cấp Tiểu Viện, Bàn Tự Động, Cường Hóa/Dung Hợp trang bị, Thu hoạch Nông Trại/Sản Nghiệp | Số liệu trên thanh Header & Căn Cốt cập nhật mượt (`120ms` ở thanh tiến trình), phát Toast phản hồi kết quả, badge nguồn lực/cấp độ tăng cấp tức thì. |
+| **Cột Mốc Trọng Đại (`MilestoneSealOverlay`)** | Khi **Đột Phá Cảnh Giới thành công**, **Thức Tỉnh Cửu Tiêu Thập Tuyệt Quyết**, hoặc **Tiến Hóa Bậc 10 Thập Tuyệt** | Hiển thị Overlay ăn mừng toàn màn hình trong `1.8s` (chạm để bỏ qua ngay): nền tối mờ, vòng khí lan tỏa, bảng chữ thư pháp tên Cảnh Giới / Tuyệt Học và hoạt ảnh **Ấn Triện Đỏ (`BreakthroughSealIcon`) đóng dấu** xuống góc dưới phải kèm sóng chấn động. |
 | **Cập nhật Ứng Dụng (`AppUpdateStatus`)** | Kiểm tra phiên bản mới từ `AppUpdateManager` | `AppUpdateDialog` chuyển đổi tuần tự các trạng thái: *Đang kiểm tra* -> *Có bản mới (`releaseNotes`)* -> *Đang tải APK (thanh % tiến trình)* -> *Yêu cầu quyền cài đặt gói lạ* -> *Sẵn sàng cài đặt* hoặc *Thông báo lỗi kèm nút Thử Lại*. |

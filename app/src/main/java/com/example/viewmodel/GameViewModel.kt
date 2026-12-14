@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.GameStateSerializer
+import com.example.model.ActiveExpedition
 import com.example.model.ActiveJob
 import com.example.model.BottomTab
 import com.example.model.ComputedStats
@@ -51,6 +52,14 @@ data class FloatingGain(
     val id: Long,
     val text: String,
     val resourceType: RealmResourceType
+)
+
+data class MilestoneCelebrationEvent(
+    val id: Long,
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val isUltimate: Boolean = false
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -98,6 +107,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _showDebugDialog = MutableStateFlow(false)
     val showDebugDialog: StateFlow<Boolean> = _showDebugDialog.asStateFlow()
 
+    private val _showExpeditionDialog = MutableStateFlow(false)
+    val showExpeditionDialog: StateFlow<Boolean> = _showExpeditionDialog.asStateFlow()
+
+    private val _lastExpeditionReport = MutableStateFlow<GameFormulas.ExpeditionReport?>(null)
+    val lastExpeditionReport: StateFlow<GameFormulas.ExpeditionReport?> = _lastExpeditionReport.asStateFlow()
+
     private val appUpdateManager = AppUpdateManager(application.applicationContext)
 
     private val _updateUiState = MutableStateFlow(
@@ -112,6 +127,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _floatingGains = MutableStateFlow<List<FloatingGain>>(emptyList())
     val floatingGains: StateFlow<List<FloatingGain>> = _floatingGains.asStateFlow()
+
+    private val _milestoneCelebration = MutableStateFlow<MilestoneCelebrationEvent?>(null)
+    val milestoneCelebration: StateFlow<MilestoneCelebrationEvent?> = _milestoneCelebration.asStateFlow()
 
     private var eventSeq = 0L
     private var autoSaveAccumulatorSec = 0.0
@@ -160,6 +178,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         var tuitionToast: Pair<String, Boolean>? = null
         var sectExamToast: Pair<String, Boolean>? = null
         var pedestalToast: Pair<String, Boolean>? = null
+        var expeditionToast: Pair<String, Boolean>? = null
+        var expeditionReport: GameFormulas.ExpeditionReport? = null
         var deceasedToast: String? = null
 
         _state.update { current ->
@@ -174,6 +194,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         activeJob = null,
                         autoJobId = null,
                         sectExamElapsedSec = null,
+                        suspendedActivityForRest = null,
+                        activeExpedition = null,
+                        isAutoExpedition = false,
                         lastUpdatedEpochMs = System.currentTimeMillis()
                     )
                 }
@@ -643,10 +666,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // 5b-2. Tự động rời Giường Nghỉ khi Thể Lực hồi >= 90%
+            // 5b-2. Tự động rời Giường Nghỉ khi Thể Lực hồi >= 90% (riêng Lịch Luyện kiểm tra cả HP >= 80% ở bước 7)
             if (courtyardActivity == CourtyardActivity.RESTING_ON_BED &&
                 current.autoSustainEnabled &&
                 suspendedForRest != null &&
+                !suspendedForRest.startsWith("EXPEDITION:") &&
                 stamina >= GameCatalog.AUTO_REST_RESUME_STAMINA &&
                 !reachedLifespan
             ) {
@@ -723,6 +747,49 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val passiveGain = stats.passiveIncomePerSecCopper * dt
             val pendingBiz = current.pendingBusinessCopper + passiveGain
 
+            // 7. Lịch Luyện & Thí Luyện (15s/trận, tự dùng đan hồi máu < 35% HP, tự nghỉ <= 15% HP hoặc thiếu TL)
+            var equipmentMaterials = current.equipmentMaterials
+            var rawIngredients = current.rawIngredients
+            var activeExpedition = current.activeExpedition
+            var isAutoExpedition = current.isAutoExpedition
+            if (!reachedLifespan && activeExpedition != null) {
+                val expInput = current.copy(
+                    hp = hp,
+                    stamina = stamina,
+                    satiety = satiety,
+                    reputation = reputation,
+                    consumables = consumables,
+                    equipmentMaterials = equipmentMaterials,
+                    rawIngredients = rawIngredients,
+                    courtyardActivity = courtyardActivity,
+                    isCultivating = isCultivating,
+                    cycleElapsedSec = cycleElapsed,
+                    suspendedActivityForRest = suspendedForRest,
+                    activeExpedition = activeExpedition,
+                    isAutoExpedition = isAutoExpedition
+                )
+                val expOutcome = GameFormulas.stepExpeditionTick(
+                    state = expInput,
+                    dt = dt,
+                    stats = stats
+                )
+                val expOut = expOutcome.nextState
+                hp = expOut.hp
+                stamina = expOut.stamina
+                reputation = expOut.reputation
+                consumables = expOut.consumables
+                equipmentMaterials = expOut.equipmentMaterials
+                rawIngredients = expOut.rawIngredients
+                courtyardActivity = expOut.courtyardActivity
+                isCultivating = expOut.isCultivating
+                cycleElapsed = expOut.cycleElapsedSec
+                suspendedForRest = expOut.suspendedActivityForRest
+                activeExpedition = expOut.activeExpedition
+                isAutoExpedition = expOut.isAutoExpedition
+                expOutcome.battleReport?.let { expeditionReport = it }
+                expOutcome.toastMessage?.let { msg -> expeditionToast = msg to expOutcome.toastPositive }
+            }
+
             if (reachedLifespan) {
                 isCultivating = false
                 courtyardActivity = CourtyardActivity.IDLE
@@ -730,6 +797,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 autoJobId = null
                 sectExamElapsed = null
                 suspendedForRest = null
+                activeExpedition = null
+                isAutoExpedition = false
                 deceasedToast = "Thọ nguyên đã cạn — Nhân vật đã Tọa Hóa."
             }
 
@@ -777,11 +846,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 foods = foods,
                 crops = crops,
                 seeds = seeds,
+                equipmentMaterials = equipmentMaterials,
+                rawIngredients = rawIngredients,
                 plots = updatedPlots,
                 activeJob = activeJob,
                 autoJobId = autoJobId,
                 professions = professions,
                 sectExamElapsedSec = sectExamElapsed,
+                isAutoExpedition = isAutoExpedition,
+                activeExpedition = activeExpedition,
                 businessLevels = businessLevels,
                 pendingBusinessCopper = pendingBiz,
                 totalPlaySeconds = current.totalPlaySeconds + dt,
@@ -789,8 +862,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
+        expeditionReport?.let { _lastExpeditionReport.value = it }
         cycleCompletedGain?.let { (text, type) -> emitFloatingGain(text, type) }
         jobCompletedText?.let { emitToast(it, isPositive = true) }
+        expeditionToast?.let { (msg, positive) -> emitToast(msg, isPositive = positive) }
         stopActivityReason?.let { emitToast(it, isPositive = false) }
         tuitionToast?.let { (msg, positive) -> emitToast(msg, isPositive = positive) }
         sectExamToast?.let { (msg, positive) -> emitToast(msg, isPositive = positive) }
@@ -833,6 +908,95 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _showDebugDialog.value = show
     }
 
+    fun openExpeditionDialog(show: Boolean) {
+        _showExpeditionDialog.value = show
+    }
+
+    fun startExpedition(areaId: String, autoLoop: Boolean) {
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val area = GameCatalog.expeditionAreaById(areaId) ?: return
+        if (!GameFormulas.canUnlockExpeditionArea(current, area)) {
+            emitToast("Cần đạt cảnh giới ${area.minRealm.displayName} để tiến vào ${area.name}.", isPositive = false)
+            return
+        }
+        if (current.stamina < area.staminaCost) {
+            if (autoLoop && current.autoSustainEnabled) {
+                _state.update { s ->
+                    s.copy(
+                        courtyardActivity = CourtyardActivity.RESTING_ON_BED,
+                        isCultivating = false,
+                        cycleElapsedSec = 0.0,
+                        suspendedActivityForRest = "EXPEDITION:${area.id}",
+                        isAutoExpedition = true,
+                        activeExpedition = ActiveExpedition(areaId = area.id, elapsedSeconds = 0.0)
+                    )
+                }
+                emitToast(
+                    "Thể Lực chưa đủ (${GameFormulas.formatDecimal(area.staminaCost, 0)} TL) — đang nghỉ Giường, tự xuất chiến ${area.name} khi đủ 90% TL & 80% HP.",
+                    isPositive = true
+                )
+                triggerAutoSave()
+            } else {
+                emitToast(
+                    "Cần ${GameFormulas.formatDecimal(area.staminaCost, 0)} Thể Lực để thí luyện ${area.name}.",
+                    isPositive = false
+                )
+            }
+            return
+        }
+
+        _state.update { s ->
+            s.copy(
+                courtyardActivity = CourtyardActivity.IDLE,
+                isCultivating = false,
+                cycleElapsedSec = 0.0,
+                suspendedActivityForRest = null,
+                isAutoExpedition = autoLoop,
+                activeExpedition = ActiveExpedition(areaId = area.id, elapsedSeconds = 0.0)
+            )
+        }
+        val modeLabel = if (autoLoop) "Tự Động Lịch Luyện" else "Thí Luyện 1 Trận"
+        emitToast("Xuất phát $modeLabel tại ${area.name} (${GameCatalog.EXPEDITION_DURATION_SEC.toInt()}s/trận).", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun stopExpedition() {
+        val current = _state.value
+        if (current.activeExpedition == null && !current.isAutoExpedition) return
+        _state.update { s ->
+            val wasWaitingBed = s.suspendedActivityForRest?.startsWith("EXPEDITION:") == true
+            s.copy(
+                activeExpedition = null,
+                isAutoExpedition = false,
+                courtyardActivity = if (wasWaitingBed) CourtyardActivity.IDLE else s.courtyardActivity,
+                suspendedActivityForRest = if (wasWaitingBed) null else s.suspendedActivityForRest
+            )
+        }
+        emitToast("Đã thu binh ngừng Lịch Luyện.")
+        triggerAutoSave()
+    }
+
+    fun setAutoExpedition(enabled: Boolean) {
+        if (_state.value.isAutoExpedition == enabled) return
+        _state.update { s ->
+            val wasWaitingBed = !enabled && s.suspendedActivityForRest?.startsWith("EXPEDITION:") == true
+            s.copy(
+                isAutoExpedition = enabled,
+                courtyardActivity = if (wasWaitingBed) CourtyardActivity.IDLE else s.courtyardActivity,
+                suspendedActivityForRest = if (wasWaitingBed) null else s.suspendedActivityForRest
+            )
+        }
+        emitToast(
+            if (enabled) "Đã bật Tự Động Lặp Lịch Luyện 15s." else "Đã tắt Tự Động Lặp Lịch Luyện.",
+            isPositive = enabled
+        )
+        triggerAutoSave()
+    }
+
     fun setDarkMode(dark: Boolean) {
         if (_state.value.isDarkMode == dark) return
         _state.update { it.copy(isDarkMode = dark) }
@@ -843,9 +1007,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun setAutoSustainEnabled(enabled: Boolean) {
         if (_state.value.autoSustainEnabled == enabled) return
         _state.update { s ->
+            val clearExpWait = !enabled && s.suspendedActivityForRest?.startsWith("EXPEDITION:") == true
             s.copy(
                 autoSustainEnabled = enabled,
-                suspendedActivityForRest = if (enabled) s.suspendedActivityForRest else null
+                courtyardActivity = if (clearExpWait) CourtyardActivity.IDLE else s.courtyardActivity,
+                suspendedActivityForRest = if (enabled) s.suspendedActivityForRest else null,
+                activeExpedition = if (clearExpWait) null else s.activeExpedition,
+                isAutoExpedition = if (clearExpWait) false else s.isAutoExpedition
             )
         }
         triggerAutoSave()
@@ -1086,7 +1254,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 courtyardActivity = if (turningOff) CourtyardActivity.IDLE else CourtyardActivity.RESTING_ON_BED,
                 isCultivating = false,
                 cycleElapsedSec = 0.0,
-                suspendedActivityForRest = null
+                suspendedActivityForRest = null,
+                activeExpedition = if (!turningOff && s.suspendedActivityForRest?.startsWith("EXPEDITION:") != true) null else if (turningOff && s.suspendedActivityForRest?.startsWith("EXPEDITION:") == true) null else s.activeExpedition,
+                isAutoExpedition = if (!turningOff || s.suspendedActivityForRest?.startsWith("EXPEDITION:") == true) false else s.isAutoExpedition
             )
         }
         if (turningOff) {
@@ -1137,7 +1307,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT,
                 isCultivating = true,
                 cycleElapsedSec = 0.0,
-                suspendedActivityForRest = null
+                suspendedActivityForRest = null,
+                activeExpedition = null,
+                isAutoExpedition = false
             )
         }
         val hint = if (current.majorRealm == MajorRealm.PHAM_TRAN && !current.hasCompletedKhaiMach) {
@@ -1336,9 +1508,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val (finalized, message) = result
-        _state.update { finalized.copy(isCultivating = false, courtyardActivity = CourtyardActivity.IDLE, cycleElapsedSec = 0.0) }
+        _state.update {
+            finalized.copy(
+                isCultivating = false,
+                courtyardActivity = CourtyardActivity.IDLE,
+                cycleElapsedSec = 0.0,
+                suspendedActivityForRest = null,
+                activeExpedition = null,
+                isAutoExpedition = false
+            )
+        }
         _showBreakthroughDialog.value = false
-        emitToast(message, isPositive = true)
+        val isUltimateMilestone = targetThapTuyet || finalized.subRealm == SubRealm.TRONG_10
+        emitMilestoneCelebration(
+            badge = if (isUltimateMilestone) "ĐỘT PHÁ THẬP TUYỆT" else "ĐỘT PHÁ CẢNH GIỚI",
+            title = finalized.fullRealmTitle,
+            subtitle = message,
+            isUltimate = isUltimateMilestone
+        )
         triggerAutoSave()
     }
 
@@ -1512,7 +1699,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 coreMartialTier = req.toTier
             )
         }
-        emitToast("Cửu Tiêu Thập Tuyệt Quyết tiến hóa lên ${nextRarity.displayName} (Bậc ${req.toTier}/${GameCatalog.MAX_CORE_MARTIAL_TIER})!", isPositive = true)
+        if (req.toTier >= GameCatalog.MAX_CORE_MARTIAL_TIER) {
+            emitMilestoneCelebration(
+                badge = "THỨC TỈNH THẬP TUYỆT",
+                title = "Cửu Tiêu Thập Tuyệt Quyết",
+                subtitle = "Tiến hóa tới ${nextRarity.displayName} (Bậc ${req.toTier}/${GameCatalog.MAX_CORE_MARTIAL_TIER}) tối thượng!",
+                isUltimate = true
+            )
+        } else {
+            emitToast("Cửu Tiêu Thập Tuyệt Quyết tiến hóa lên ${nextRarity.displayName} (Bậc ${req.toTier}/${GameCatalog.MAX_CORE_MARTIAL_TIER})!", isPositive = true)
+        }
         triggerAutoSave()
     }
 
@@ -2493,8 +2689,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 pedestalHungManualIds = nextHung
             )
         }
-        val khNote = if (_state.value.hasCompletedKhaiMach) "" else " • Hãy thu thập Bộ Vật Phẩm Khai Mạch để mở khóa Khí Huyết!"
-        emitToast("Đã Nhập Môn Ký Danh Đệ Tử! Truyền thụ Bát Đoạn Cẩm & +3 Khí Huyết Đan$khNote", isPositive = true)
+        val khNote = if (_state.value.hasCompletedKhaiMach) "" else " • Thu thập Bộ Vật Phẩm Khai Mạch để mở Khí Huyết!"
+        emitMilestoneCelebration(
+            badge = "THỨC TỈNH TUYỆT HỌC",
+            title = "Cửu Tiêu Thập Tuyệt Quyết",
+            subtitle = "Nhập môn Thanh Vân Võ Quán • Bát Đoạn Cẩm & +3 Khí Huyết Đan$khNote",
+            isUltimate = true
+        )
         triggerAutoSave()
     }
 
@@ -2958,6 +3159,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _activeTownBuilding.value = null
             _selectedTab.value = BottomTab.HOME
             _showSettingsDialog.value = false
+            _showExpeditionDialog.value = false
+            _lastExpeditionReport.value = null
             emitToast("Đã khởi tạo lại hành trình mới với 100 Đồng!")
         }
     }
@@ -3329,20 +3532,67 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val nextPedestalFund = pedestalTick.nextState.pedestalFundCopper
             val nextPedestalHung = pedestalTick.nextState.pedestalHungManualIds
 
+            // 10. Lịch Luyện & Thí Luyện trong thời gian tua nhanh
+            var finalHpDebug = newHp
+            var finalStamDebug = newStam
+            var finalRepDebug = s.reputation
+            var finalMatsDebug = s.equipmentMaterials
+            var finalIngsDebug = s.rawIngredients
+            var finalActiveExpDebug = s.activeExpedition
+            var finalAutoExpDebug = s.isAutoExpedition
+            var finalSuspendedDebug = s.suspendedActivityForRest
+            if (!reachedCap && (finalActiveExpDebug != null || finalSuspendedDebug?.startsWith("EXPEDITION:") == true)) {
+                val effRatio = if (effectiveSec > 0.0) (effectiveEfficiencySec / effectiveSec).coerceIn(0.5, 1.0) else 1.0
+                val bedHpPerSec = (stats.hpRegenPerSec * GameFormulas.bedRestHpMultiplier(s.estateLevel) * effRatio).coerceAtLeast(0.05)
+                val bedStamPerSec = (stats.staminaRegenPerSec * GameFormulas.bedRestStaminaMultiplier(s.estateLevel) * effRatio).coerceAtLeast(0.05)
+                val expSeed = s.copy(
+                    hp = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && finalSuspendedDebug?.startsWith("EXPEDITION:") == true) s.hp else finalHpDebug,
+                    stamina = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && finalSuspendedDebug?.startsWith("EXPEDITION:") == true) s.stamina else finalStamDebug,
+                    reputation = finalRepDebug,
+                    equipmentMaterials = finalMatsDebug,
+                    consumables = nextConsumables,
+                    rawIngredients = finalIngsDebug,
+                    activeExpedition = finalActiveExpDebug,
+                    isAutoExpedition = finalAutoExpDebug,
+                    courtyardActivity = courtyardActivity,
+                    suspendedActivityForRest = finalSuspendedDebug
+                )
+                val expOut = GameFormulas.applyOfflineExpedition(
+                    state = expSeed,
+                    effectiveEfficiencySec = effectiveEfficiencySec,
+                    bedHpPerSec = bedHpPerSec,
+                    bedStamPerSec = bedStamPerSec,
+                    stats = stats
+                )
+                finalHpDebug = expOut.hp
+                finalStamDebug = expOut.stamina
+                finalRepDebug = expOut.reputation
+                finalMatsDebug = expOut.equipmentMaterials
+                nextConsumables = expOut.consumables.toMutableMap()
+                finalIngsDebug = expOut.rawIngredients
+                finalActiveExpDebug = expOut.activeExpedition
+                finalAutoExpDebug = expOut.isAutoExpedition
+                courtyardActivity = expOut.courtyardActivity
+                finalSuspendedDebug = expOut.suspendedActivityForRest
+            }
+
             if (reachedCap) {
                 isCultivating = false
                 courtyardActivity = CourtyardActivity.IDLE
                 nextActiveJob = null
                 nextAutoJobId = null
                 nextSectExamElapsed = null
+                finalSuspendedDebug = null
+                finalActiveExpDebug = null
+                finalAutoExpDebug = false
             }
 
             s.copy(
                 inGameElapsedDays = nextElapsedDays,
                 isDeceased = reachedCap,
-                hp = newHp,
+                hp = finalHpDebug,
                 maxHp = stats.maxHp,
-                stamina = newStam,
+                stamina = finalStamDebug,
                 maxStamina = stats.maxStamina,
                 satiety = satietyTick.nextSatiety,
                 maxSatiety = stats.maxSatiety,
@@ -3352,7 +3602,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 cultivationProgress = cultProgress,
                 nutritionEssence = nutritionEssence,
                 compressedQiBloodPeak = compressedPeak,
-                reputation = s.reputation,
+                reputation = finalRepDebug,
                 baseStats = nextBaseStats,
                 ownedMartialArts = ownedMartial,
                 coreMartialMasteryXp = coreMasteryXp,
@@ -3362,6 +3612,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 courtyardActivity = courtyardActivity,
                 cycleElapsedSec = cycleElapsed,
                 totalCyclesCompleted = totalCycles,
+                suspendedActivityForRest = finalSuspendedDebug,
                 hasJoinedSect = hasJoinedSect,
                 sectRank = sectRank,
                 sectContribution = sectContribution,
@@ -3372,11 +3623,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 monthlyStipendCooldownSec = monthlyStipendCd,
                 yearlyStipendDaysAccumulated = yearlyStipendDays,
                 consumables = nextConsumables,
+                equipmentMaterials = finalMatsDebug,
+                rawIngredients = finalIngsDebug,
                 plots = newPlots,
                 activeJob = nextActiveJob,
                 autoJobId = nextAutoJobId,
                 professions = nextProfessions,
                 sectExamElapsedSec = nextSectExamElapsed,
+                isAutoExpedition = finalAutoExpDebug,
+                activeExpedition = finalActiveExpDebug,
                 cookingSpeedBuffPct = nextCookBuffPct,
                 cookingSpeedBuffRemainingSec = nextCookBuffRem,
                 businessLevels = nextBizLevels,
@@ -3801,11 +4056,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _selectedTab.value = BottomTab.HOME
             _showDebugDialog.value = false
             _showSettingsDialog.value = false
+            _showExpeditionDialog.value = false
+            _lastExpeditionReport.value = null
+            _milestoneCelebration.value = null
             emitToast("[Test] Đã xóa toàn bộ dữ liệu lưu và khôi phục trạng thái ban đầu!", isPositive = true)
         }
     }
 
-    // ==================== TOAST & FLOATING GAINS ====================
+    // ==================== TOAST, MILESTONE OVERLAY & FLOATING GAINS ====================
+    fun dismissMilestoneCelebration() {
+        _milestoneCelebration.value = null
+    }
+
+    private fun emitMilestoneCelebration(
+        badge: String,
+        title: String,
+        subtitle: String,
+        isUltimate: Boolean
+    ) {
+        _milestoneCelebration.value = MilestoneCelebrationEvent(
+            id = ++eventSeq,
+            badge = badge,
+            title = title,
+            subtitle = subtitle,
+            isUltimate = isUltimate
+        )
+    }
+
     fun dismissToast() {
         _toast.value = null
     }

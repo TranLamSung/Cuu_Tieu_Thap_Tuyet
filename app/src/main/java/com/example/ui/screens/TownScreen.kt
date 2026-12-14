@@ -136,6 +136,7 @@ fun TownScreen(
     onEvolveProfession: (String) -> Unit,
     onToggleAutoExam: (Boolean) -> Unit,
     onToggleAutoJobRepeat: (Boolean) -> Unit,
+    onOpenExpedition: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (activeBuilding != null) {
@@ -179,6 +180,7 @@ fun TownScreen(
         stats = stats,
         onOpenBuilding = { building -> onOpenBuilding(building) },
         onGoToHome = onGoToHome,
+        onOpenExpedition = onOpenExpedition,
         modifier = modifier
     )
 }

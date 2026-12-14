@@ -77,10 +77,12 @@ import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
 
 /**
- * Compact Persistent Master HUD (<= 18% viewport height):
- * - Dải 1: Ruy-băng trên cùng — [Năm • Tháng • Ngày] | [Thọ] | [Huy hiệu cảnh giới] | [Cài đặt]
- * - Dải 2: Danh tính & Tiền tệ ngang hàng — Tên nhân vật (trái) + Vàng/Bạc/Đồng & +/s (phải)
- * - Dải 3: Lưới 2x2 gồm 4 thanh sinh tồn siêu mảnh 8.dp bo tròn (Sinh Lực, Thể Lực, Độ No, Khí Huyết)
+ * Compact 2-Tier Master HUD (saves ~26dp vertical height for the 5 non-scrolling tabs):
+ * - Tầng 1 (Danh tính, Thời gian & Hệ thống):
+ *   Trái: Tên nhân vật + BrushPenIcon (chạm đổi tên), Badge Cảnh giới hiện tại, và dòng thu gọn Năm X • Th.Y • Ng.Z | Thọ A/B
+ *   Phải: Nút BaguaSealIcon (Cài đặt)
+ * - Tầng 2 (Tài sản & Lưới 2x2 Sinh tồn):
+ *   Thanh [Vàng | Bạc | Đồng | +X/s] ngay phía trên lưới 2x2 thanh trạng thái (Sinh Lực, Thể Lực, Độ No, Năng Lượng 4 tầng)
  */
 @Composable
 fun FixedGameHeader(
@@ -106,154 +108,136 @@ fun FixedGameHeader(
             .background(jade.headerSurface)
             .statusBarsPadding()
     ) {
-        // DẢI 1 — Ruy-băng trên cùng: [Năm • Tháng • Ngày] • [Thọ] • [Cảnh giới] • [Cài đặt]
+        // TẦNG 1 — Gộp Danh tính + Cảnh giới + Thời gian/Thọ (trái) & Cài đặt (phải)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(jade.borderBright.copy(alpha = if (jade.isDark) 0.10f else 0.06f))
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .testTag("header_calendar_row")
+                    .padding(end = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                Text(
-                    text = "Năm ${calendar.year} • Th.${calendar.month} • Ng.${calendar.day}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 10.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Box(
-                    modifier = Modifier
-                        .width(0.8.dp)
-                        .height(10.dp)
-                        .background(jade.borderBright.copy(alpha = 0.30f))
-                )
-                Text(
-                    text = if (state.isDeceased) {
-                        "Thọ ${calendar.ageYears}/${calendar.lifespanYears} (Cạn)"
-                    } else {
-                        "Thọ ${calendar.ageYears}/${calendar.lifespanYears}"
-                    },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 10.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = if (state.isDeceased) jade.statusDanger else jade.inkMuted,
-                    maxLines = 1
-                )
-            }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable(onClick = onEditNameClick)
+                            .testTag("character_name_button")
+                    ) {
+                        Text(
+                            text = state.characterName,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                lineHeight = 16.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        BrushPenIcon(
+                            tint = jade.inkMuted,
+                            contentDescription = stringResource(R.string.cd_rename_character),
+                            size = 11.dp
+                        )
+                    }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Surface(
-                    color = if (jade.isDark) jade.accentText.copy(alpha = 0.20f) else jade.pineNavSurface,
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(
-                        0.9.dp,
-                        if (jade.isDark) jade.accentText.copy(alpha = 0.50f) else jade.brassGold.copy(alpha = 0.65f)
-                    ),
-                    modifier = Modifier.testTag("header_realm_badge")
+                    Surface(
+                        color = if (jade.isDark) jade.accentText.copy(alpha = 0.20f) else jade.pineNavSurface,
+                        shape = RoundedCornerShape(5.dp),
+                        border = BorderStroke(
+                            0.85.dp,
+                            if (jade.isDark) jade.accentText.copy(alpha = 0.50f) else jade.brassGold.copy(alpha = 0.65f)
+                        ),
+                        modifier = Modifier.testTag("header_realm_badge")
+                    ) {
+                        Text(
+                            text = realmTitle,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp
+                            ),
+                            color = if (jade.isDark) jade.accentText else Color(0xFFF9F4E6),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.testTag("header_calendar_row")
                 ) {
                     Text(
-                        text = realmTitle,
+                        text = "Năm ${calendar.year} • Th.${calendar.month} • Ng.${calendar.day}",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.5.sp
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.4.sp,
+                            lineHeight = 11.sp,
+                            fontFeatureSettings = "tnum"
                         ),
-                        color = if (jade.isDark) jade.accentText else Color(0xFFF9F4E6),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
+                        overflow = TextOverflow.Ellipsis
                     )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clickable(onClick = onSettingsClick)
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                        .testTag("header_settings_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BaguaSealIcon(
-                        tint = jade.accentText,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        size = 18.dp
+                    Box(
+                        modifier = Modifier
+                            .width(0.8.dp)
+                            .height(9.dp)
+                            .background(jade.borderBright.copy(alpha = 0.30f))
+                    )
+                    Text(
+                        text = if (state.isDeceased) {
+                            "Thọ ${calendar.ageYears}/${calendar.lifespanYears} (Cạn)"
+                        } else {
+                            "Thọ ${calendar.ageYears}/${calendar.lifespanYears}"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.4.sp,
+                            lineHeight = 11.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (state.isDeceased) jade.statusDanger else jade.inkMuted,
+                        maxLines = 1
                     )
                 }
             }
-        }
 
-        // DẢI 2 — Danh tính (trái) & Tiền tệ + /s (phải) trên cùng một hàng
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
                 modifier = Modifier
-                    .weight(1f, fill = false)
-                    .clickable(onClick = onEditNameClick)
-                    .padding(end = 6.dp)
-                    .testTag("character_name_button")
+                    .clickable(onClick = onSettingsClick)
+                    .padding(horizontal = 5.dp, vertical = 4.dp)
+                    .testTag("header_settings_button"),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = state.characterName,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = WuxiaDisplayFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        lineHeight = 20.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.width(5.dp))
-                BrushPenIcon(
-                    tint = jade.inkMuted,
-                    contentDescription = stringResource(R.string.cd_rename_character),
-                    size = 12.dp
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                CurrencyIconRow(
-                    totalCopper = state.totalCopper,
-                    iconSize = 13.dp,
-                    compact = true,
-                    modifier = Modifier.testTag("header_currency_row")
-                )
-                PassiveIncomePerSecRow(
-                    copperPerSec = stats.passiveIncomePerSecCopper,
-                    compact = true,
-                    modifier = Modifier.testTag("header_passive_income_sec")
+                BaguaSealIcon(
+                    tint = jade.accentText,
+                    contentDescription = stringResource(R.string.cd_settings),
+                    size = 19.dp
                 )
             }
         }
 
-        // DẢI 3 — Lưới 2x2 gồm 4 thanh sinh tồn siêu mảnh (8.dp, bo tròn)
+        // TẦNG 2 — Tài sản [Vàng | Bạc | Đồng | +X/s] & Lưới 2x2 thanh trạng thái sinh tồn
         val hpRatio = (state.hp / stats.maxHp).toFloat().coerceIn(0f, 1f)
         val hpCurStr = GameFormulas.formatDecimal(state.hp, 0)
         val hpMaxStr = GameFormulas.formatDecimal(stats.maxHp, 0)
@@ -301,86 +285,102 @@ fun FixedGameHeader(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 2.5.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                CurrencyIconRow(
+                    totalCopper = state.totalCopper,
+                    iconSize = 12.dp,
+                    compact = true,
+                    modifier = Modifier.testTag("header_currency_row")
+                )
+                PassiveIncomePerSecRow(
+                    copperPerSec = stats.passiveIncomePerSecCopper,
+                    compact = true,
+                    modifier = Modifier.testTag("header_passive_income_sec")
+                )
+            }
+
             // Hàng 1: Sinh Lực | Thể Lực
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                HudVitalGridCell(
-                    label = "Sinh Lực",
-                    valueText = if (state.isDeceased) "$hpCurStr/$hpMaxStr" else "$hpCurStr/$hpMaxStr (+$hpRegenStr)",
-                    valueColor = if (state.isDeceased) jade.statusDanger else jade.inkMuted,
+                GlowingProgressBar(
                     progress = hpRatio,
                     startColor = if (jade.isDark) HpSoftDarkStart else HpSoftLightStart,
                     endColor = if (jade.isDark) HpSoftDarkEnd else HpSoftLightEnd,
                     trackColor = if (jade.isDark) Color(0xFF1A2026) else HpSoftLightTrack,
-                    borderColor = if (jade.isDark) Color(0xFF9C4650).copy(alpha = 0.55f) else Color(0xFFB83B2A).copy(alpha = 0.35f),
-                    barTestTag = "header_hp_bar",
+                    borderColorOverride = if (jade.isDark) Color(0xFF9C4650).copy(alpha = 0.55f) else Color(0xFFB83B2A).copy(alpha = 0.35f),
+                    height = 14.5.dp,
+                    labelLeft = "Sinh Lực",
+                    labelRight = if (state.isDeceased) "$hpCurStr/$hpMaxStr" else "$hpCurStr/$hpMaxStr (+$hpRegenStr)",
                     accessibleLabel = "Sinh lực $hpCurStr trên $hpMaxStr, hồi $hpRegenStr mỗi giây",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_hp_bar")
                 )
-                HudVitalGridCell(
-                    label = "Thể Lực",
-                    valueText = if (state.isDeceased) "$stCurStr/$stMaxStr" else "$stCurStr/$stMaxStr (+$stRegenStr)",
-                    valueColor = jade.inkMuted,
+                GlowingProgressBar(
                     progress = stamRatio,
                     startColor = if (jade.isDark) StaminaSoftDarkStart else StaminaSoftLightStart,
                     endColor = if (jade.isDark) StaminaSoftDarkEnd else StaminaSoftLightEnd,
                     trackColor = if (jade.isDark) Color(0xFF132422) else StaminaSoftLightTrack,
-                    borderColor = if (jade.isDark) Color(0xFF3F856B).copy(alpha = 0.55f) else Color(0xFF2D8A68).copy(alpha = 0.35f),
-                    barTestTag = "header_stamina_bar",
+                    borderColorOverride = if (jade.isDark) Color(0xFF3F856B).copy(alpha = 0.55f) else Color(0xFF2D8A68).copy(alpha = 0.35f),
+                    height = 14.5.dp,
+                    labelLeft = "Thể Lực",
+                    labelRight = if (state.isDeceased) "$stCurStr/$stMaxStr" else "$stCurStr/$stMaxStr (+$stRegenStr)",
                     accessibleLabel = "Thể lực $stCurStr trên $stMaxStr, hồi $stRegenStr mỗi giây",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_stamina_bar")
                 )
             }
 
             // Hàng 2: Độ No | Khí Huyết (hoặc Nội Kình / Hóa Kình / Chân Khí)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                HudVitalGridCell(
-                    label = if (state.isStarving) "Độ No • ĐÓI" else "Độ No",
-                    labelColor = if (state.isStarving) jade.statusDanger else MaterialTheme.colorScheme.onSurface,
-                    valueText = when {
-                        state.isStarving -> "0/$satMaxStr (-99%)"
-                        state.isLowSatiety -> "$satCurStr/$satMaxStr (-25%)"
-                        else -> "$satCurStr/$satMaxStr"
-                    },
-                    valueColor = when {
-                        state.isStarving -> jade.statusDanger
-                        state.isLowSatiety -> jade.coinGold
-                        else -> jade.inkMuted
-                    },
+                GlowingProgressBar(
                     progress = satRatio,
                     startColor = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFF8C5D22) else Color(0xFFC87D32),
                     endColor = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930) else Color(0xFFE3A659),
                     trackColor = if (jade.isDark) Color(0xFF1E1912) else Color(0xFFF3ECE0),
-                    borderColor = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930).copy(alpha = 0.5f) else Color(0xFFC87D32).copy(alpha = 0.35f),
+                    borderColorOverride = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930).copy(alpha = 0.5f) else Color(0xFFC87D32).copy(alpha = 0.35f),
+                    height = 14.5.dp,
+                    labelLeft = if (state.isStarving) "No • ĐÓI" else "Độ No",
+                    labelRight = when {
+                        state.isStarving -> "0/$satMaxStr (-99%)"
+                        state.isLowSatiety -> "$satCurStr/$satMaxStr (-25%)"
+                        else -> "$satCurStr/$satMaxStr"
+                    },
                     pulseRedBorder = state.isStarving,
-                    barTestTag = "header_satiety_bar",
                     accessibleLabel = if (state.isStarving) "Độ no 0, đang đói giảm 99% tốc độ" else "Độ no $satCurStr trên $satMaxStr",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_satiety_bar")
                 )
-                HudVitalGridCell(
-                    label = if (isLocked) "Khí Huyết" else resType.displayName,
-                    labelColor = if (isLocked) jade.inkMuted else MaterialTheme.colorScheme.onSurface,
-                    valueText = resCenterText,
-                    valueColor = if (isLocked) jade.inkMuted else jade.accentText,
+                GlowingProgressBar(
                     progress = resRatio,
                     startColor = barStart,
                     endColor = barEnd,
                     trackColor = barTrack,
-                    borderColor = barBorder,
+                    borderColorOverride = barBorder,
+                    height = 14.5.dp,
+                    labelLeft = if (isLocked) "Khí Huyết" else resType.displayName,
+                    labelRight = resCenterText,
                     isLocked = isLocked,
                     showShimmer = isMeditating && !state.isDeceased,
                     useLightTextOnFill = lightOnFill,
-                    barTestTag = "header_resource_bar",
                     accessibleLabel = "${resType.displayName} $resCenterText",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("header_resource_bar")
                 )
             }
         }
@@ -390,88 +390,6 @@ fun FixedGameHeader(
                 .fillMaxWidth()
                 .height(0.85.dp)
                 .background(jade.borderBright.copy(alpha = if (jade.isDark) 0.32f else 0.18f))
-        )
-    }
-}
-
-@Composable
-private fun HudVitalGridCell(
-    label: String,
-    valueText: String,
-    progress: Float,
-    startColor: Color,
-    endColor: Color,
-    trackColor: Color,
-    borderColor: Color,
-    barTestTag: String,
-    accessibleLabel: String,
-    modifier: Modifier = Modifier,
-    labelColor: Color = MaterialTheme.colorScheme.onSurface,
-    valueColor: Color = JadeTheme.colors.inkMuted,
-    isLocked: Boolean = false,
-    showShimmer: Boolean = false,
-    pulseRedBorder: Boolean = false,
-    useLightTextOnFill: Boolean? = null
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 9.5.sp,
-                        lineHeight = 12.sp
-                    ),
-                    color = labelColor,
-                    maxLines = 1
-                )
-                if (isLocked) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = "Chưa mở",
-                        tint = labelColor,
-                        modifier = Modifier.size(9.5.dp)
-                    )
-                }
-            }
-            Text(
-                text = valueText,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = WuxiaMonoFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 9.2.sp,
-                    lineHeight = 12.sp,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = valueColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        GlowingProgressBar(
-            progress = progress,
-            startColor = startColor,
-            endColor = endColor,
-            trackColor = trackColor,
-            borderColorOverride = borderColor,
-            height = 8.dp,
-            isLocked = isLocked,
-            showShimmer = showShimmer,
-            pulseRedBorder = pulseRedBorder,
-            useLightTextOnFill = useLightTextOnFill,
-            accessibleLabel = accessibleLabel,
-            modifier = Modifier.testTag(barTestTag)
         )
     }
 }

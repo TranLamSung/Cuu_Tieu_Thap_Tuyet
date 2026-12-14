@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -44,8 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -62,13 +63,15 @@ import com.example.model.GameState
 import com.example.model.MajorRealm
 import com.example.model.RootStatType
 import com.example.model.SubRealm
+import com.example.ui.theme.JadeCardCornerRadius
+import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 import kotlinx.coroutines.delay
 
 /**
  * Bảng Điều Khiển Thử Nghiệm (Debug / Test Panel v2.0)
- * - 100% góc cạnh vuông vức 0.dp (RectangleShape)
+ * - Đồng bộ hệ bo góc JadeCardShape (8.dp) + ancientDoubleFrame
  * - Có vùng cuộn dọc bên trong
  * - Chạm vùng tối bên ngoài hoặc nút Back để đóng (không có nút Đóng / X)
  */
@@ -162,11 +165,13 @@ fun DebugTestDialog(
 
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 430.dp)
                     .heightIn(max = maxDialogHeight)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -178,7 +183,8 @@ fun DebugTestDialog(
                         cornerAccentColor = jade.coinGold,
                         outerWidth = 1.2.dp,
                         inset = 3.5.dp,
-                        cornerLength = 9.dp
+                        cornerLength = 9.dp,
+                        cornerRadius = JadeCardCornerRadius
                     )
                     .testTag("debug_test_dialog")
             ) {
@@ -216,7 +222,7 @@ fun DebugTestDialog(
 
                         Surface(
                             color = jade.coinGold.copy(alpha = if (jade.isDark) 0.18f else 0.12f),
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(4.dp),
                             border = BorderStroke(0.8.dp, jade.coinGold.copy(alpha = 0.7f))
                         ) {
                             Text(
@@ -235,7 +241,7 @@ fun DebugTestDialog(
                     // Dải tóm tắt trạng thái nhanh để theo dõi trực tiếp khi bấm
                     Surface(
                         color = jade.softSky.copy(alpha = 0.65f),
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(0.8.dp, jade.borderSubtle)
                     ) {
                         Column(
@@ -864,21 +870,22 @@ fun DebugTestDialog(
 
                         // 7. ĐẶT LẠI TOÀN BỘ DỮ LIỆU (XÁC NHẬN 2 LẦN)
                         HorizontalDivider(color = jade.statusDanger.copy(alpha = 0.35f))
-                        Surface(
-                            color = if (confirmResetArmed) {
-                                jade.statusDanger.copy(alpha = if (jade.isDark) 0.32f else 0.16f)
-                            } else {
-                                jade.statusDanger.copy(alpha = if (jade.isDark) 0.18f else 0.08f)
-                            },
-                            shape = RectangleShape,
-                            border = BorderStroke(
-                                width = if (confirmResetArmed) 1.4.dp else 1.dp,
-                                color = jade.statusDanger
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                                .clip(RectangleShape)
+                            val resetShape = RoundedCornerShape(6.dp)
+                            Surface(
+                                color = if (confirmResetArmed) {
+                                    jade.statusDanger.copy(alpha = if (jade.isDark) 0.32f else 0.16f)
+                                } else {
+                                    jade.statusDanger.copy(alpha = if (jade.isDark) 0.18f else 0.08f)
+                                },
+                                shape = resetShape,
+                                border = BorderStroke(
+                                    width = if (confirmResetArmed) 1.4.dp else 1.dp,
+                                    color = jade.statusDanger
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clip(resetShape)
                                 .clickable {
                                     if (!confirmResetArmed) {
                                         confirmResetArmed = true
@@ -952,7 +959,7 @@ private fun DebugNumberField(
     val jade = JadeTheme.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RectangleShape,
+        shape = RoundedCornerShape(6.dp),
         border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.65f)),
         modifier = modifier.heightIn(min = 48.dp)
     ) {
@@ -1011,11 +1018,13 @@ private fun DebugSectionBlock(
     content: @Composable () -> Unit
 ) {
     val jade = JadeTheme.colors
+    val blockShape = RoundedCornerShape(6.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(blockShape)
             .background(jade.cardBottom)
-            .border(0.8.dp, jade.borderSubtle, RectangleShape)
+            .border(0.8.dp, jade.borderSubtle, blockShape)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -1042,13 +1051,14 @@ private fun DebugActionButton(
     val borderColor = if (enabled) accentColor.copy(alpha = 0.72f) else jade.borderSubtle
     val textColor = if (enabled) MaterialTheme.colorScheme.onSurface else jade.inkMuted
 
+    val btnShape = RoundedCornerShape(6.dp)
     Surface(
         color = bgColor,
-        shape = RectangleShape,
+        shape = btnShape,
         border = BorderStroke(0.9.dp, borderColor),
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RectangleShape)
+            .clip(btnShape)
             .clickable(enabled = true, onClick = onClick)
     ) {
         Column(
@@ -1113,13 +1123,14 @@ private fun DebugSelectorChip(
         else -> MaterialTheme.colorScheme.onSurface
     }
 
+    val chipShape = RoundedCornerShape(5.dp)
     Surface(
         color = bgColor,
-        shape = RectangleShape,
+        shape = chipShape,
         border = BorderStroke(if (selected) 1.2.dp else 0.8.dp, borderColor),
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RectangleShape)
+            .clip(chipShape)
             .clickable(enabled = enabled, onClick = onClick)
     ) {
         Text(

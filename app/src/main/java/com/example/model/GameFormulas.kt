@@ -2251,4 +2251,477 @@ object GameFormulas {
             droppedRawIngredients = ingDrops
         )
     }
+
+    val EXPEDITION_HEALING_PILL_IDS: List<String> = listOf(
+        "pill_kim_sang",
+        "pill_tieu_hoan_dan",
+        "pill_dai_hoan_dan",
+        "pill_sinh_sinh_tao_hoa"
+    )
+
+    fun canUnlockExpeditionArea(state: GameState, area: ExpeditionAreaDef): Boolean =
+        state.majorRealm.order >= area.minRealm.order
+
+    fun expeditionDropItemName(kind: ExpeditionDropKind, itemId: String): String = when (kind) {
+        ExpeditionDropKind.MATERIAL -> GameCatalog.equipmentMaterialById(itemId)?.name ?: itemId
+        ExpeditionDropKind.CONSUMABLE -> GameCatalog.consumableById(itemId)?.name ?: itemId
+        ExpeditionDropKind.RAW_INGREDIENT -> GameCatalog.cookingIngredientDisplayName(itemId)
+    }
+
+    data class ExpeditionAutoHealResult(
+        val nextConsumables: Map<String, Int>,
+        val nextHp: Double,
+        val nextStamina: Double,
+        val healedWithPillName: String? = null
+    )
+
+    fun tryAutoHealForExpedition(
+        consumables: Map<String, Int>,
+        currentHp: Double,
+        maxHp: Double,
+        currentStamina: Double,
+        maxStamina: Double
+    ): ExpeditionAutoHealResult {
+        val candidate = EXPEDITION_HEALING_PILL_IDS
+            .mapNotNull { id ->
+                val qty = consumables[id] ?: 0
+                val def = if (qty > 0) GameCatalog.consumableById(id) else null
+                if (def != null && def.hpRestore > 0.0) def else null
+            }
+            .minByOrNull { it.priceCopper }
+            ?: return ExpeditionAutoHealResult(consumables, currentHp, currentStamina, null)
+
+        val nextMap = consumables.toMutableMap().apply {
+            val rem = (this[candidate.id] ?: 0) - 1
+            if (rem <= 0) remove(candidate.id) else this[candidate.id] = rem
+        }
+        return ExpeditionAutoHealResult(
+            nextConsumables = nextMap,
+            nextHp = min(maxHp, currentHp + candidate.hpRestore),
+            nextStamina = min(maxStamina, currentStamina + candidate.staminaRestore),
+            healedWithPillName = candidate.name
+        )
+    }
+
+    data class ExpeditionReport(
+        val areaId: String,
+        val areaName: String,
+        val enemyName: String,
+        val won: Boolean,
+        val hpLost: Double,
+        val reputationGained: Int,
+        val dropLabels: List<String>,
+        val autoHealedPill: String? = null,
+        val timestampMs: Long = System.currentTimeMillis()
+    )
+
+    data class ExpeditionStepOutcome(
+        val nextState: GameState,
+        val battleReport: ExpeditionReport? = null,
+        val toastMessage: String? = null,
+        val toastPositive: Boolean = true
+    )
+
+    private fun mergeDropCounts(
+        base: Map<String, Int>,
+        added: Map<String, Int>
+    ): Map<String, Int> {
+        if (added.isEmpty()) return base
+        val next = base.toMutableMap()
+        added.forEach { (id, qty) ->
+            if (qty > 0) {
+                next[id] = (next[id] ?: 0) + qty
+            }
+        }
+        return next
+    }
+
+    fun stepExpeditionTick(
+        state: GameState,
+        dt: Double,
+        stats: ComputedStats,
+        rng: kotlin.random.Random = kotlin.random.Random
+    ): ExpeditionStepOutcome {
+        val exp = state.activeExpedition ?: return ExpeditionStepOutcome(state)
+        val area = GameCatalog.expeditionAreaById(exp.areaId)
+            ?: return ExpeditionStepOutcome(
+                nextState = state.copy(
+                    activeExpedition = null,
+                    isAutoExpedition = false,
+                    suspendedActivityForRest = if (state.suspendedActivityForRest?.startsWith("EXPEDITION:") == true) null else state.suspendedActivityForRest
+                )
+            )
+
+        if (!canUnlockExpeditionArea(state, area)) {
+            return ExpeditionStepOutcome(
+                nextState = state.copy(
+                    activeExpedition = null,
+                    isAutoExpedition = false,
+                    courtyardActivity = if (state.suspendedActivityForRest?.startsWith("EXPEDITION:") == true) CourtyardActivity.IDLE else state.courtyardActivity,
+                    suspendedActivityForRest = if (state.suspendedActivityForRest?.startsWith("EXPEDITION:") == true) null else state.suspendedActivityForRest
+                ),
+                toastMessage = "Cần đạt cảnh giới ${area.minRealm.displayName} cho ${area.name}.",
+                toastPositive = false
+            )
+        }
+
+        val isRestingForExpedition = state.courtyardActivity == CourtyardActivity.RESTING_ON_BED &&
+            state.suspendedActivityForRest == "EXPEDITION:${area.id}"
+
+        if (isRestingForExpedition) {
+            if (!state.autoSustainEnabled) {
+                return ExpeditionStepOutcome(
+                    nextState = state.copy(
+                        activeExpedition = null,
+                        isAutoExpedition = false,
+                        courtyardActivity = CourtyardActivity.IDLE,
+                        suspendedActivityForRest = null
+                    ),
+                    toastMessage = "Đã ngừng Lịch Luyện ${area.name} vì tắt Tự Động Nghỉ Ngơi.",
+                    toastPositive = false
+                )
+            }
+            val hpReady = state.hp >= stats.maxHp * GameCatalog.EXPEDITION_RESUME_HP_THRESHOLD
+            val stamReady = state.stamina >= GameCatalog.AUTO_REST_RESUME_STAMINA && state.stamina >= area.staminaCost
+            return if (hpReady && stamReady) {
+                ExpeditionStepOutcome(
+                    nextState = state.copy(
+                        courtyardActivity = CourtyardActivity.IDLE,
+                        suspendedActivityForRest = null,
+                        activeExpedition = exp.copy(elapsedSeconds = 0.0)
+                    ),
+                    toastMessage = "Sinh Lực & Thể Lực đã hồi! Tiếp tục Lịch Luyện ${area.name}.",
+                    toastPositive = true
+                )
+            } else {
+                ExpeditionStepOutcome(state)
+            }
+        }
+
+        val activityMult = effectiveRecoveryMultiplier(state)
+        val nextElapsed = exp.elapsedSeconds + dt * activityMult
+        if (nextElapsed < GameCatalog.EXPEDITION_DURATION_SEC) {
+            return ExpeditionStepOutcome(
+                nextState = state.copy(
+                    activeExpedition = exp.copy(elapsedSeconds = nextElapsed)
+                )
+            )
+        }
+
+        // Đủ 15s: kiểm tra Thể Lực trước khi giao chiến
+        if (state.stamina < area.staminaCost) {
+            return if (state.isAutoExpedition && state.autoSustainEnabled) {
+                ExpeditionStepOutcome(
+                    nextState = state.copy(
+                        courtyardActivity = CourtyardActivity.RESTING_ON_BED,
+                        isCultivating = false,
+                        cycleElapsedSec = 0.0,
+                        suspendedActivityForRest = "EXPEDITION:${area.id}",
+                        activeExpedition = exp.copy(elapsedSeconds = 0.0)
+                    ),
+                    toastMessage = "Thiếu Thể Lực cho ${area.name} — tự động về Giường nghỉ đến 90% TL & 80% HP.",
+                    toastPositive = false
+                )
+            } else {
+                ExpeditionStepOutcome(
+                    nextState = state.copy(
+                        activeExpedition = null,
+                        isAutoExpedition = false
+                    ),
+                    toastMessage = "Thể Lực không đủ (${formatDecimal(area.staminaCost, 0)} TL) để tiếp tục ${area.name}.",
+                    toastPositive = false
+                )
+            }
+        }
+
+        var nextStamina = (state.stamina - area.staminaCost).coerceAtLeast(0.0)
+        val battle = simulateExpeditionBattle(
+            playerCombat = stats.combatStats,
+            playerCurrentHp = state.hp,
+            playerNgoTinh = stats.total.ngoTinh,
+            playerCanCo = stats.total.canCo,
+            area = area,
+            rng = rng
+        )
+        var nextHp = battle.remainingPlayerHp
+        var nextReputation = state.reputation
+        var nextMaterials = state.equipmentMaterials
+        var nextConsumables = state.consumables
+        var nextIngredients = state.rawIngredients
+        val dropLabels = mutableListOf<String>()
+
+        if (battle.won) {
+            nextReputation += battle.reputationGained
+            nextMaterials = mergeDropCounts(nextMaterials, battle.droppedMaterials)
+            nextConsumables = mergeDropCounts(nextConsumables, battle.droppedConsumables)
+            nextIngredients = mergeDropCounts(nextIngredients, battle.droppedRawIngredients)
+            battle.droppedMaterials.forEach { (id, qty) ->
+                dropLabels += "${expeditionDropItemName(ExpeditionDropKind.MATERIAL, id)} x$qty"
+            }
+            battle.droppedConsumables.forEach { (id, qty) ->
+                dropLabels += "${expeditionDropItemName(ExpeditionDropKind.CONSUMABLE, id)} x$qty"
+            }
+            battle.droppedRawIngredients.forEach { (id, qty) ->
+                dropLabels += "${expeditionDropItemName(ExpeditionDropKind.RAW_INGREDIENT, id)} x$qty"
+            }
+        }
+
+        var healedPillName: String? = null
+        if (state.autoSustainEnabled && nextHp < stats.maxHp * GameCatalog.EXPEDITION_HEAL_HP_THRESHOLD) {
+            val healRes = tryAutoHealForExpedition(
+                consumables = nextConsumables,
+                currentHp = nextHp,
+                maxHp = stats.maxHp,
+                currentStamina = nextStamina,
+                maxStamina = stats.maxStamina
+            )
+            nextConsumables = healRes.nextConsumables
+            nextHp = healRes.nextHp
+            nextStamina = healRes.nextStamina
+            healedPillName = healRes.healedWithPillName
+        }
+
+        val updatedExp = exp.copy(
+            elapsedSeconds = 0.0,
+            battlesCompleted = exp.battlesCompleted + 1,
+            battlesWon = exp.battlesWon + (if (battle.won) 1 else 0)
+        )
+        val report = ExpeditionReport(
+            areaId = area.id,
+            areaName = area.name,
+            enemyName = area.enemyName,
+            won = battle.won,
+            hpLost = battle.hpLost,
+            reputationGained = battle.reputationGained,
+            dropLabels = dropLabels,
+            autoHealedPill = healedPillName
+        )
+
+        val updatedBase = state.copy(
+            hp = nextHp,
+            stamina = nextStamina,
+            reputation = nextReputation,
+            equipmentMaterials = nextMaterials,
+            consumables = nextConsumables,
+            rawIngredients = nextIngredients
+        )
+
+        if (!state.isAutoExpedition) {
+            val summary = if (battle.won) {
+                val lootStr = if (dropLabels.isNotEmpty()) " • Nhặt: ${dropLabels.joinToString(", ")}" else ""
+                "Thắng ${area.enemyName} tại ${area.name}: +${battle.reputationGained} DV$lootStr"
+            } else {
+                "Bất phân thắng bại trước ${area.enemyName} tại ${area.name} (-${formatDecimal(battle.hpLost, 0)} HP)."
+            }
+            return ExpeditionStepOutcome(
+                nextState = updatedBase.copy(activeExpedition = null),
+                battleReport = report,
+                toastMessage = summary,
+                toastPositive = battle.won
+            )
+        }
+
+        val needsRetreat = nextHp <= stats.maxHp * GameCatalog.EXPEDITION_LOW_HP_STOP_THRESHOLD ||
+            nextStamina < area.staminaCost
+
+        if (needsRetreat) {
+            return if (state.autoSustainEnabled) {
+                ExpeditionStepOutcome(
+                    nextState = updatedBase.copy(
+                        courtyardActivity = CourtyardActivity.RESTING_ON_BED,
+                        isCultivating = false,
+                        cycleElapsedSec = 0.0,
+                        suspendedActivityForRest = "EXPEDITION:${area.id}",
+                        activeExpedition = updatedExp
+                    ),
+                    battleReport = report,
+                    toastMessage = "Sinh Lực/Thể Lực thấp — tạm dừng ${area.name}, về Giường nghỉ tới 90% TL & 80% HP.",
+                    toastPositive = false
+                )
+            } else {
+                ExpeditionStepOutcome(
+                    nextState = updatedBase.copy(
+                        activeExpedition = null,
+                        isAutoExpedition = false
+                    ),
+                    battleReport = report,
+                    toastMessage = "Ngừng Lịch Luyện ${area.name}: Sinh Lực hoặc Thể Lực không đủ.",
+                    toastPositive = false
+                )
+            }
+        }
+
+        val autoMsg = if (healedPillName != null) {
+            "Tự dùng $healedPillName khi HP thấp • Tiếp tục Lịch Luyện ${area.name}."
+        } else null
+        return ExpeditionStepOutcome(
+            nextState = updatedBase.copy(activeExpedition = updatedExp),
+            battleReport = report,
+            toastMessage = autoMsg,
+            toastPositive = true
+        )
+    }
+
+    fun applyOfflineExpedition(
+        state: GameState,
+        effectiveEfficiencySec: Double,
+        bedHpPerSec: Double,
+        bedStamPerSec: Double,
+        stats: ComputedStats,
+        rng: kotlin.random.Random = kotlin.random.Random
+    ): GameState {
+        val startExp = state.activeExpedition ?: return state
+        val area = GameCatalog.expeditionAreaById(startExp.areaId)
+            ?: return state.copy(
+                activeExpedition = null,
+                isAutoExpedition = false,
+                suspendedActivityForRest = if (state.suspendedActivityForRest?.startsWith("EXPEDITION:") == true) null else state.suspendedActivityForRest
+            )
+        if (!canUnlockExpeditionArea(state, area) || effectiveEfficiencySec <= 0.0) return state
+
+        var curHp = state.hp.coerceIn(1.0, stats.maxHp)
+        var curStam = state.stamina.coerceIn(0.0, stats.maxStamina)
+        var curRep = state.reputation
+        var curMats = state.equipmentMaterials
+        var curCons = state.consumables
+        var curIngs = state.rawIngredients
+        var curExp: ActiveExpedition? = startExp
+        var curAuto = state.isAutoExpedition
+        var curActivity = state.courtyardActivity
+        var curSuspended = state.suspendedActivityForRest
+        var remSec = effectiveEfficiencySec
+        var guard = 0
+        val passiveHpPerSec = stats.hpRegenPerSec.coerceAtLeast(0.0)
+        val passiveStamPerSec = stats.staminaRegenPerSec.coerceAtLeast(0.0)
+
+        while (remSec > 0.0 && curExp != null && guard < 500) {
+            guard++
+            if (curActivity == CourtyardActivity.RESTING_ON_BED && curSuspended == "EXPEDITION:${area.id}") {
+                if (!state.autoSustainEnabled) {
+                    curExp = null
+                    curAuto = false
+                    curActivity = CourtyardActivity.IDLE
+                    curSuspended = null
+                    break
+                }
+                val targetHp = stats.maxHp * GameCatalog.EXPEDITION_RESUME_HP_THRESHOLD
+                val targetStam = maxOf(GameCatalog.AUTO_REST_RESUME_STAMINA, area.staminaCost)
+                val waitHp = if (curHp < targetHp && bedHpPerSec > 0.0) (targetHp - curHp) / bedHpPerSec else 0.0
+                val waitStam = if (curStam < targetStam && bedStamPerSec > 0.0) (targetStam - curStam) / bedStamPerSec else 0.0
+                val waitSec = maxOf(waitHp, waitStam)
+                if (waitSec <= 0.0) {
+                    curActivity = CourtyardActivity.IDLE
+                    curSuspended = null
+                    curExp = curExp.copy(elapsedSeconds = 0.0)
+                } else if (remSec < waitSec) {
+                    curHp = min(stats.maxHp, curHp + bedHpPerSec * remSec)
+                    curStam = min(stats.maxStamina, curStam + bedStamPerSec * remSec)
+                    remSec = 0.0
+                    break
+                } else {
+                    remSec -= waitSec
+                    curHp = min(stats.maxHp, curHp + bedHpPerSec * waitSec)
+                    curStam = min(stats.maxStamina, curStam + bedStamPerSec * waitSec)
+                    curActivity = CourtyardActivity.IDLE
+                    curSuspended = null
+                    curExp = curExp.copy(elapsedSeconds = 0.0)
+                }
+                continue
+            }
+
+            val neededSec = (GameCatalog.EXPEDITION_DURATION_SEC - curExp.elapsedSeconds).coerceAtLeast(0.0)
+            if (remSec < neededSec) {
+                curHp = min(stats.maxHp, curHp + passiveHpPerSec * remSec)
+                curStam = min(stats.maxStamina, curStam + passiveStamPerSec * remSec)
+                curExp = curExp.copy(elapsedSeconds = curExp.elapsedSeconds + remSec)
+                remSec = 0.0
+                break
+            }
+
+            remSec -= neededSec
+            curHp = min(stats.maxHp, curHp + passiveHpPerSec * neededSec)
+            curStam = min(stats.maxStamina, curStam + passiveStamPerSec * neededSec)
+
+            if (curStam < area.staminaCost) {
+                if (curAuto && state.autoSustainEnabled) {
+                    curActivity = CourtyardActivity.RESTING_ON_BED
+                    curSuspended = "EXPEDITION:${area.id}"
+                    curExp = curExp.copy(elapsedSeconds = 0.0)
+                    continue
+                } else {
+                    curExp = null
+                    curAuto = false
+                    break
+                }
+            }
+
+            curStam = (curStam - area.staminaCost).coerceAtLeast(0.0)
+            val battle = simulateExpeditionBattle(
+                playerCombat = stats.combatStats,
+                playerCurrentHp = curHp,
+                playerNgoTinh = stats.total.ngoTinh,
+                playerCanCo = stats.total.canCo,
+                area = area,
+                rng = rng
+            )
+            curHp = battle.remainingPlayerHp
+            if (battle.won) {
+                curRep += battle.reputationGained
+                curMats = mergeDropCounts(curMats, battle.droppedMaterials)
+                curCons = mergeDropCounts(curCons, battle.droppedConsumables)
+                curIngs = mergeDropCounts(curIngs, battle.droppedRawIngredients)
+            }
+            if (state.autoSustainEnabled && curHp < stats.maxHp * GameCatalog.EXPEDITION_HEAL_HP_THRESHOLD) {
+                val healRes = tryAutoHealForExpedition(
+                    consumables = curCons,
+                    currentHp = curHp,
+                    maxHp = stats.maxHp,
+                    currentStamina = curStam,
+                    maxStamina = stats.maxStamina
+                )
+                curCons = healRes.nextConsumables
+                curHp = healRes.nextHp
+                curStam = healRes.nextStamina
+            }
+
+            val updatedExp = curExp.copy(
+                elapsedSeconds = 0.0,
+                battlesCompleted = curExp.battlesCompleted + 1,
+                battlesWon = curExp.battlesWon + (if (battle.won) 1 else 0)
+            )
+            if (!curAuto) {
+                curExp = null
+                break
+            }
+
+            val needsRetreat = curHp <= stats.maxHp * GameCatalog.EXPEDITION_LOW_HP_STOP_THRESHOLD ||
+                curStam < area.staminaCost
+            if (needsRetreat) {
+                if (state.autoSustainEnabled) {
+                    curActivity = CourtyardActivity.RESTING_ON_BED
+                    curSuspended = "EXPEDITION:${area.id}"
+                    curExp = updatedExp
+                } else {
+                    curExp = null
+                    curAuto = false
+                    break
+                }
+            } else {
+                curExp = updatedExp
+            }
+        }
+
+        return state.copy(
+            hp = curHp,
+            stamina = curStam,
+            reputation = curRep,
+            equipmentMaterials = curMats,
+            consumables = curCons,
+            rawIngredients = curIngs,
+            activeExpedition = curExp,
+            isAutoExpedition = curAuto,
+            courtyardActivity = curActivity,
+            suspendedActivityForRest = curSuspended
+        )
+    }
 }

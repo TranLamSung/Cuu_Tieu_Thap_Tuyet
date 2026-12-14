@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +59,7 @@ import com.example.ui.components.RarityItemIconBox
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.ricePaperGrain
+import com.example.ui.theme.JadeCardCornerRadius
 import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaDisplayFamily
@@ -102,12 +102,12 @@ fun KitchenCookingDialog(
 
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 450.dp)
-                    .shadow(10.dp, RectangleShape)
-                    .clip(RectangleShape)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -121,7 +121,7 @@ fun KitchenCookingDialog(
                         outerWidth = 1.25.dp,
                         inset = 3.dp,
                         cornerLength = 9.dp,
-                        cornerRadius = 0.dp
+                        cornerRadius = JadeCardCornerRadius
                     )
             ) {
                 Column(
@@ -137,12 +137,13 @@ fun KitchenCookingDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val fireTint = if (jade.isDark) Color(0xFFF59E0B) else Color(0xFFC87D32)
+                        val iconShape = RoundedCornerShape(6.dp)
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
-                                .clip(RectangleShape)
+                                .clip(iconShape)
                                 .background(fireTint.copy(alpha = 0.14f))
-                                .border(0.85.dp, fireTint.copy(alpha = 0.45f), RectangleShape),
+                                .border(0.85.dp, fireTint.copy(alpha = 0.45f), iconShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -175,7 +176,7 @@ fun KitchenCookingDialog(
                         if (state.cookingSpeedBuffRemainingSec > 0.0 && state.cookingSpeedBuffPct > 0.0) {
                             Surface(
                                 color = jade.brassGold.copy(alpha = if (jade.isDark) 0.18f else 0.12f),
-                                shape = RectangleShape,
+                                shape = RoundedCornerShape(6.dp),
                                 border = BorderStroke(0.9.dp, jade.brassGold.copy(alpha = 0.72f))
                             ) {
                                 Text(
@@ -195,7 +196,7 @@ fun KitchenCookingDialog(
                         if (state.majorRealm == MajorRealm.PHAM_TRAN && state.isQiBloodUnlocked) {
                             Surface(
                                 color = jade.cardElevated,
-                                shape = RectangleShape,
+                                shape = RoundedCornerShape(6.dp),
                                 border = BorderStroke(0.85.dp, jade.borderBright.copy(alpha = 0.50f))
                             ) {
                                 Column(
@@ -233,7 +234,7 @@ fun KitchenCookingDialog(
 
                             Surface(
                                 color = if (canCook) jade.cardElevated else jade.cardBottom,
-                                shape = RectangleShape,
+                                shape = JadeCardShape,
                                 border = BorderStroke(
                                     0.9.dp,
                                     if (canCook) recipe.rarity.color.copy(alpha = 0.72f) else jade.borderSubtle
@@ -281,13 +282,14 @@ fun KitchenCookingDialog(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        val reqChipShape = RoundedCornerShape(4.dp)
                                         when {
                                             !estateOk -> {
                                                 Box(
                                                     modifier = Modifier
-                                                        .clip(RectangleShape)
+                                                        .clip(reqChipShape)
                                                         .background(jade.cinnabar.copy(alpha = 0.12f))
-                                                        .border(0.75.dp, jade.cinnabar.copy(alpha = 0.55f), RectangleShape)
+                                                        .border(0.75.dp, jade.cinnabar.copy(alpha = 0.55f), reqChipShape)
                                                         .padding(horizontal = 7.dp, vertical = 4.dp)
                                                 ) {
                                                     Text(
@@ -300,9 +302,9 @@ fun KitchenCookingDialog(
                                             !realmOk -> {
                                                 Box(
                                                     modifier = Modifier
-                                                        .clip(RectangleShape)
+                                                        .clip(reqChipShape)
                                                         .background(jade.cinnabar.copy(alpha = 0.12f))
-                                                        .border(0.75.dp, jade.cinnabar.copy(alpha = 0.55f), RectangleShape)
+                                                        .border(0.75.dp, jade.cinnabar.copy(alpha = 0.55f), reqChipShape)
                                                         .padding(horizontal = 7.dp, vertical = 4.dp)
                                                 ) {
                                                     Text(
@@ -362,9 +364,10 @@ fun KitchenCookingDialog(
                                                 (state.consumables[ingId] ?: 0)
                                             val ok = owned >= reqQty
                                             val name = GameCatalog.cookingIngredientDisplayName(ingId)
+                                            val ingChipShape = RoundedCornerShape(4.dp)
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RectangleShape)
+                                                    .clip(ingChipShape)
                                                     .background(
                                                         if (ok) jade.statusSuccess.copy(alpha = 0.12f)
                                                         else jade.cinnabar.copy(alpha = 0.10f)
@@ -373,7 +376,7 @@ fun KitchenCookingDialog(
                                                         0.65.dp,
                                                         if (ok) jade.statusSuccess.copy(alpha = 0.45f)
                                                         else jade.cinnabar.copy(alpha = 0.45f),
-                                                        RectangleShape
+                                                        ingChipShape
                                                     )
                                                     .padding(horizontal = 7.dp, vertical = 2.5.dp)
                                             ) {

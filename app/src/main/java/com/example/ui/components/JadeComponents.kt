@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,6 +19,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +33,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cancel
@@ -50,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,13 +67,14 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -78,16 +86,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import com.example.R
 import com.example.model.BreakthroughPreview
 import com.example.model.GameCatalog
@@ -105,8 +110,13 @@ import com.example.ui.theme.CoinSilverDeep
 import com.example.ui.theme.JadeCardCornerRadius
 import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
+import com.example.ui.theme.RarityThapTuyet
+import com.example.ui.theme.RarityThapTuyetGold
+import com.example.ui.theme.WuxiaCalligraphyFamily
 import com.example.ui.theme.WuxiaDisplayFamily
 import com.example.ui.theme.WuxiaMonoFamily
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -125,6 +135,63 @@ fun Modifier.pressScale(
     this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/**
+ * Subtle sweeping Huyết Kim (`#C53030` + `#F6E05E`) border glow & sheen reserved exclusively
+ * for Tier 10 (`10 Thập Tuyệt`) cards, icon frames, and badges.
+ */
+fun Modifier.thapTuyetShimmer(
+    enabled: Boolean = true,
+    cornerRadius: Dp = 8.dp
+): Modifier = if (!enabled) this else composed {
+    val transition = rememberInfiniteTransition(label = "thap_tuyet_shimmer")
+    val sweep by transition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "thap_tuyet_sweep"
+    )
+    this.drawWithContent {
+        drawContent()
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@drawWithContent
+        val rPx = cornerRadius.toPx().coerceAtMost(size.minDimension * 0.45f)
+        val bandCenter = w * sweep
+        val bandHalf = (w * 0.30f).coerceAtLeast(18.dp.toPx())
+        val shimmerBrush = Brush.linearGradient(
+            colors = listOf(
+                Color.Transparent,
+                RarityThapTuyet.copy(alpha = 0.28f),
+                RarityThapTuyetGold.copy(alpha = 0.72f),
+                RarityThapTuyet.copy(alpha = 0.28f),
+                Color.Transparent
+            ),
+            start = Offset(bandCenter - bandHalf, 0f),
+            end = Offset(bandCenter + bandHalf, h)
+        )
+        drawRoundRect(
+            brush = shimmerBrush,
+            cornerRadius = CornerRadius(rPx, rPx),
+            style = Stroke(width = 1.4.dp.toPx())
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    RarityThapTuyetGold.copy(alpha = 0.10f),
+                    Color.Transparent
+                ),
+                start = Offset(bandCenter - bandHalf * 0.8f, 0f),
+                end = Offset(bandCenter + bandHalf * 0.8f, h)
+            ),
+            cornerRadius = CornerRadius(rPx, rPx)
+        )
     }
 }
 
@@ -762,10 +829,11 @@ fun GlowingProgressBar(
         }
 
         if ((labelLeft != null || labelRight != null) && height >= 11.dp) {
+            val isCompactBar = height <= 15.dp
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = if (isCompactBar) 6.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -776,15 +844,16 @@ fun GlowingProgressBar(
                                 imageVector = Icons.Filled.Lock,
                                 contentDescription = null,
                                 tint = jade.inkMuted,
-                                modifier = Modifier.size(10.dp)
+                                modifier = Modifier.size(if (isCompactBar) 9.dp else 10.dp)
                             )
-                            Spacer(Modifier.width(3.dp))
+                            Spacer(Modifier.width(2.5.dp))
                         }
                         Text(
                             text = labelLeft,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 9.5.sp,
+                                fontSize = if (isCompactBar) 9.sp else 9.5.sp,
+                                lineHeight = if (isCompactBar) 11.sp else 12.sp,
                                 shadow = if (leftTextColor == Color(0xFFFFFDF9)) lightShadow else null
                             ),
                             color = leftTextColor,
@@ -795,17 +864,20 @@ fun GlowingProgressBar(
                     Spacer(Modifier.width(1.dp))
                 }
                 if (labelRight != null) {
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = labelRight,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = WuxiaMonoFamily,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 9.2.sp,
+                            fontSize = if (isCompactBar) 8.7.sp else 9.2.sp,
+                            lineHeight = if (isCompactBar) 11.sp else 12.sp,
                             fontFeatureSettings = "tnum",
                             shadow = if (rightTextColor == Color(0xFFFFFDF9)) lightShadow else null
                         ),
                         color = rightTextColor.copy(alpha = 0.92f),
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -819,22 +891,56 @@ fun RarityBadge(
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
-    Surface(
-        modifier = modifier,
-        color = rarity.color.copy(alpha = if (jade.isDark) 0.18f else 0.10f),
-        shape = RoundedCornerShape(4.dp),
-        border = BorderStroke(0.8.dp, rarity.color.copy(alpha = 0.65f))
-    ) {
-        Text(
-            text = rarity.displayName,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 9.5.sp,
-                letterSpacing = 0.25.sp
-            ),
-            color = rarity.color,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-        )
+    val isUltimate = rarity.isUltimate
+    val shape = RoundedCornerShape(4.dp)
+    if (isUltimate) {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            RarityThapTuyet.copy(alpha = if (jade.isDark) 0.34f else 0.18f),
+                            RarityThapTuyetGold.copy(alpha = if (jade.isDark) 0.22f else 0.16f)
+                        )
+                    )
+                )
+                .border(
+                    width = 0.95.dp,
+                    brush = Brush.horizontalGradient(listOf(RarityThapTuyet, RarityThapTuyetGold)),
+                    shape = shape
+                )
+                .thapTuyetShimmer(enabled = true, cornerRadius = 4.dp)
+        ) {
+            Text(
+                text = rarity.displayName,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.3.sp
+                ),
+                color = if (jade.isDark) RarityThapTuyetGold else RarityThapTuyet,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
+    } else {
+        Surface(
+            modifier = modifier,
+            color = rarity.color.copy(alpha = if (jade.isDark) 0.18f else 0.10f),
+            shape = shape,
+            border = BorderStroke(0.8.dp, rarity.color.copy(alpha = 0.65f))
+        ) {
+            Text(
+                text = rarity.displayName,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.25.sp
+                ),
+                color = rarity.color,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
     }
 }
 
@@ -864,25 +970,53 @@ fun RarityItemIconBox(
     rarityColor: Color,
     modifier: Modifier = Modifier,
     isLocked: Boolean = false,
-    size: Dp = 48.dp
+    size: Dp = 48.dp,
+    isUltimate: Boolean = (rarityColor == RarityThapTuyet)
 ) {
     val jade = JadeTheme.colors
     val shape = JadeCardShape
     val tint = if (isLocked) jade.inkMuted else rarityColor
+    val ultimateActive = isUltimate && !isLocked
 
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
             .background(
-                if (isLocked) jade.progressTrack.copy(alpha = 0.72f)
-                else rarityColor.copy(alpha = if (jade.isDark) 0.16f else 0.09f)
+                when {
+                    isLocked -> Brush.verticalGradient(
+                        listOf(jade.progressTrack.copy(alpha = 0.72f), jade.progressTrack.copy(alpha = 0.72f))
+                    )
+                    ultimateActive -> Brush.linearGradient(
+                        listOf(
+                            RarityThapTuyet.copy(alpha = if (jade.isDark) 0.28f else 0.16f),
+                            RarityThapTuyetGold.copy(alpha = if (jade.isDark) 0.18f else 0.14f)
+                        )
+                    )
+                    else -> Brush.verticalGradient(
+                        listOf(
+                            rarityColor.copy(alpha = if (jade.isDark) 0.16f else 0.09f),
+                            rarityColor.copy(alpha = if (jade.isDark) 0.16f else 0.09f)
+                        )
+                    )
+                }
             )
-            .border(
-                width = 1.dp,
-                color = if (isLocked) jade.inkMuted.copy(alpha = 0.35f) else rarityColor.copy(alpha = 0.60f),
-                shape = shape
-            ),
+            .then(
+                if (ultimateActive) {
+                    Modifier.border(
+                        width = 1.15.dp,
+                        brush = Brush.linearGradient(listOf(RarityThapTuyet, RarityThapTuyetGold)),
+                        shape = shape
+                    )
+                } else {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = if (isLocked) jade.inkMuted.copy(alpha = 0.35f) else rarityColor.copy(alpha = 0.60f),
+                        shape = shape
+                    )
+                }
+            )
+            .thapTuyetShimmer(enabled = ultimateActive, cornerRadius = JadeCardCornerRadius),
         contentAlignment = Alignment.Center
     ) {
         Canvas(
@@ -1272,12 +1406,12 @@ fun BreakthroughDialog(
 
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 450.dp)
-                    .shadow(10.dp, RectangleShape)
-                    .clip(RectangleShape)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1291,7 +1425,7 @@ fun BreakthroughDialog(
                         outerWidth = 1.25.dp,
                         inset = 3.dp,
                         cornerLength = 9.dp,
-                        cornerRadius = 0.dp
+                        cornerRadius = JadeCardCornerRadius
                     )
             ) {
                 Column(
@@ -1311,12 +1445,13 @@ fun BreakthroughDialog(
                             activePreview.canBreakthrough -> jade.cinnabar
                             else -> jade.cinnabar
                         }
+                        val iconBoxShape = RoundedCornerShape(6.dp)
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
-                                .clip(RectangleShape)
+                                .clip(iconBoxShape)
                                 .background(iconTint.copy(alpha = 0.12f))
-                                .border(0.85.dp, iconTint.copy(alpha = 0.45f), RectangleShape),
+                                .border(0.85.dp, iconTint.copy(alpha = 0.45f), iconBoxShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1500,9 +1635,10 @@ fun BreakthroughDialog(
                     var showLowQiConfirm by remember(preview.currentAmount, selectThapTuyet) { mutableStateOf(false) }
 
                     if (showLowQiConfirm && activePreview.requiresQiBloodWarning && !selectThapTuyet) {
+                        val subShape = RoundedCornerShape(6.dp)
                         Surface(
                             color = jade.cinnabar.copy(alpha = if (jade.isDark) 0.16f else 0.09f),
-                            shape = RectangleShape,
+                            shape = subShape,
                             border = BorderStroke(1.dp, jade.cinnabar.copy(alpha = 0.72f)),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1523,7 +1659,7 @@ fun BreakthroughDialog(
                                 ) {
                                     OutlinedButton(
                                         onClick = { showLowQiConfirm = false },
-                                        shape = RectangleShape,
+                                        shape = subShape,
                                         border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.55f)),
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -1536,8 +1672,9 @@ fun BreakthroughDialog(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .clip(subShape)
                                             .background(Brush.verticalGradient(listOf(Color(0xFFC94936), Color(0xFFA72C1E))))
-                                            .border(0.9.dp, jade.brassGold.copy(alpha = 0.75f), RectangleShape)
+                                            .border(0.9.dp, jade.brassGold.copy(alpha = 0.75f), subShape)
                                             .clickable {
                                                 showLowQiConfirm = false
                                                 onDismiss()
@@ -1564,7 +1701,7 @@ fun BreakthroughDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val secondaryShape = RectangleShape
+                            val secondaryShape = RoundedCornerShape(6.dp)
                             OutlinedButton(
                                 onClick = onDismiss,
                                 shape = secondaryShape,
@@ -1710,3 +1847,255 @@ fun RenameCharacterDialog(
         }
     )
 }
+
+/**
+ * Fullscreen milestone celebration overlay ("Đóng Ấn Đột Phá / Thức Tỉnh")
+ * lasting 1.8s (auto-dismiss) or skipped immediately on tap anywhere.
+ */
+@Composable
+fun MilestoneSealOverlay(
+    badge: String,
+    title: String,
+    subtitle: String,
+    isUltimate: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val jade = JadeTheme.colors
+    val backdropAlpha = remember { Animatable(0f) }
+    val scrollScale = remember { Animatable(0.88f) }
+    val qiWave = remember { Animatable(0f) }
+    val sealStamp = remember { Animatable(0f) }
+    val impactRipple = remember { Animatable(0f) }
+
+    val stampOvershoot = remember {
+        Easing { t ->
+            val x = t - 1f
+            val s = 1.6f
+            x * x * ((s + 1f) * x + s) + 1f
+        }
+    }
+
+    LaunchedEffect(badge, title, subtitle) {
+        launch { backdropAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
+        launch { scrollScale.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
+        launch { qiWave.animateTo(1f, tween(1350, easing = FastOutSlowInEasing)) }
+        launch {
+            delay(160L)
+            sealStamp.animateTo(1f, tween(310, easing = stampOvershoot))
+            impactRipple.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+        }
+        delay(1_800L)
+        onDismiss()
+    }
+
+    val waveColorPrimary = if (isUltimate) RarityThapTuyetGold else jade.glowEnd
+    val waveColorSecondary = if (isUltimate) RarityThapTuyet else jade.brassGold
+    val sealRed = if (isUltimate) RarityThapTuyet else jade.cinnabar
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f * backdropAlpha.value))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+            .testTag("milestone_seal_overlay"),
+        contentAlignment = Alignment.Center
+    ) {
+        // Expanding radial qi aura behind the calligraphic scroll plaque
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width * 0.5f, size.height * 0.48f)
+            val maxR = size.minDimension * 0.68f
+            val waveP = qiWave.value
+
+            // Ambient radial glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        waveColorPrimary.copy(alpha = (0.30f * (1f - waveP * 0.45f)).coerceIn(0f, 1f)),
+                        waveColorSecondary.copy(alpha = (0.14f * (1f - waveP * 0.55f)).coerceIn(0f, 1f)),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = (maxR * (0.35f + waveP * 0.75f)).coerceAtLeast(1f)
+                ),
+                radius = maxR * (0.35f + waveP * 0.75f),
+                center = center
+            )
+
+            // Twin expanding qi waves
+            listOf(0f, 0.24f).forEach { lag ->
+                val p = ((waveP - lag) / (1f - lag)).coerceIn(0f, 1f)
+                if (p > 0.01f) {
+                    val alpha = ((1f - p) * 0.65f).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = waveColorPrimary.copy(alpha = alpha),
+                        radius = maxR * (0.20f + p * 0.80f),
+                        center = center,
+                        style = Stroke(width = (3.5.dp.toPx() * (1f - p * 0.6f)).coerceAtLeast(1f))
+                    )
+                }
+            }
+        }
+
+        // Calligraphic announcement plaque + bottom-right animated red seal
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 380.dp)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = scrollScale.value
+                    scaleY = scrollScale.value
+                    alpha = backdropAlpha.value
+                }
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                shape = JadeCardShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(14.dp, JadeCardShape)
+                    .clip(JadeCardShape)
+                    .ricePaperGrain(jade.isDark)
+                    .ancientDoubleFrame(
+                        outerColor = if (isUltimate) RarityThapTuyet else jade.brassGold,
+                        innerColor = (if (isUltimate) RarityThapTuyetGold else jade.borderBright).copy(alpha = 0.40f),
+                        cornerAccentColor = if (isUltimate) RarityThapTuyetGold else jade.brassGold,
+                        outerWidth = 1.5.dp,
+                        inset = 4.dp,
+                        cornerLength = 11.dp,
+                        cornerRadius = JadeCardCornerRadius
+                    )
+                    .thapTuyetShimmer(enabled = isUltimate, cornerRadius = JadeCardCornerRadius)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = sealRed.copy(alpha = if (jade.isDark) 0.22f else 0.10f),
+                        shape = RoundedCornerShape(4.dp),
+                        border = BorderStroke(
+                            0.9.dp,
+                            if (isUltimate) RarityThapTuyetGold.copy(alpha = 0.85f) else sealRed.copy(alpha = 0.70f)
+                        )
+                    ) {
+                        Text(
+                            text = badge.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.1.sp,
+                                fontSize = 10.sp
+                            ),
+                            color = if (isUltimate && jade.isDark) RarityThapTuyetGold else sealRed,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = WuxiaCalligraphyFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            lineHeight = 32.sp
+                        ),
+                        color = if (isUltimate) {
+                            if (jade.isDark) RarityThapTuyetGold else RarityThapTuyet
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        textAlign = TextAlign.Center
+                    )
+
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                lineHeight = 17.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = 36.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Chạm để bỏ qua",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = jade.inkMuted.copy(alpha = 0.78f)
+                    )
+                }
+            }
+
+            // Animated Red Cinnabar Seal slamming into the bottom-right corner
+            val sealScale = 2.3f - 1.3f * sealStamp.value
+            val sealAlpha = (sealStamp.value * 1.6f).coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 14.dp, bottom = 12.dp)
+                    .size(56.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (impactRipple.value in 0.01f..0.99f) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val p = impactRipple.value
+                        drawCircle(
+                            color = sealRed.copy(alpha = (1f - p) * 0.65f),
+                            radius = (size.minDimension * 0.45f) + p * 22.dp.toPx(),
+                            style = Stroke(width = 2.dp.toPx() * (1f - p * 0.6f))
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = sealScale
+                            scaleY = sealScale
+                            rotationZ = -10f + 2f * sealStamp.value
+                            alpha = sealAlpha
+                        }
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(sealRed.copy(alpha = if (jade.isDark) 0.24f else 0.14f))
+                        .border(1.8.dp, sealRed, RoundedCornerShape(4.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        BreakthroughSealIcon(
+                            tint = sealRed,
+                            size = 18.dp
+                        )
+                        Text(
+                            text = if (isUltimate) "THẬP TUYỆT" else "ĐẮC ĐẠO",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 7.2.sp,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = sealRed,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

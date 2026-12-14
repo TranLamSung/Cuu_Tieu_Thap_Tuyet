@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -37,7 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.JadeCardCornerRadius
+import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaMonoFamily
 import com.example.update.AppUpdateStatus
@@ -54,7 +58,7 @@ import com.example.update.formatFileSizeMb
 import com.example.update.formatLocalDateTime
 
 /**
- * 100% square-cornered (0dp) Classical Sky-Jade dialog for GitHub Release APK Update,
+ * Classical Sky-Jade rounded dialog (`JadeCardShape`, 8.dp) for GitHub Release APK Update,
  * download progress bar, and FileProvider installation prompt.
  */
 @Composable
@@ -104,10 +108,12 @@ fun AppUpdateDialog(
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 400.dp)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -119,7 +125,8 @@ fun AppUpdateDialog(
                         cornerAccentColor = jade.accentText,
                         outerWidth = 1.25.dp,
                         inset = 3.5.dp,
-                        cornerLength = 9.dp
+                        cornerLength = 9.dp,
+                        cornerRadius = JadeCardCornerRadius
                     )
                     .testTag("app_update_dialog")
             ) {
@@ -166,13 +173,15 @@ fun AppUpdateDialog(
 
                     // Release Info Card
                     if (releaseInfo != null) {
+                        val cardInnerShape = RoundedCornerShape(6.dp)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 260.dp)
                                 .verticalScroll(rememberScrollState())
+                                .clip(cardInnerShape)
                                 .background(jade.softSky.copy(alpha = 0.78f))
-                                .border(0.8.dp, jade.borderSubtle, RectangleShape)
+                                .border(0.8.dp, jade.borderSubtle, cardInnerShape)
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -194,7 +203,7 @@ fun AppUpdateDialog(
                                 Spacer(Modifier.width(8.dp))
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = RectangleShape,
+                                    shape = RoundedCornerShape(4.dp),
                                     border = BorderStroke(0.7.dp, jade.borderBright.copy(alpha = 0.65f))
                                 ) {
                                     Text(
@@ -291,7 +300,7 @@ fun AppUpdateDialog(
                             } else {
                                 jade.statusSuccess.copy(alpha = if (jade.isDark) 0.14f else 0.10f)
                             },
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(
                                 0.8.dp,
                                 if (status.needsUnknownSourcePermission) jade.statusGold else jade.statusSuccess
@@ -334,7 +343,7 @@ fun AppUpdateDialog(
                     if (status is AppUpdateStatus.Error) {
                         Surface(
                             color = jade.statusDanger.copy(alpha = if (jade.isDark) 0.14f else 0.09f),
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(0.8.dp, jade.statusDanger.copy(alpha = 0.65f))
                         ) {
                             Row(
@@ -367,7 +376,7 @@ fun AppUpdateDialog(
                     ) {
                         OutlinedButton(
                             onClick = onDismiss,
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.60f)),
                             modifier = Modifier
                                 .weight(0.38f)

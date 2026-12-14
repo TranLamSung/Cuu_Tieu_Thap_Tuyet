@@ -84,6 +84,7 @@ import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.pressScale
 import com.example.ui.components.ricePaperGrain
+import com.example.ui.theme.JadeCardCornerRadius
 import com.example.ui.theme.JadeCardShape
 import com.example.ui.theme.JadeTheme
 import com.example.ui.theme.WuxiaDisplayFamily
@@ -1443,12 +1444,12 @@ fun BusinessDetailDialog(
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
-                    .shadow(10.dp, RectangleShape)
-                    .clip(RectangleShape)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1462,7 +1463,7 @@ fun BusinessDetailDialog(
                         outerWidth = 1.2.dp,
                         inset = 3.dp,
                         cornerLength = 8.dp,
-                        cornerRadius = 0.dp
+                        cornerRadius = JadeCardCornerRadius
                     )
                     .testTag("biz_detail_dialog_${biz.id}")
             ) {
@@ -1489,7 +1490,7 @@ fun BusinessDetailDialog(
                         Spacer(Modifier.width(8.dp))
                         Surface(
                             color = jade.cardElevated,
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(4.dp),
                             border = BorderStroke(0.8.dp, jade.brassGold.copy(alpha = 0.65f))
                         ) {
                             Text(
@@ -1519,7 +1520,7 @@ fun BusinessDetailDialog(
 
                     Surface(
                         color = jade.softSky,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.40f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1627,12 +1628,12 @@ fun KhaiMachItemDetailDialog(
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = RectangleShape,
+                shape = JadeCardShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 410.dp)
-                    .shadow(10.dp, RectangleShape)
-                    .clip(RectangleShape)
+                    .shadow(10.dp, JadeCardShape)
+                    .clip(JadeCardShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1646,7 +1647,7 @@ fun KhaiMachItemDetailDialog(
                         outerWidth = 1.2.dp,
                         inset = 3.dp,
                         cornerLength = 8.dp,
-                        cornerRadius = 0.dp
+                        cornerRadius = JadeCardCornerRadius
                     )
                     .testTag("khai_mach_detail_dialog_${item.id}")
             ) {
@@ -1683,7 +1684,7 @@ fun KhaiMachItemDetailDialog(
                                 RarityBadge(item.rarity)
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = RectangleShape,
+                                    shape = RoundedCornerShape(4.dp),
                                     border = BorderStroke(
                                         0.8.dp,
                                         if (ownedOrDone) jade.statusSuccess.copy(alpha = 0.7f) else jade.brassGold.copy(alpha = 0.55f)
@@ -1715,7 +1716,7 @@ fun KhaiMachItemDetailDialog(
 
                     Surface(
                         color = jade.softSky,
-                        shape = RectangleShape,
+                        shape = RoundedCornerShape(6.dp),
                         border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.40f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
