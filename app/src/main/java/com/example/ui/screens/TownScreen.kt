@@ -134,6 +134,8 @@ fun TownScreen(
     onStartJob: (String) -> Unit,
     onToggleAutoJob: (String) -> Unit,
     onEvolveProfession: (String) -> Unit,
+    onToggleAutoExam: (Boolean) -> Unit,
+    onToggleAutoJobRepeat: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (activeBuilding != null) {
@@ -165,6 +167,8 @@ fun TownScreen(
             onStartJob = onStartJob,
             onToggleAutoJob = onToggleAutoJob,
             onEvolveProfession = onEvolveProfession,
+            onToggleAutoExam = onToggleAutoExam,
+            onToggleAutoJobRepeat = onToggleAutoJobRepeat,
             modifier = modifier
         )
         return
@@ -208,6 +212,8 @@ private fun TownBuildingDetailScreen(
     onStartJob: (String) -> Unit,
     onToggleAutoJob: (String) -> Unit,
     onEvolveProfession: (String) -> Unit,
+    onToggleAutoExam: (Boolean) -> Unit,
+    onToggleAutoJobRepeat: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -318,7 +324,8 @@ private fun TownBuildingDetailScreen(
             onSelectEqStyle = { eqStyleFilter = it },
             marketTab = marketTab,
             onSelectMarketTab = { marketTab = it },
-            onCollectBusinessIncome = onCollectBusinessIncome
+            onCollectBusinessIncome = onCollectBusinessIncome,
+            onToggleAutoJobRepeat = onToggleAutoJobRepeat
         )
 
         val isJobs = building == TownBuilding.VILLAGE_JOBS
@@ -341,7 +348,8 @@ private fun TownBuildingDetailScreen(
                         onPracticeMartialHall = onPracticeMartialHall,
                         onPayMonthlyTuition = onPayMonthlyTuition,
                         onShowKhaiMachDetail = { detailKhaiMachItem = it },
-                        onCompleteKhaiMach = onCompleteKhaiMach
+                        onCompleteKhaiMach = onCompleteKhaiMach,
+                        onToggleAutoExam = onToggleAutoExam
                     )
                 }
 
@@ -968,7 +976,8 @@ private fun StickyBuildingControlsBar(
     onSelectEqStyle: (EquipmentSetStyle?) -> Unit,
     marketTab: MarketTab,
     onSelectMarketTab: (MarketTab) -> Unit,
-    onCollectBusinessIncome: () -> Unit
+    onCollectBusinessIncome: () -> Unit,
+    onToggleAutoJobRepeat: (Boolean) -> Unit
 ) {
     val jade = JadeTheme.colors
     val realmOptions: List<Pair<MajorRealm?, String>> =
@@ -1377,6 +1386,32 @@ private fun StickyBuildingControlsBar(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RectangleShape)
+                                .background(
+                                    if (state.isAutoRepeatJob) jade.pineNavSurface else jade.progressTrack
+                                )
+                                .border(
+                                    0.85.dp,
+                                    if (state.isAutoRepeatJob) jade.brassGold.copy(alpha = 0.80f) else jade.borderSubtle,
+                                    RectangleShape
+                                )
+                                .clickable { onToggleAutoJobRepeat(!state.isAutoRepeatJob) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .testTag("toggle_auto_repeat_job")
+                        ) {
+                            Text(
+                                text = if (state.isAutoRepeatJob) "Tự Lặp: Bật" else "Tự Lặp: Tắt",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (state.isAutoRepeatJob) Color(0xFFFAF6EC) else jade.inkMuted,
+                                maxLines = 1
+                            )
+                        }
                         Spacer(Modifier.width(8.dp))
                         JobWorkingAnimation(
                             jobId = activeDef?.id,
@@ -1619,7 +1654,8 @@ private fun LazyListScope.martialHallItems(
     onPracticeMartialHall: () -> Unit,
     onPayMonthlyTuition: () -> Unit,
     onShowKhaiMachDetail: (KhaiMachItemDef) -> Unit,
-    onCompleteKhaiMach: () -> Unit
+    onCompleteKhaiMach: () -> Unit,
+    onToggleAutoExam: (Boolean) -> Unit
 ) {
     item {
         val jade = JadeTheme.colors
@@ -1755,6 +1791,39 @@ private fun LazyListScope.martialHallItems(
                             .fillMaxWidth()
                             .testTag("practice_martial_hall_button")
                     )
+                    Spacer(Modifier.height(7.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RectangleShape)
+                            .background(
+                                if (state.isAutoRepeatExam) jade.pineNavSurface.copy(alpha = 0.14f) else jade.progressTrack
+                            )
+                            .border(
+                                0.85.dp,
+                                if (state.isAutoRepeatExam) jade.pineNavSurface.copy(alpha = 0.72f) else jade.borderSubtle,
+                                RectangleShape
+                            )
+                            .clickable { onToggleAutoExam(!state.isAutoRepeatExam) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("toggle_auto_exam"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Tự Động Khảo Hạch",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (state.isAutoRepeatExam) "Bật" else "Tắt",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (state.isAutoRepeatExam) jade.pineNavSurface else jade.inkMuted
+                        )
+                    }
                 } else {
                     Spacer(Modifier.height(8.dp))
                     Surface(

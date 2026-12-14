@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -1455,15 +1456,18 @@ internal fun EquipmentPickerDialog(
 
 @Composable
 internal fun ConsumablesBagDialog(
+    state: GameState,
     ownedPills: List<Pair<ConsumableDef, Int>>,
     ownedFoods: List<Pair<FoodDef, Int>>,
     onUseConsumable: (String) -> Unit,
+    onUseConsumableBatch: (String, Int) -> Unit,
     onUseFood: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
     val listState = rememberLazyListState()
     val totalCount = ownedPills.sumOf { it.second } + ownedFoods.sumOf { it.second }
+    val currentStatCap = GameFormulas.statCapFor(state.majorRealm, state.subRealm)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1487,12 +1491,12 @@ internal fun ConsumablesBagDialog(
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = JadeCardShape,
+                shape = RectangleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 440.dp)
-                    .shadow(10.dp, JadeCardShape)
-                    .clip(JadeCardShape)
+                    .shadow(10.dp, RectangleShape)
+                    .clip(RectangleShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1506,7 +1510,7 @@ internal fun ConsumablesBagDialog(
                         outerWidth = 1.2.dp,
                         inset = 3.dp,
                         cornerLength = 8.dp,
-                        cornerRadius = 8.dp
+                        cornerRadius = 0.dp
                     )
                     .testTag("consumables_bag_dialog")
             ) {
@@ -1518,45 +1522,38 @@ internal fun ConsumablesBagDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            modifier = Modifier.weight(1f)
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RectangleShape)
+                                .background(jade.brassGold.copy(alpha = 0.18f))
+                                .border(0.8.dp, jade.brassGold.copy(alpha = 0.55f), RectangleShape),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(jade.brassGold.copy(alpha = 0.18f))
-                                    .border(0.8.dp, jade.brassGold.copy(alpha = 0.55f), RoundedCornerShape(6.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Inventory2,
-                                    contentDescription = null,
-                                    tint = jade.coinGold,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                            Text(
-                                text = "Hành Trang ($totalCount)",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = WuxiaDisplayFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
+                            Icon(
+                                imageVector = Icons.Filled.Inventory2,
+                                contentDescription = null,
+                                tint = jade.coinGold,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
-                        DialogCloseXButton(onClick = onDismiss)
+                        Text(
+                            text = "Hành Trang ($totalCount)",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
 
                     if (ownedPills.isEmpty() && ownedFoods.isEmpty()) {
                         Surface(
                             color = jade.cardElevated,
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RectangleShape,
                             border = BorderStroke(0.8.dp, jade.borderSubtle),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -1583,51 +1580,91 @@ internal fun ConsumablesBagDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(ownedPills, key = { "pill_${it.first.id}" }) { (pill, qty) ->
+                                val statTemperGain = GameFormulas.effectiveConsumableStatTemperGain(pill, currentStatCap)
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = JadeCardShape,
+                                    shape = RectangleShape,
                                     border = BorderStroke(0.85.dp, pill.rarity.color.copy(alpha = 0.55f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        RarityItemIconBox(
-                                            category = WuxiaItemCategory.PILL,
-                                            rarityColor = pill.rarity.color,
-                                            size = 40.dp
-                                        )
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "${pill.name} (x$qty)",
-                                                style = MaterialTheme.typography.titleSmall.copy(
-                                                    fontFamily = WuxiaDisplayFamily,
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = pill.rarity.color,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                        ) {
+                                            RarityItemIconBox(
+                                                category = WuxiaItemCategory.PILL,
+                                                rarityColor = pill.rarity.color,
+                                                size = 40.dp
                                             )
-                                            Text(
-                                                text = pill.description,
-                                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
-                                                color = jade.inkMuted,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${pill.name} (x$qty)",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = pill.rarity.color,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = if (pill.statTemperCapPct > 0.0) {
+                                                        "+${GameFormulas.formatStatValue(statTemperGain)} 5 chỉ số (${pill.statTemperCapPct}% trần) • ${pill.description}"
+                                                    } else {
+                                                        pill.description
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
+                                                    color = jade.inkMuted,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (qty >= 10) {
+                                                WuxiaBeveledButton(
+                                                    text = "x10",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    fontSize = 10.5f,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                    onClick = { onUseConsumableBatch(pill.id, 10) },
+                                                    modifier = Modifier
+                                                        .padding(end = 6.dp)
+                                                        .testTag("bag_use10_pill_${pill.id}")
+                                                )
+                                            }
+                                            if (qty > 1) {
+                                                WuxiaBeveledButton(
+                                                    text = "Tối đa",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    fontSize = 10.5f,
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                    onClick = { onUseConsumableBatch(pill.id, qty) },
+                                                    modifier = Modifier
+                                                        .padding(end = 6.dp)
+                                                        .testTag("bag_usemax_pill_${pill.id}")
+                                                )
+                                            }
+                                            WuxiaBeveledButton(
+                                                text = "Dùng",
+                                                tone = WuxiaBevelTone.PINE_JADE,
+                                                fontSize = 11f,
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                onClick = { onUseConsumable(pill.id) },
+                                                modifier = Modifier.testTag("bag_use_pill_${pill.id}")
                                             )
                                         }
-                                        WuxiaBeveledButton(
-                                            text = "Dùng",
-                                            tone = WuxiaBevelTone.PINE_JADE,
-                                            fontSize = 11f,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                            onClick = { onUseConsumable(pill.id) },
-                                            modifier = Modifier.testTag("bag_use_pill_${pill.id}")
-                                        )
                                     }
                                 }
                             }
@@ -1642,7 +1679,7 @@ internal fun ConsumablesBagDialog(
                                 }.joinToString(" • ")
                                 Surface(
                                     color = jade.cardElevated,
-                                    shape = JadeCardShape,
+                                    shape = RectangleShape,
                                     border = BorderStroke(0.85.dp, jade.staminaEnd.copy(alpha = 0.55f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -1685,6 +1722,230 @@ internal fun ConsumablesBagDialog(
                                             onClick = { onUseFood(food.id) },
                                             modifier = Modifier.testTag("bag_use_food_${food.id}")
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ==================== POPUP 6: BỔ NGUYÊN TÁI TẠO ====================
+
+@Composable
+internal fun BoNguyenTaiTaoDialog(
+    state: GameState,
+    onUseBoNguyen: (String, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val listState = rememberLazyListState()
+
+    val boNguyenItems = remember(state.consumables, state.crops) {
+        buildList {
+            state.consumables.entries.forEach { (id, qty) ->
+                if (qty > 0) {
+                    val def = GameCatalog.consumableById(id)
+                    val pts = GameFormulas.boNguyenTaiTaoGainPoints(id)
+                    if (def != null && pts > 0.0) {
+                        add(Triple(id, "${def.name} (x$qty)", pts to qty))
+                    }
+                }
+            }
+            state.crops.entries.forEach { (id, qty) ->
+                if (qty > 0) {
+                    val seed = GameCatalog.seedByCropId(id)
+                    val pts = GameFormulas.boNguyenTaiTaoGainPoints(id)
+                    if (seed != null && pts > 0.0) {
+                        add(Triple(id, "${seed.cropName} (x$qty)", pts to qty))
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.56f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 18.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp)
+                    .shadow(10.dp, RectangleShape)
+                    .clip(RectangleShape)
+                    .ricePaperGrain(jade.isDark)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .ancientDoubleFrame(
+                        outerColor = jade.brassGold.copy(alpha = 0.90f),
+                        innerColor = jade.borderBright.copy(alpha = 0.25f),
+                        cornerAccentColor = jade.coinGold,
+                        outerWidth = 1.2.dp,
+                        inset = 3.dp,
+                        cornerLength = 8.dp,
+                        cornerRadius = 0.dp
+                    )
+                    .testTag("bo_nguyen_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Bổ Nguyên Tái Tạo",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = WuxiaDisplayFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    Surface(
+                        color = jade.cardElevated,
+                        shape = RectangleShape,
+                        border = BorderStroke(0.85.dp, jade.brassGold.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Nền tảng Khí Huyết Phàm Trần: ${state.compressedQiBloodPeak.toInt()}/999 • Đang khóa +${GameFormulas.formatDecimal(state.lockedQiBloodBonusPct, 1)}%",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = jade.coinGold
+                            )
+                            Text(
+                                text = "Dùng kỳ trân dị thảo hoặc Huyết Đan để bồi đắp mốc Khí Huyết còn thiếu lên tối đa 999 (+89.9% vĩnh viễn).",
+                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                                color = jade.inkMuted
+                            )
+                        }
+                    }
+
+                    if (!GameFormulas.canUseBoNguyenTaiTao(state)) {
+                        Surface(
+                            color = jade.statusSuccess.copy(alpha = 0.12f),
+                            shape = RectangleShape,
+                            border = BorderStroke(0.85.dp, jade.statusSuccess.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Căn cơ Khí Huyết đã đạt viên mãn 999 (+89.9%)!",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = jade.statusSuccess,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    } else if (boNguyenItems.isEmpty()) {
+                        Surface(
+                            color = jade.cardElevated,
+                            shape = RectangleShape,
+                            border = BorderStroke(0.8.dp, jade.borderSubtle),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Chưa có linh đan hoặc linh thảo bổ nguyên trong túi. Có thể mua Huyết Khí Đan / Tinh Huyết Yêu Thú tại Đan Dược Đường hoặc thu hoạch Huyết Thảo ở Linh Điền.",
+                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
+                                color = jade.inkMuted,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 300.dp)
+                                .sharpVerticalScrollbar(
+                                    listState = listState,
+                                    trackColor = jade.borderSubtle.copy(alpha = 0.45f),
+                                    thumbColor = jade.borderBright.copy(alpha = 0.8f),
+                                    width = 3.dp
+                                ),
+                            contentPadding = PaddingValues(end = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(boNguyenItems, key = { it.first }) { (id, label, ptsQty) ->
+                                val (pts, qty) = ptsQty
+                                Surface(
+                                    color = jade.cardElevated,
+                                    shape = RectangleShape,
+                                    border = BorderStroke(0.85.dp, jade.borderBright.copy(alpha = 0.50f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontFamily = WuxiaDisplayFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "+${pts.toInt()} Khí Huyết nền/món",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                color = jade.statusSuccess
+                                            )
+                                        }
+                                        WuxiaBeveledButton(
+                                            text = "x1",
+                                            tone = WuxiaBevelTone.PINE_JADE,
+                                            fontSize = 10.5f,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            onClick = { onUseBoNguyen(id, 1) },
+                                            modifier = Modifier.testTag("bo_nguyen_1_$id")
+                                        )
+                                        if (qty > 1) {
+                                            WuxiaBeveledButton(
+                                                text = "Tối đa",
+                                                tone = WuxiaBevelTone.BRASS_GOLD,
+                                                fontSize = 10.5f,
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                onClick = { onUseBoNguyen(id, qty) },
+                                                modifier = Modifier.testTag("bo_nguyen_max_$id")
+                                            )
+                                        }
                                     }
                                 }
                             }

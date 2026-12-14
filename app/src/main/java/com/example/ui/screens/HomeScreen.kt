@@ -63,6 +63,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -132,6 +133,7 @@ fun HomeScreen(
     onGoToMarket: () -> Unit,
     onBreakthroughClick: () -> Unit,
     onUpgradeEstate: () -> Unit,
+    onToggleAutoSustain: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -207,6 +209,7 @@ fun HomeScreen(
                 floatingGains = floatingGains,
                 compact = isTight,
                 onEstateClick = { showEstateDialog = true },
+                onToggleAutoSustain = onToggleAutoSustain,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -220,7 +223,10 @@ fun HomeScreen(
 
             val canCookAny = !state.isDeceased && GameCatalog.cookingRecipes.any { r ->
                 state.estateLevel >= r.minEstateLevel &&
-                    r.ingredients.all { (id, qty) -> (state.rawIngredients[id] ?: 0) >= qty }
+                    state.majorRealm.order >= r.minRealm.order &&
+                    r.ingredients.all { (id, qty) ->
+                        ((state.rawIngredients[id] ?: 0) + (state.crops[id] ?: 0) + (state.consumables[id] ?: 0)) >= qty
+                    }
             }
             val bedMult = GameFormulas.bedRestHpMultiplier(state.estateLevel)
             val matLabel = when {
@@ -655,6 +661,7 @@ private fun CultivatorRingStage(
     floatingGains: List<FloatingGain>,
     compact: Boolean,
     onEstateClick: () -> Unit,
+    onToggleAutoSustain: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -795,27 +802,85 @@ private fun CultivatorRingStage(
             }
         }
 
-        // Top-right Brass-Gold Beveled Estate Button (`Tiểu Viện C1`)
+        // Top-right Brass-Gold Beveled Estate Button + Auto-Sustain + Cooking Speed Buff
         val estateDef = remember(state.estateLevel) { GameCatalog.estateLevelDef(state.estateLevel) }
-        WuxiaBeveledButton(
-            text = "Tiểu Viện C${estateDef.level}",
-            tone = WuxiaBevelTone.BRASS_GOLD,
-            leadingIcon = { iconTint ->
-                Icon(
-                    imageVector = Icons.Filled.HomeWork,
-                    contentDescription = "Nâng cấp Tiểu Viện",
-                    tint = iconTint,
-                    modifier = Modifier.size(12.dp)
-                )
-            },
-            fontSize = if (compact) 9.8f else 10.4f,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.5.dp),
-            onClick = onEstateClick,
+        Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 9.dp, end = 10.dp)
-                .testTag("estate_level_badge")
-        )
+                .padding(top = 9.dp, end = 10.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            WuxiaBeveledButton(
+                text = "Tiểu Viện C${estateDef.level}",
+                tone = WuxiaBevelTone.BRASS_GOLD,
+                leadingIcon = { iconTint ->
+                    Icon(
+                        imageVector = Icons.Filled.HomeWork,
+                        contentDescription = "Nâng cấp Tiểu Viện",
+                        tint = iconTint,
+                        modifier = Modifier.size(12.dp)
+                    )
+                },
+                fontSize = if (compact) 9.8f else 10.4f,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.5.dp),
+                onClick = onEstateClick,
+                modifier = Modifier.testTag("estate_level_badge")
+            )
+
+            Box(
+                modifier = Modifier
+                    .clip(RectangleShape)
+                    .background(
+                        if (state.autoSustainEnabled) {
+                            jade.pineNavSurface.copy(alpha = 0.92f)
+                        } else {
+                            jade.cardBottom.copy(alpha = 0.88f)
+                        }
+                    )
+                    .border(
+                        0.85.dp,
+                        if (state.autoSustainEnabled) jade.brassGold.copy(alpha = 0.78f) else jade.borderSubtle,
+                        RectangleShape
+                    )
+                    .clickable(role = Role.Switch) { onToggleAutoSustain(!state.autoSustainEnabled) }
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                    .testTag("toggle_auto_sustain")
+            ) {
+                Text(
+                    text = if (state.autoSustainEnabled) "Tự Ăn/Nghỉ: Bật" else "Tự Ăn/Nghỉ: Tắt",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 8.8.sp else 9.4.sp
+                    ),
+                    color = if (state.autoSustainEnabled) Color(0xFFFAF6EC) else jade.inkMuted,
+                    maxLines = 1
+                )
+            }
+
+            if (state.cookingSpeedBuffRemainingSec > 0.0 && state.cookingSpeedBuffPct > 0.0) {
+                Box(
+                    modifier = Modifier
+                        .clip(RectangleShape)
+                        .background(jade.brassGold.copy(alpha = 0.18f))
+                        .border(0.85.dp, jade.brassGold.copy(alpha = 0.80f), RectangleShape)
+                        .padding(horizontal = 7.dp, vertical = 2.5.dp)
+                        .testTag("cooking_buff_badge")
+                ) {
+                    Text(
+                        text = "+${state.cookingSpeedBuffPct.toInt()}% Tu (${GameFormulas.formatDuration(state.cookingSpeedBuffRemainingSec)})",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 8.6.sp else 9.2.sp
+                        ),
+                        color = jade.coinGold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
 
         // Centerpiece Meditating Cultivator + Bagua Chu Thiên Ring + Realm Title
         Column(

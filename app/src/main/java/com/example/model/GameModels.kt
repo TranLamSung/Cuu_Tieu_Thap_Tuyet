@@ -361,6 +361,7 @@ data class MartialSetDef(
     val cultivationSpeedBonusPct: Double = 0.0,
     val maxHpBonusPct: Double = 0.0,
     val maxStaminaBonusPct: Double = 0.0,
+    val totalStatsBonusPct: Double = 0.0,
     val effectSummary: String
 )
 
@@ -372,7 +373,8 @@ data class PermanentMasterySummary(
     val staminaRegenBonus: Double = 0.0,
     val cultivationSpeedBonusPct: Double = 0.0,
     val maxHpBonusPct: Double = 0.0,
-    val maxStaminaBonusPct: Double = 0.0
+    val maxStaminaBonusPct: Double = 0.0,
+    val totalStatsBonusPct: Double = 0.0
 )
 
 enum class EquipmentSlot(val displayName: String, val classicalName: String) {
@@ -459,6 +461,7 @@ data class EquipmentSetTier(
     val maxStaminaBonus: Double = 0.0,
     val hpRegenBonus: Double = 0.0,
     val staminaRegenBonus: Double = 0.0,
+    val statCapBonusPct: Double = 0.0,
     val description: String
 )
 
@@ -531,7 +534,11 @@ data class CookingRecipeDef(
     val hpRestore: Double = 0.0,
     val staminaRestore: Double = 0.0,
     val minEstateLevel: Int = 1,
-    val description: String
+    val description: String,
+    val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
+    val cultivationGainByResource: Map<RealmResourceType, Double> = emptyMap(),
+    val cultivationSpeedBuffPct: Double = 0.0,
+    val cultivationSpeedBuffDurationSec: Double = 0.0
 )
 
 data class FertilizerDef(
@@ -651,6 +658,8 @@ data class ConsumableDef(
     val staminaRestore: Double = 0.0,
     val satietyRestore: Double = 0.0,
     val statTemperAll: Double = 0.0,
+    val statTemperCapPct: Double = 0.0,
+    val boNguyenQiRestore: Double = 0.0,
     val masteryXpBoost: Double = 0.0,
     val description: String,
     val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
@@ -698,7 +707,8 @@ data class SeedDef(
     val satietyRestore: Double = 0.0,
     val statBoost: StatBlock = StatBlock(),
     val restoreFullVitals: Boolean = false,
-    val isImmortalHerb: Boolean = false
+    val isImmortalHerb: Boolean = false,
+    val boNguyenQiRestore: Double = 0.0
 )
 
 data class FarmPlot(
@@ -798,6 +808,54 @@ data class CalendarInfo(
     val lifespanYears: Int
 )
 
+enum class ExpeditionDropKind {
+    MATERIAL,
+    CONSUMABLE,
+    RAW_INGREDIENT
+}
+
+data class ExpeditionDropDef(
+    val itemId: String,
+    val itemKind: ExpeditionDropKind,
+    val minQty: Int = 1,
+    val maxQty: Int = 1,
+    val dropChance: Double = 1.0
+)
+
+data class ExpeditionAreaDef(
+    val id: String,
+    val name: String,
+    val minRealm: MajorRealm,
+    val staminaCost: Double,
+    val enemyName: String,
+    val enemyHp: Double,
+    val enemyAtk: Double,
+    val enemyDef: Double,
+    val enemySpd: Double,
+    val enemyAntiCrit: Double = 0.0,
+    val enemyNgoTinh: Double = 0.0,
+    val reputationReward: Int,
+    val drops: List<ExpeditionDropDef>,
+    val description: String
+)
+
+data class ActiveExpedition(
+    val areaId: String,
+    val elapsedSeconds: Double = 0.0,
+    val battlesCompleted: Int = 0,
+    val battlesWon: Int = 0
+)
+
+data class CombatStats(
+    val atk: Double = 0.0,
+    val def: Double = 0.0,
+    val maxHp: Double = 100.0,
+    val spd: Double = 0.4,
+    val dodgeVsEqualPct: Double = 0.0,
+    val critVsZeroAntiCritPct: Double = 5.0,
+    val antiCritScore: Double = 0.0
+)
+
 data class ComputedStats(
     val base: StatBlock,
     val flatBonus: StatBlock,
@@ -826,7 +884,10 @@ data class ComputedStats(
     val permanentMasterySummary: PermanentMasterySummary = PermanentMasterySummary(),
     val hpRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_HP_REGEN_PER_SEC),
     val staminaRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_STAMINA_REGEN_PER_SEC),
-    val activeEquipmentSets: List<ActiveEquipmentSetInfo> = emptyList()
+    val activeEquipmentSets: List<ActiveEquipmentSetInfo> = emptyList(),
+    val equipmentStatCapBonus: StatBlock = StatBlock(),
+    val martialSetTotalStatsBonusPct: Double = 0.0,
+    val combatStats: CombatStats = CombatStats()
 )
 
 data class GameSnapshotInfo(
@@ -859,7 +920,8 @@ data class BreakthroughPreview(
     val resourceName: String,
     val conversionNote: String,
     val bonusStatNote: String,
-    val conditions: List<BreakthroughCondition> = emptyList()
+    val conditions: List<BreakthroughCondition> = emptyList(),
+    val requiresQiBloodWarning: Boolean = false
 )
 
 data class GameState(
@@ -943,7 +1005,15 @@ data class GameState(
     val businessLevels: Map<String, Int> = emptyMap(),
     val pendingBusinessCopper: Double = 0.0,
     val totalPlaySeconds: Double = 0.0,
-    val lastUpdatedEpochMs: Long = System.currentTimeMillis()
+    val lastUpdatedEpochMs: Long = System.currentTimeMillis(),
+    val isAutoRepeatJob: Boolean = true,
+    val isAutoRepeatExam: Boolean = true,
+    val autoSustainEnabled: Boolean = true,
+    val suspendedActivityForRest: String? = null,
+    val cookingSpeedBuffPct: Double = 0.0,
+    val cookingSpeedBuffRemainingSec: Double = 0.0,
+    val isAutoExpedition: Boolean = false,
+    val activeExpedition: ActiveExpedition? = null
 ) {
     val realmDefinition: RealmDefinition
         get() = RealmRegistry.fromMajorRealm(majorRealm)

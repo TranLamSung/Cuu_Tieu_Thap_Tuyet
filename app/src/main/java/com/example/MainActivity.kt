@@ -217,6 +217,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onEnhanceEquipment = viewModel::enhanceEquipment,
                                 onFuseEquipment = viewModel::fuseEquipment,
                                 onUseConsumable = viewModel::useConsumable,
+                                onUseConsumableBatch = viewModel::useConsumableBatch,
+                                onUseBoNguyenTaiTao = viewModel::useBoNguyenTaiTao,
                                 onUseFood = viewModel::useFood,
                                 onGoToEquipmentShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
@@ -233,7 +235,8 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onCookRecipe = viewModel::cookRecipe,
                                 onGoToMarket = viewModel::jumpToMarket,
                                 onBreakthroughClick = { viewModel.openBreakthroughDialog(true) },
-                                onUpgradeEstate = viewModel::upgradeEstate
+                                onUpgradeEstate = viewModel::upgradeEstate,
+                                onToggleAutoSustain = viewModel::setAutoSustainEnabled
                             )
 
                             BottomTab.FARM -> FarmScreen(
@@ -281,7 +284,9 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onBuyFertilizer = viewModel::buyFertilizer,
                                 onStartJob = viewModel::startVillageJob,
                                 onToggleAutoJob = viewModel::toggleAutoVillageJob,
-                                onEvolveProfession = viewModel::evolveVillageProfession
+                                onEvolveProfession = viewModel::evolveVillageProfession,
+                                onToggleAutoExam = viewModel::setAutoRepeatExam,
+                                onToggleAutoJobRepeat = viewModel::setAutoRepeatJob
                             )
                         }
                     }
@@ -345,8 +350,10 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
     if (showSettings) {
         SettingsDialog(
             isDarkMode = state.isDarkMode,
+            autoSustainEnabled = state.autoSustainEnabled,
             updateState = updateUiState,
             onSetDarkMode = viewModel::setDarkMode,
+            onSetAutoSustain = viewModel::setAutoSustainEnabled,
             onOpenChronicle = { viewModel.openChronicleDialog(true) },
             onCheckUpdateClick = viewModel::checkForAppUpdate,
             onOpenDebugPanel = { viewModel.openDebugDialog(true) },

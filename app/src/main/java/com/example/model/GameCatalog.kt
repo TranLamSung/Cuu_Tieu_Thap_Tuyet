@@ -29,7 +29,7 @@ object GameCatalog {
     const val DAYS_PER_YEAR: Int = DAYS_PER_MONTH * MONTHS_PER_YEAR // 360 ngày / năm
     const val STAMINA_MAX: Double = 100.0
     const val SATIETY_MAX: Double = 100.0
-    const val SATIETY_DECAY_PER_GAME_DAY: Double = 10.0     // Mặc định Phàm Trần: -10.0 Độ No / ngày game
+    const val SATIETY_DECAY_PER_GAME_DAY: Double = 4.0      // Mặc định Phàm Trần: -4.0 Độ No / ngày game
     const val SATIETY_SLOW_THRESHOLD: Double = 85.0         // Dưới 85% bắt đầu làm chậm mọi hoạt động
     const val SATIETY_LOW_SPEED_MULTIPLIER: Double = 0.75   // Giảm 25% tốc độ khi Độ No < 85% (> 0%)
     const val PHAM_TRAN_STAGE1_STAT_CAP: Double = 10.0      // Chặng 1 Phàm Nhân: rèn Ngũ Đại Căn Cốt tối đa 10.0
@@ -44,10 +44,21 @@ object GameCatalog {
     const val WATER_DURATION_SEC: Double = 120.0           // Tưới nước duy trì 120s cho mỗi ô Linh Điền
     const val WATER_GROW_SPEED_BONUS_PCT: Double = 25.0    // Ô được tưới tăng +25% tốc độ sinh trưởng
     const val WATER_STAMINA_COST: Double = 2.0
+    const val AUTO_SUSTAIN_SATIETY_THRESHOLD: Double = 30.0
+    const val AUTO_REST_RESUME_STAMINA: Double = 90.0
+    const val OFFLINE_AGE_SPEED_MULTIPLIER: Double = 0.15
+    const val OFFLINE_MIN_LIFESPAN_BUFFER_DAYS: Double = 360.0
+    const val MAX_OFFLINE_TUITION_DEBT_MONTHS: Int = 2
+    const val COOKING_SPEED_BUFF_DURATION_SEC: Double = 300.0
+    const val COOKING_SPEED_BUFF_MAX_SEC: Double = 600.0
+    const val EXPEDITION_DURATION_SEC: Double = 15.0
+    const val EXPEDITION_HEAL_HP_THRESHOLD: Double = 0.35
+    const val EXPEDITION_LOW_HP_STOP_THRESHOLD: Double = 0.15
+    const val EXPEDITION_RESUME_HP_THRESHOLD: Double = 0.80
 
     fun satietyDecayPerGameDay(majorRealm: MajorRealm): Double = when (majorRealm) {
-        MajorRealm.PHAM_TRAN -> 10.0
-        MajorRealm.MINH_KINH -> 9.0
+        MajorRealm.PHAM_TRAN -> 4.0
+        MajorRealm.MINH_KINH -> 4.5
         MajorRealm.AM_KINH -> 8.0
         MajorRealm.TONG_SU -> 6.0
         MajorRealm.DAI_TONG_SU -> 4.0
@@ -321,6 +332,84 @@ object GameCatalog {
             staminaRestore = 100.0,
             minEstateLevel = 3,
             description = "Mỹ thực thượng hạng tại Tiểu Viện, hồi gần đầy Độ No và cộng 495 tinh chất (5 Khí Huyết)."
+        ),
+        CookingRecipeDef(
+            id = "recipe_sam_ho_canh",
+            name = "Nhân Sâm Hổ Cốt Canh",
+            rarity = ItemRarity.NGU_PHAM,
+            ingredients = mapOf("crop_ginseng" to 2, "meat_ho_cot" to 1),
+            satietyRestore = 100.0,
+            nutritionEssenceGain = 0.0,
+            hpRestore = 450.0,
+            staminaRestore = 250.0,
+            minEstateLevel = 5,
+            description = "Canh đại bổ Ngũ Phẩm từ Nhân Sâm & Hổ Cốt, tăng Tu Vi trực tiếp (+35 Nội Kình) và +15% tốc độ tu luyện (300s).",
+            minRealm = MajorRealm.AM_KINH,
+            cultivationGainByResource = mapOf(
+                RealmResourceType.QI_BLOOD to 150.0,
+                RealmResourceType.INTERNAL_FORCE to 35.0,
+                RealmResourceType.TRANSFORM_FORCE to 12.0,
+                RealmResourceType.TRUE_QI to 6.0
+            ),
+            cultivationSpeedBuffPct = 15.0,
+            cultivationSpeedBuffDurationSec = COOKING_SPEED_BUFF_DURATION_SEC
+        ),
+        CookingRecipeDef(
+            id = "recipe_linh_chi_giao_thang",
+            name = "Linh Chi Giao Long Thang",
+            rarity = ItemRarity.LUC_PHAM,
+            ingredients = mapOf("crop_lingzhi" to 2, "meat_huyen_giao" to 1),
+            satietyRestore = 100.0,
+            nutritionEssenceGain = 0.0,
+            hpRestore = 1_200.0,
+            staminaRestore = 500.0,
+            minEstateLevel = 6,
+            description = "Linh thang Lục Phẩm từ Linh Chi & Huyền Giao, tăng +90 Nội Kình / +45 Hóa Kình & +25% tốc độ tu luyện (300s).",
+            minRealm = MajorRealm.TONG_SU,
+            cultivationGainByResource = mapOf(
+                RealmResourceType.INTERNAL_FORCE to 90.0,
+                RealmResourceType.TRANSFORM_FORCE to 45.0,
+                RealmResourceType.TRUE_QI to 18.0
+            ),
+            cultivationSpeedBuffPct = 25.0,
+            cultivationSpeedBuffDurationSec = COOKING_SPEED_BUFF_DURATION_SEC
+        ),
+        CookingRecipeDef(
+            id = "recipe_chu_qua_tuyet_lien",
+            name = "Chu Quả Tuyết Liên Đan Thiện",
+            rarity = ItemRarity.BAT_PHAM,
+            ingredients = mapOf("crop_chu_qua" to 2, "crop_snow_lotus" to 1, "meat_huyen_giao" to 1),
+            satietyRestore = 100.0,
+            nutritionEssenceGain = 0.0,
+            hpRestore = 3_000.0,
+            staminaRestore = 900.0,
+            minEstateLevel = 8,
+            description = "Đan thiện Bát Phẩm hầm Chu Quả & Tuyết Liên, tăng +160 Hóa Kình / +90 Chân Khí & +35% tốc độ tu luyện (300s).",
+            minRealm = MajorRealm.HAU_THIEN,
+            cultivationGainByResource = mapOf(
+                RealmResourceType.TRANSFORM_FORCE to 160.0,
+                RealmResourceType.TRUE_QI to 90.0
+            ),
+            cultivationSpeedBuffPct = 35.0,
+            cultivationSpeedBuffDurationSec = COOKING_SPEED_BUFF_DURATION_SEC
+        ),
+        CookingRecipeDef(
+            id = "recipe_cuu_tieu_ky_lan_yen",
+            name = "Cửu Tiêu Kỳ Lân Tiên Yến",
+            rarity = ItemRarity.CUU_PHAM,
+            ingredients = mapOf("crop_sky_fruit" to 2, "crop_snow_lotus" to 1, "meat_ky_lan" to 1),
+            satietyRestore = 100.0,
+            nutritionEssenceGain = 0.0,
+            hpRestore = 6_000.0,
+            staminaRestore = 1_500.0,
+            minEstateLevel = 9,
+            description = "Tiên yến Cửu Phẩm từ Cửu Tiêu Linh Quả & Thịt Kỳ Lân, tăng +380 Chân Khí & +50% tốc độ tu luyện (300s).",
+            minRealm = MajorRealm.TIEN_THIEN,
+            cultivationGainByResource = mapOf(
+                RealmResourceType.TRUE_QI to 380.0
+            ),
+            cultivationSpeedBuffPct = 50.0,
+            cultivationSpeedBuffDurationSec = COOKING_SPEED_BUFF_DURATION_SEC
         )
     )
 
@@ -382,7 +471,7 @@ object GameCatalog {
         LibraryFloorDef(6, "Tầng 6 • Đại Tông Sư Điện", "Bí tịch Lục Phẩm", MajorRealm.TONG_SU, requiredReputation = 450, allowedRarities = setOf(ItemRarity.LUC_PHAM), description = "Tuyệt học Lục Phẩm trấn giữ danh tiếng Tông Sư."),
         LibraryFloorDef(7, "Tầng 7 • Thiên Cương Hộ Thể", "Bí tịch Thất Phẩm", MajorRealm.DAI_TONG_SU, requiredReputation = 750, allowedRarities = setOf(ItemRarity.THAT_PHAM), description = "Công pháp tiến vào cảnh giới Hậu Thiên Chân Khí."),
         LibraryFloorDef(8, "Tầng 8 • Thái Cổ Huyền Đàn", "Bí tịch Bát Phẩm", MajorRealm.HAU_THIEN, requiredReputation = 1_100, allowedRarities = setOf(ItemRarity.BAT_PHAM), description = "Cổ kinh Bát Phẩm ít người chạm tới trong võ lâm."),
-        LibraryFloorDef(9, "Tầng 9 • Tiên Thiên Đạo Các", "Bí tịch Cửu Phẩm & Thập Tuyệt", MajorRealm.HAU_THIEN, minSubRealm = SubRealm.TRONG_9, requiredReputation = 1_600, allowedRarities = setOf(ItemRarity.CUU_PHAM, ItemRarity.THAP_TUYET), description = "Kỳ thư Cửu Phẩm & Thập Tuyệt đặt nền Tiên Thiên cực cảnh."),
+        LibraryFloorDef(9, "Tầng 9 • Tiên Thiên Đạo Các", "Bí tịch Cửu Phẩm", MajorRealm.HAU_THIEN, minSubRealm = SubRealm.TRONG_9, requiredReputation = 1_600, allowedRarities = setOf(ItemRarity.CUU_PHAM), description = "Kỳ thư Cửu Phẩm đặt nền Tiên Thiên cực cảnh."),
         LibraryFloorDef(10, "Tầng 10 • Cấm Địa Truyền Thừa", "Công pháp Tu Tiên Nhập Đạo", MajorRealm.TIEN_THIEN, minSubRealm = SubRealm.TRONG_9, requiredReputation = 2_400, allowedRarities = setOf(ItemRarity.THAP_TUYET), isForbiddenTuTienFloor = true, description = "Cấm địa tuyệt mật chỉ mở cho bậc Tiên Thiên Cửu Trọng / Thập Tuyệt tìm đường Tu Tiên.")
     )
 
@@ -1063,7 +1152,8 @@ object GameCatalog {
             baseCycleYield = 62.0,
             statBonus = StatBlock(lucDao = 68, thanPhap = 62, thePhach = 44, ngoTinh = 36),
             staminaRegenBonus = 0.55,
-            description = "Dẫn cửu thiên thần lôi tụ nơi đầu ngón tay, tuyệt kỹ Thập Tuyệt đỉnh cao Tiên Thiên."
+            description = "Dẫn cửu thiên thần lôi tụ nơi đầu ngón tay, tuyệt kỹ Thập Tuyệt đỉnh cao Tiên Thiên.",
+            libraryFloor = 10
         ),
         // ==================== BÍ THUẬT (1–10 PHẨM) ====================
         MartialArtDef(
@@ -1127,7 +1217,7 @@ object GameCatalog {
             hpRegenBonus = 0.85,
             staminaRegenBonus = 0.85,
             description = "Bí thuật tối thượng bậc Thập Tuyệt, dung hợp vạn pháp quy nhất.",
-            libraryFloor = 9
+            libraryFloor = 10
         ),
         // ==================== TẦNG 10 CẤM ĐỊA: CÔNG PHÁP TU TIÊN NHẬP ĐẠO ====================
         MartialArtDef(
@@ -1189,7 +1279,8 @@ object GameCatalog {
             statBonus = StatBlock(lucDao = 2, thePhach = 2, canCo = 2),
             cultivationSpeedBonusPct = 10.0,
             maxHpBonusPct = 10.0,
-            effectSummary = "+10% Tốc độ vận công • +10% Sinh lực tối đa • +2 SM, TC, TT"
+            totalStatsBonusPct = 5.0,
+            effectSummary = "+5% Tổng 5 chỉ số • +10% Tốc độ vận công • +10% Sinh lực tối đa • +2 SM, TC, TT"
         ),
         MartialSetDef(
             id = "set_tho_nap_co",
@@ -1199,7 +1290,8 @@ object GameCatalog {
             hpRegenBonus = 0.05,
             cultivationSpeedBonusPct = 10.0,
             maxStaminaBonusPct = 8.0,
-            effectSummary = "+10% Tốc độ vận công • +8% Thể lực tối đa • Hồi Sinh Lực +0.05/s • +3 SM/TT, +4 TC"
+            totalStatsBonusPct = 6.0,
+            effectSummary = "+6% Tổng 5 chỉ số • +10% Tốc độ vận công • +8% Thể lực tối đa • Hồi Sinh Lực +0.05/s • +3 SM/TT, +4 TC"
         ),
         MartialSetDef(
             id = "set_khai_son_pham",
@@ -1209,7 +1301,8 @@ object GameCatalog {
             hpRegenBonus = 0.08,
             cultivationSpeedBonusPct = 12.0,
             maxHpBonusPct = 10.0,
-            effectSummary = "+12% Tốc độ vận công • +10% Sinh lực tối đa • Hồi Sinh Lực +0.08/s • +6 SM & TC, +4 TP"
+            totalStatsBonusPct = 8.0,
+            effectSummary = "+8% Tổng 5 chỉ số • +12% Tốc độ vận công • +10% Sinh lực tối đa • Hồi Sinh Lực +0.08/s • +6 SM & TC, +4 TP"
         ),
         MartialSetDef(
             id = "set_thanh_van",
@@ -1219,7 +1312,8 @@ object GameCatalog {
             staminaRegenBonus = 0.12,
             cultivationSpeedBonusPct = 14.0,
             maxStaminaBonusPct = 12.0,
-            effectSummary = "+14% Tốc độ vận công • +12% Thể lực tối đa • Hồi Thể Lực +0.12/s • +6 TC, +5 TT & NT"
+            totalStatsBonusPct = 11.0,
+            effectSummary = "+11% Tổng 5 chỉ số • +14% Tốc độ vận công • +12% Thể lực tối đa • Hồi Thể Lực +0.12/s • +6 TC, +5 TT & NT"
         ),
         MartialSetDef(
             id = "set_liet_hoa_hoang",
@@ -1229,7 +1323,8 @@ object GameCatalog {
             hpRegenBonus = 0.12,
             cultivationSpeedBonusPct = 15.0,
             maxHpBonusPct = 14.0,
-            effectSummary = "+15% Tốc độ vận công • +14% Sinh lực tối đa • Hồi Sinh Lực +0.12/s • +10 SM, +8 TC & TP"
+            totalStatsBonusPct = 14.0,
+            effectSummary = "+14% Tổng 5 chỉ số • +15% Tốc độ vận công • +14% Sinh lực tối đa • Hồi Sinh Lực +0.12/s • +10 SM, +8 TC & TP"
         ),
         MartialSetDef(
             id = "set_bich_hai",
@@ -1239,7 +1334,8 @@ object GameCatalog {
             hpRegenBonus = 0.15,
             cultivationSpeedBonusPct = 16.0,
             maxHpBonusPct = 15.0,
-            effectSummary = "+16% Tốc độ vận công • +15% Sinh lực tối đa • Hồi Sinh Lực +0.15/s • +10 TP & TT, +8 NT"
+            totalStatsBonusPct = 17.0,
+            effectSummary = "+17% Tổng 5 chỉ số • +16% Tốc độ vận công • +15% Sinh lực tối đa • Hồi Sinh Lực +0.15/s • +10 TP & TT, +8 NT"
         ),
         MartialSetDef(
             id = "set_tu_ha_huyen",
@@ -1250,7 +1346,8 @@ object GameCatalog {
             staminaRegenBonus = 0.22,
             cultivationSpeedBonusPct = 18.0,
             maxStaminaBonusPct = 16.0,
-            effectSummary = "+18% Tốc độ vận công • +16% Thể lực tối đa • Hồi Sinh/Thể Lực +0.22/s • +14 SM/TC, +16 TT"
+            totalStatsBonusPct = 21.0,
+            effectSummary = "+21% Tổng 5 chỉ số • +18% Tốc độ vận công • +16% Thể lực tối đa • Hồi Sinh/Thể Lực +0.22/s • +14 SM/TC, +16 TT"
         ),
         MartialSetDef(
             id = "set_thai_cuc",
@@ -1261,7 +1358,8 @@ object GameCatalog {
             staminaRegenBonus = 0.30,
             cultivationSpeedBonusPct = 20.0,
             maxHpBonusPct = 20.0,
-            effectSummary = "+20% Tốc độ vận công • +20% Sinh lực tối đa • Hồi Sinh/Thể Lực +0.30/s • +18 SM & TC, +14 NT"
+            totalStatsBonusPct = 25.0,
+            effectSummary = "+25% Tổng 5 chỉ số • +20% Tốc độ vận công • +20% Sinh lực tối đa • Hồi Sinh/Thể Lực +0.30/s • +18 SM & TC, +14 NT"
         ),
         MartialSetDef(
             id = "set_thien_cuong_long",
@@ -1272,7 +1370,8 @@ object GameCatalog {
             staminaRegenBonus = 0.45,
             cultivationSpeedBonusPct = 24.0,
             maxHpBonusPct = 22.0,
-            effectSummary = "+24% Tốc độ vận công • +22% Sinh lực tối đa • Hồi Sinh/Thể Lực +0.45/s • +26 SM/TC/TT"
+            totalStatsBonusPct = 30.0,
+            effectSummary = "+30% Tổng 5 chỉ số • +24% Tốc độ vận công • +22% Sinh lực tối đa • Hồi Sinh/Thể Lực +0.45/s • +26 SM/TC/TT"
         ),
         MartialSetDef(
             id = "set_cuu_tieu",
@@ -1284,7 +1383,8 @@ object GameCatalog {
             cultivationSpeedBonusPct = 30.0,
             maxHpBonusPct = 28.0,
             maxStaminaBonusPct = 24.0,
-            effectSummary = "+30% Tốc độ vận công • +28% Sinh lực • +24% Thể lực • +36 Ngũ Đại Căn Cốt"
+            totalStatsBonusPct = 35.0,
+            effectSummary = "+35% Tổng 5 chỉ số • +30% Tốc độ vận công • +28% Sinh lực • +24% Thể lực • +36 Ngũ Đại Căn Cốt"
         )
     )
 
@@ -1456,7 +1556,8 @@ object GameCatalog {
             rarity = ItemRarity.NHI_PHAM,
             priceCopper = 3_200L,
             statTemperAll = 1.0,
-            description = "Tăng +1.0 vĩnh viễn Ngũ Đại Căn Cốt (không vượt trần cảnh giới hiện tại).",
+            statTemperCapPct = 1.5,
+            description = "Tăng +1.5% statCap vĩnh viễn Ngũ Đại Căn Cốt (không vượt trần cảnh giới hiện tại).",
             minRealm = MajorRealm.PHAM_TRAN
         ),
         ConsumableDef(
@@ -1465,8 +1566,10 @@ object GameCatalog {
             rarity = ItemRarity.NGU_PHAM,
             priceCopper = 18_000L,
             statTemperAll = 3.0,
+            statTemperCapPct = 3.0,
+            boNguyenQiRestore = 30.0,
             hpRestore = 200.0,
-            description = "Tẩy tủy phạt mao, tăng +3.0 vĩnh viễn toàn bộ 5 chỉ số căn cốt.",
+            description = "Tẩy tủy phạt mao, tăng +3.0% statCap vĩnh viễn 5 chỉ số; hỗ trợ Bổ Nguyên Tái Tạo (+30 Khí Huyết nén).",
             minRealm = MajorRealm.AM_KINH
         ),
         ConsumableDef(
@@ -1475,9 +1578,11 @@ object GameCatalog {
             rarity = ItemRarity.LUC_PHAM,
             priceCopper = 75_000L,
             statTemperAll = 6.0,
+            statTemperCapPct = 5.0,
+            boNguyenQiRestore = 60.0,
             hpRestore = 600.0,
             staminaRestore = 250.0,
-            description = "Linh đan Lục Phẩm tăng +6.0 vĩnh viễn Ngũ Đại Căn Cốt.",
+            description = "Linh đan Lục Phẩm tăng +5.0% statCap vĩnh viễn 5 chỉ số; hỗ trợ Bổ Nguyên Tái Tạo (+60 Khí Huyết nén).",
             minRealm = MajorRealm.DAI_TONG_SU
         ),
         ConsumableDef(
@@ -1486,9 +1591,11 @@ object GameCatalog {
             rarity = ItemRarity.CUU_PHAM,
             priceCopper = 240_000L,
             statTemperAll = 12.0,
+            statTemperCapPct = 8.0,
+            boNguyenQiRestore = 120.0,
             hpRestore = 1_500.0,
             staminaRestore = 500.0,
-            description = "Thần đan Tiên Thiên tăng +12.0 vĩnh viễn Ngũ Đại Căn Cốt.",
+            description = "Thần đan Tiên Thiên tăng +8.0% statCap vĩnh viễn 5 chỉ số; hỗ trợ Bổ Nguyên Tái Tạo (+120 Khí Huyết nén).",
             minRealm = MajorRealm.HAU_THIEN
         ),
         ConsumableDef(
@@ -1752,27 +1859,31 @@ object GameCatalog {
                 EquipmentSetTier(
                     requiredCount = 2,
                     statBonus = StatBlock(lucDao = 9, thePhach = 9),
-                    description = "+9 Lực Đạo, +9 Thể Phách"
+                    statCapBonusPct = 0.5,
+                    description = "+9 Lực Đạo, +9 Thể Phách, +0.5% statCap 5 chỉ số"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
                     maxHpBonus = 200.0,
                     hpRegenBonus = 0.16,
-                    description = "+200 Sinh Lực tối đa, +0.16/s Hồi Sinh Lực"
+                    statCapBonusPct = 0.5,
+                    description = "+200 Sinh Lực tối đa, +0.16/s Hồi Sinh Lực, +0.5% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
                     statBonus = StatBlock(lucDao = 13, thePhach = 13, thanPhap = 13, canCo = 13, ngoTinh = 13),
                     maxStaminaBonus = 110.0,
                     staminaRegenBonus = 0.20,
-                    description = "+13 Ngũ Đại Căn Cốt, +110 Thể Lực, +0.20/s Hồi Thể Lực"
+                    statCapBonusPct = 1.0,
+                    description = "+13 Ngũ Đại Căn Cốt, +110 Thể Lực, +0.20/s Hồi TL, +1.0% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 7,
                     statBonus = StatBlock(lucDao = 10, thePhach = 10, thanPhap = 10, canCo = 10, ngoTinh = 10),
                     maxHpBonus = 180.0,
                     hpRegenBonus = 0.14,
-                    description = "Đủ 7 món: +10 Ngũ Đại Căn Cốt, +180 Sinh Lực, +0.14/s Hồi Sinh Lực"
+                    statCapBonusPct = 1.0,
+                    description = "Đủ 7 món: +10 Ngũ Đại Căn Cốt, +180 Sinh Lực, +0.14/s Hồi SL, +1.0% statCap"
                 )
             )
         ),
@@ -1784,27 +1895,31 @@ object GameCatalog {
                 EquipmentSetTier(
                     requiredCount = 2,
                     statBonus = StatBlock(thanPhap = 10, canCo = 10),
-                    description = "+10 Thân Pháp, +10 Căn Cơ"
+                    statCapBonusPct = 0.8,
+                    description = "+10 Thân Pháp, +10 Căn Cơ, +0.8% statCap 5 chỉ số"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
                     maxHpBonus = 260.0,
                     hpRegenBonus = 0.22,
-                    description = "+260 Sinh Lực tối đa, +0.22/s Hồi Sinh Lực"
+                    statCapBonusPct = 0.8,
+                    description = "+260 Sinh Lực tối đa, +0.22/s Hồi Sinh Lực, +0.8% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
                     statBonus = StatBlock(lucDao = 16, thePhach = 16, thanPhap = 16, canCo = 16, ngoTinh = 16),
                     maxStaminaBonus = 140.0,
                     staminaRegenBonus = 0.26,
-                    description = "+16 Ngũ Đại Căn Cốt, +140 Thể Lực, +0.26/s Hồi Thể Lực"
+                    statCapBonusPct = 1.2,
+                    description = "+16 Ngũ Đại Căn Cốt, +140 Thể Lực, +0.26/s Hồi TL, +1.2% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 7,
                     statBonus = StatBlock(lucDao = 12, thePhach = 12, thanPhap = 12, canCo = 12, ngoTinh = 12),
                     maxHpBonus = 220.0,
                     hpRegenBonus = 0.18,
-                    description = "Đủ 7 món: +12 Ngũ Đại Căn Cốt, +220 Sinh Lực, +0.18/s Hồi Sinh Lực"
+                    statCapBonusPct = 1.2,
+                    description = "Đủ 7 món: +12 Ngũ Đại Căn Cốt, +220 Sinh Lực, +0.18/s Hồi SL, +1.2% statCap"
                 )
             )
         ),
@@ -1816,27 +1931,31 @@ object GameCatalog {
                 EquipmentSetTier(
                     requiredCount = 2,
                     statBonus = StatBlock(canCo = 15, ngoTinh = 15),
-                    description = "+15 Căn Cơ, +15 Ngộ Tính"
+                    statCapBonusPct = 1.0,
+                    description = "+15 Căn Cơ, +15 Ngộ Tính, +1.0% statCap 5 chỉ số"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
                     maxHpBonus = 450.0,
                     hpRegenBonus = 0.35,
-                    description = "+450 Sinh Lực tối đa, +0.35/s Hồi Sinh Lực"
+                    statCapBonusPct = 1.0,
+                    description = "+450 Sinh Lực tối đa, +0.35/s Hồi Sinh Lực, +1.0% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
                     statBonus = StatBlock(lucDao = 22, thePhach = 22, thanPhap = 22, canCo = 22, ngoTinh = 22),
                     maxStaminaBonus = 200.0,
                     staminaRegenBonus = 0.40,
-                    description = "+22 Ngũ Đại Căn Cốt, +200 Thể Lực, +0.40/s Hồi Thể Lực"
+                    statCapBonusPct = 1.5,
+                    description = "+22 Ngũ Đại Căn Cốt, +200 Thể Lực, +0.40/s Hồi TL, +1.5% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 7,
                     statBonus = StatBlock(lucDao = 16, thePhach = 16, thanPhap = 16, canCo = 16, ngoTinh = 16),
                     maxHpBonus = 360.0,
                     staminaRegenBonus = 0.25,
-                    description = "Đủ 7 món: +16 Ngũ Đại Căn Cốt, +360 Sinh Lực, +0.25/s Hồi Thể Lực"
+                    statCapBonusPct = 2.0,
+                    description = "Đủ 7 món: +16 Ngũ Đại Căn Cốt, +360 Sinh Lực, +0.25/s Hồi TL, +2.0% statCap"
                 )
             )
         ),
@@ -1848,27 +1967,31 @@ object GameCatalog {
                 EquipmentSetTier(
                     requiredCount = 2,
                     statBonus = StatBlock(lucDao = 20, thePhach = 20),
-                    description = "+20 Lực Đạo, +20 Thể Phách"
+                    statCapBonusPct = 1.2,
+                    description = "+20 Lực Đạo, +20 Thể Phách, +1.2% statCap 5 chỉ số"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
                     maxHpBonus = 680.0,
                     hpRegenBonus = 0.48,
-                    description = "+680 Sinh Lực tối đa, +0.48/s Hồi Sinh Lực"
+                    statCapBonusPct = 1.3,
+                    description = "+680 Sinh Lực tối đa, +0.48/s Hồi Sinh Lực, +1.3% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
                     statBonus = StatBlock(lucDao = 28, thePhach = 28, thanPhap = 28, canCo = 28, ngoTinh = 28),
                     maxStaminaBonus = 280.0,
                     staminaRegenBonus = 0.52,
-                    description = "+28 Ngũ Đại Căn Cốt, +280 Thể Lực, +0.52/s Hồi Thể Lực"
+                    statCapBonusPct = 2.0,
+                    description = "+28 Ngũ Đại Căn Cốt, +280 Thể Lực, +0.52/s Hồi TL, +2.0% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 7,
                     statBonus = StatBlock(lucDao = 22, thePhach = 22, thanPhap = 22, canCo = 22, ngoTinh = 22),
                     maxHpBonus = 520.0,
                     hpRegenBonus = 0.35,
-                    description = "Đủ 7 món: +22 Ngũ Đại Căn Cốt, +520 Sinh Lực, +0.35/s Hồi Sinh Lực"
+                    statCapBonusPct = 2.5,
+                    description = "Đủ 7 món: +22 Ngũ Đại Căn Cốt, +520 Sinh Lực, +0.35/s Hồi SL, +2.5% statCap"
                 )
             )
         ),
@@ -1880,20 +2003,23 @@ object GameCatalog {
                 EquipmentSetTier(
                     requiredCount = 2,
                     statBonus = StatBlock(canCo = 26, ngoTinh = 26),
-                    description = "+26 Căn Cơ, +26 Ngộ Tính"
+                    statCapBonusPct = 1.5,
+                    description = "+26 Căn Cơ, +26 Ngộ Tính, +1.5% statCap 5 chỉ số"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
                     maxHpBonus = 1_050.0,
                     hpRegenBonus = 0.65,
-                    description = "+1050 Sinh Lực tối đa, +0.65/s Hồi Sinh Lực"
+                    statCapBonusPct = 2.0,
+                    description = "+1050 Sinh Lực tối đa, +0.65/s Hồi Sinh Lực, +2.0% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
                     statBonus = StatBlock(lucDao = 36, thePhach = 36, thanPhap = 36, canCo = 36, ngoTinh = 36),
                     maxStaminaBonus = 360.0,
                     staminaRegenBonus = 0.68,
-                    description = "+36 Ngũ Đại Căn Cốt, +360 Thể Lực, +0.68/s Hồi Thể Lực"
+                    statCapBonusPct = 2.5,
+                    description = "+36 Ngũ Đại Căn Cốt, +360 Thể Lực, +0.68/s Hồi TL, +2.5% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 7,
@@ -1901,7 +2027,8 @@ object GameCatalog {
                     maxHpBonus = 850.0,
                     hpRegenBonus = 0.45,
                     staminaRegenBonus = 0.45,
-                    description = "Đủ 7 món: +28 Ngũ Đại Căn Cốt, +850 Sinh Lực, +0.45/s Hồi Sinh/Thể Lực"
+                    statCapBonusPct = 3.5,
+                    description = "Đủ 7 món: +28 Ngũ Đại Căn Cốt, +850 Sinh Lực, +0.45/s Hồi SL/TL, +3.5% statCap"
                 )
             )
         ),
@@ -1913,20 +2040,23 @@ object GameCatalog {
                 EquipmentSetTier(
                     requiredCount = 2,
                     statBonus = StatBlock(lucDao = 34, canCo = 34),
-                    description = "+34 Lực Đạo, +34 Căn Cơ"
+                    statCapBonusPct = 2.0,
+                    description = "+34 Lực Đạo, +34 Căn Cơ, +2.0% statCap 5 chỉ số"
                 ),
                 EquipmentSetTier(
                     requiredCount = 4,
                     maxHpBonus = 1_600.0,
                     hpRegenBonus = 0.85,
-                    description = "+1600 Sinh Lực tối đa, +0.85/s Hồi Sinh Lực"
+                    statCapBonusPct = 2.5,
+                    description = "+1600 Sinh Lực tối đa, +0.85/s Hồi Sinh Lực, +2.5% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 6,
                     statBonus = StatBlock(lucDao = 48, thePhach = 48, thanPhap = 48, canCo = 48, ngoTinh = 48),
                     maxStaminaBonus = 500.0,
                     staminaRegenBonus = 0.90,
-                    description = "+48 Ngũ Đại Căn Cốt, +500 Thể Lực, +0.90/s Hồi Thể Lực"
+                    statCapBonusPct = 3.0,
+                    description = "+48 Ngũ Đại Căn Cốt, +500 Thể Lực, +0.90/s Hồi TL, +3.0% statCap"
                 ),
                 EquipmentSetTier(
                     requiredCount = 7,
@@ -1935,7 +2065,8 @@ object GameCatalog {
                     maxStaminaBonus = 360.0,
                     hpRegenBonus = 0.70,
                     staminaRegenBonus = 0.70,
-                    description = "Đủ 7 món Thần Trang: +40 Ngũ Đại Căn Cốt, +1400 Sinh Lực, +360 Thể Lực"
+                    statCapBonusPct = 4.5,
+                    description = "Đủ 7 món Thần Trang: +40 Ngũ Đại Căn Cốt, +1400 SL, +360 TL, +4.5% statCap"
                 )
             )
         )
@@ -3153,7 +3284,8 @@ object GameCatalog {
                 canCo = 2,
                 ngoTinh = 2
             ),
-            restoreFullVitals = true
+            restoreFullVitals = true,
+            boNguyenQiRestore = 150.0
         ),
         // Đặc biệt: Tiên Thảo Tu Tiên (chỉ trồng được trên Đại Linh Nhãn sau Cửu Điền Quy Nhất)
         SeedDef(
@@ -3179,7 +3311,8 @@ object GameCatalog {
                 ngoTinh = 5
             ),
             restoreFullVitals = true,
-            isImmortalHerb = true
+            isImmortalHerb = true,
+            boNguyenQiRestore = 300.0
         )
     )
 
@@ -3280,7 +3413,7 @@ object GameCatalog {
             id = "biz_guild",
             name = "Cửu Tiêu Long Môn Tiêu Cục",
             priceCopper = 2_800_000L, // 2 Vàng 800 Bạc
-            incomePerMinuteCopper = 600_000L, // 10 Bạc/s
+            incomePerMinuteCopper = 4_800_000L, // 80 Bạc/s (8x)
             description = "Cấp 5/10: Thương hội hộ tiêu liên tỉnh, sinh tài không ngừng.",
             minRealm = MajorRealm.AM_KINH,
             tier = 5
@@ -3289,7 +3422,7 @@ object GameCatalog {
             id = "biz_jade_mine",
             name = "Bích Ngọc Khoáng Mạch",
             priceCopper = 20_000_000L, // 20 Vàng
-            incomePerMinuteCopper = 4_800_000L, // 80 Bạc/s
+            incomePerMinuteCopper = 48_000_000L, // 800 Bạc/s (10x)
             description = "Cấp 6/10: Khai thác linh ngọc & tinh thiết khoáng trong sơn mạch.",
             minRealm = MajorRealm.TONG_SU,
             tier = 6
@@ -3298,7 +3431,7 @@ object GameCatalog {
             id = "biz_treasure_pavilion",
             name = "Tụ Bảo Hoàng Các",
             priceCopper = 110_000_000L, // 110 Vàng
-            incomePerMinuteCopper = 30_000_000L, // 500 Bạc/s
+            incomePerMinuteCopper = 360_000_000L, // 6 Vàng/s (12x)
             description = "Cấp 7/10: Đấu giá thần binh và bảo vật giang hồ quy mô liên châu.",
             minRealm = MajorRealm.DAI_TONG_SU,
             tier = 7
@@ -3307,7 +3440,7 @@ object GameCatalog {
             id = "biz_sky_bank",
             name = "Cửu Tiêu Thông Bảo Tiền Trang",
             priceCopper = 550_000_000L, // 550 Vàng
-            incomePerMinuteCopper = 180_000_000L, // 3 Vàng/s
+            incomePerMinuteCopper = 2_160_000_000L, // 36 Vàng/s (12x)
             description = "Cấp 8/10: Tổng hành dinh tiền trang lưu thông ngân phiếu khắp thiên hạ.",
             minRealm = MajorRealm.HAU_THIEN,
             tier = 8
@@ -3316,7 +3449,7 @@ object GameCatalog {
             id = "biz_immortal_auction",
             name = "Tiên Thiên Đấu Giá Hội",
             priceCopper = 2_400_000_000L, // 2.400 Vàng
-            incomePerMinuteCopper = 1_200_000_000L, // 20 Vàng/s
+            incomePerMinuteCopper = 18_000_000_000L, // 300 Vàng/s (15x)
             description = "Cấp 9/10: Hội đấu giá bí tịch Thiên Phẩm và thần binh thượng cổ.",
             minRealm = MajorRealm.TIEN_THIEN,
             tier = 9
@@ -3325,7 +3458,7 @@ object GameCatalog {
             id = "biz_cuu_tieu_thuong_minh",
             name = "Cửu Tiêu Thương Minh Tổng Bộ",
             priceCopper = 12_000_000_000L, // 12.000 Vàng
-            incomePerMinuteCopper = 12_000_000_000L, // 200 Vàng/s (Cấp 10 -> 2.000 Vàng/s)
+            incomePerMinuteCopper = 180_000_000_000L, // 3.000 Vàng/s (15x)
             description = "Cấp 10/10: Đỉnh cao thương hội Cửu Tiêu, cung ứng ngân lượng khổng lồ cho Đài Treo Thập Tuyệt.",
             minRealm = MajorRealm.TIEN_THIEN,
             tier = 10
@@ -3402,7 +3535,168 @@ object GameCatalog {
 
     fun monthlyTuitionCost(realm: MajorRealm): Long = SECT_MONTHLY_TUITION_BASE
 
+    // ==================== 7 KHU VỰC LỊCH LUYỆN & THÍ LUYỆN (TƯƠNG ỨNG 7 ĐẠI CẢNH GIỚI) ====================
+    val expeditionAreas: List<ExpeditionAreaDef> = listOf(
+        ExpeditionAreaDef(
+            id = "exp_thanh_khe",
+            name = "Thanh Khê Ngoại Sơn",
+            minRealm = MajorRealm.PHAM_TRAN,
+            staminaCost = 5.0,
+            enemyName = "Hắc Sơn Dã Lang",
+            enemyHp = 120.0,
+            enemyAtk = 18.0,
+            enemyDef = 8.0,
+            enemySpd = 8.0,
+            enemyAntiCrit = 3.0,
+            enemyNgoTinh = 2.0,
+            reputationReward = 2,
+            drops = listOf(
+                ExpeditionDropDef("mat_khoang_tho", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
+                ExpeditionDropDef("mat_phoi_pham", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 1, dropChance = 0.25),
+                ExpeditionDropDef("ing_thit_thu", ExpeditionDropKind.RAW_INGREDIENT, minQty = 1, maxQty = 1, dropChance = 0.60),
+                ExpeditionDropDef("pill_kim_sang", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.35)
+            ),
+            description = "Vùng núi ngoại vi Thanh Khê Thôn, thích hợp võ giả Phàm Trần săn thú rèn thực chiến và tìm Huyền Thiết Khoáng Thô."
+        ),
+        ExpeditionAreaDef(
+            id = "exp_hac_phong",
+            name = "Hắc Phong Hạp Cốc",
+            minRealm = MajorRealm.MINH_KINH,
+            staminaCost = 8.0,
+            enemyName = "Bạch Ngạch Hổ Yêu",
+            enemyHp = 420.0,
+            enemyAtk = 65.0,
+            enemyDef = 32.0,
+            enemySpd = 28.0,
+            enemyAntiCrit = 12.0,
+            enemyNgoTinh = 10.0,
+            reputationReward = 5,
+            drops = listOf(
+                ExpeditionDropDef("mat_khoang_tho", ExpeditionDropKind.MATERIAL, minQty = 2, maxQty = 3, dropChance = 1.0),
+                ExpeditionDropDef("mat_phoi_pham", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 1, dropChance = 0.45),
+                ExpeditionDropDef("meat_ho_cot", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.40),
+                ExpeditionDropDef("pill_tieu_hoan_dan", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.30),
+                ExpeditionDropDef("pill_tu_kinh", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.20)
+            ),
+            description = "Hạp cốc gió đen cuồn cuộn, nơi hổ cốt hung mãnh ẩn cư, rơi nhiều Thịt Hổ Cốt Quý & Tụ Kình Đan."
+        ),
+        ExpeditionAreaDef(
+            id = "exp_u_minh",
+            name = "U Minh Cổ Lâm",
+            minRealm = MajorRealm.AM_KINH,
+            staminaCost = 10.0,
+            enemyName = "U Đàm Độc Giao",
+            enemyHp = 2_800.0,
+            enemyAtk = 1_200.0,
+            enemyDef = 680.0,
+            enemySpd = 520.0,
+            enemyAntiCrit = 260.0,
+            enemyNgoTinh = 200.0,
+            reputationReward = 10,
+            drops = listOf(
+                ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
+                ExpeditionDropDef("mat_phoi_pham", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 1, dropChance = 0.55),
+                ExpeditionDropDef("meat_huyen_giao", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.35),
+                ExpeditionDropDef("pill_ngung_am_pha_canh", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.15)
+            ),
+            description = "Rừng cổ sương mù quanh năm, cung cấp Bách Luyện Tinh Thiết Khoáng & Thịt Huyền Giao Long."
+        ),
+        ExpeditionAreaDef(
+            id = "exp_van_kiem",
+            name = "Vạn Kiếm Tàn Tích",
+            minRealm = MajorRealm.TONG_SU,
+            staminaCost = 12.0,
+            enemyName = "Kiếm Mộ Khôi Lỗi",
+            enemyHp = 35_000.0,
+            enemyAtk = 38_000.0,
+            enemyDef = 22_000.0,
+            enemySpd = 16_000.0,
+            enemyAntiCrit = 8_500.0,
+            enemyNgoTinh = 6_500.0,
+            reputationReward = 18,
+            drops = listOf(
+                ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 2, maxQty = 3, dropChance = 1.0),
+                ExpeditionDropDef("mat_linh_phoi", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 1, dropChance = 0.45),
+                ExpeditionDropDef("meat_huyen_giao", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.50),
+                ExpeditionDropDef("pill_dai_hoan_dan", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.35),
+                ExpeditionDropDef("pill_hoa_kinh", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.20)
+            ),
+            description = "Phế tích cổ kiếm chứa dày đặc kiếm ý, nơi rèn Tông Sư Linh Phôi & Ngọc Lộ Hóa Kình Đan."
+        ),
+        ExpeditionAreaDef(
+            id = "exp_huyen_bang",
+            name = "Huyền Băng Thánh Sơn",
+            minRealm = MajorRealm.DAI_TONG_SU,
+            staminaCost = 15.0,
+            enemyName = "Băng Nguyên Linh Viên",
+            enemyHp = 420_000.0,
+            enemyAtk = 1_250_000.0,
+            enemyDef = 750_000.0,
+            enemySpd = 540_000.0,
+            enemyAntiCrit = 280_000.0,
+            enemyNgoTinh = 220_000.0,
+            reputationReward = 30,
+            drops = listOf(
+                ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 3, maxQty = 4, dropChance = 1.0),
+                ExpeditionDropDef("mat_linh_phoi", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 1, dropChance = 0.65),
+                ExpeditionDropDef("meat_ky_lan", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.30),
+                ExpeditionDropDef("pill_tong_su_pha_canh", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.15),
+                ExpeditionDropDef("pill_thien_dia_tay_tuy", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.08)
+            ),
+            description = "Đỉnh tuyết vạn năm hàn khí thấu xương, thí luyện Đại Tông Sư săn Long Hổ Phá Cảnh Đan & Thiên Địa Tẩy Tủy Đan."
+        ),
+        ExpeditionAreaDef(
+            id = "exp_thai_hu",
+            name = "Thái Hư Cổ Chiến Trường",
+            minRealm = MajorRealm.HAU_THIEN,
+            staminaCost = 18.0,
+            enemyName = "Thái Hư Chiến Hồn",
+            enemyHp = 6_500_000.0,
+            enemyAtk = 42_000_000.0,
+            enemyDef = 25_000_000.0,
+            enemySpd = 18_000_000.0,
+            enemyAntiCrit = 9_500_000.0,
+            enemyNgoTinh = 7_500_000.0,
+            reputationReward = 50,
+            drops = listOf(
+                ExpeditionDropDef("mat_tu_kim_khoang", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
+                ExpeditionDropDef("mat_tien_phoi", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 1, dropChance = 0.40),
+                ExpeditionDropDef("meat_ky_lan", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.50),
+                ExpeditionDropDef("pill_sinh_sinh_tao_hoa", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.35),
+                ExpeditionDropDef("pill_chan_khi", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.20)
+            ),
+            description = "Chiến trường thượng cổ rạn nứt không gian, rơi Tử Kim Linh Khoáng, Hậu Thiên Tiên Phôi & Cửu Chuyển Chân Khí Đan."
+        ),
+        ExpeditionAreaDef(
+            id = "exp_cuu_tieu",
+            name = "Cửu Tiêu Thần Khư",
+            minRealm = MajorRealm.TIEN_THIEN,
+            staminaCost = 22.0,
+            enemyName = "Cửu Tiêu Thần Thú",
+            enemyHp = 120_000_000.0,
+            enemyAtk = 1_400_000_000.0,
+            enemyDef = 850_000_000.0,
+            enemySpd = 600_000_000.0,
+            enemyAntiCrit = 320_000_000.0,
+            enemyNgoTinh = 250_000_000.0,
+            reputationReward = 90,
+            drops = listOf(
+                ExpeditionDropDef("mat_thap_tuyet_than_thach", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
+                ExpeditionDropDef("mat_thap_tuyet_phoi", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 1, dropChance = 0.35),
+                ExpeditionDropDef("meat_ky_lan", ExpeditionDropKind.CONSUMABLE, minQty = 2, maxQty = 2, dropChance = 0.60),
+                ExpeditionDropDef("pill_thai_at_chan_khi", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.18),
+                ExpeditionDropDef("pill_cuu_tieu_can_cot", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.12)
+            ),
+            description = "Di tích đỉnh cao Cửu Tiêu, nơi bậc Tiên Thiên đoạt Thập Tuyệt Thần Thạch, Thập Tuyệt Nguyên Phôi & Thái Ất Quy Chân Đan."
+        )
+    )
+
     fun cookingIngredientById(id: String): CookingIngredientDef? = cookingIngredients.find { it.id == id }
+    fun cookingIngredientDisplayName(id: String): String =
+        cookingIngredientById(id)?.name
+            ?: seedByCropId(id)?.cropName
+            ?: consumableById(id)?.name
+            ?: id
     fun cookingRecipeById(id: String): CookingRecipeDef? = cookingRecipes.find { it.id == id }
     fun fertilizerById(id: String): FertilizerDef? = fertilizers.find { it.id == id }
     fun libraryFloorDef(floor: Int): LibraryFloorDef =
@@ -3413,4 +3707,5 @@ object GameCatalog {
         sectPatronStipends.find { it.mode == mode }
     fun thapTuyetRequirementFor(majorRealm: MajorRealm): ThapTuyetRequirementDef? =
         thapTuyetRequirements.find { it.majorRealm == majorRealm }
+    fun expeditionAreaById(id: String): ExpeditionAreaDef? = expeditionAreas.find { it.id == id }
 }

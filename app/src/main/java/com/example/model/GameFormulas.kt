@@ -1,6 +1,7 @@
 package com.example.model
 
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
@@ -91,10 +92,10 @@ object GameFormulas {
             1 -> 1.0
             2 -> 35.0
             3 -> 1_200.0
-            4 -> 40_000.0
-            5 -> 1_500_000.0
-            6 -> 50_000_000.0
-            else -> 1_800_000_000.0
+            4 -> 25_000.0
+            5 -> 300_000.0
+            6 -> 4_000_000.0
+            else -> 50_000_000.0
         }
         val levelMult = when (safeLevel) {
             1 -> 1.0
@@ -768,6 +769,7 @@ object GameFormulas {
         var speedPct = 0.0
         var maxHpPct = 0.0
         var maxStamPct = 0.0
+        var totalStatsPct = 0.0
 
         GameCatalog.martialSets.forEach { set ->
             if (set.martialArtIds.isNotEmpty() && set.martialArtIds.all { it in masteredIds }) {
@@ -778,6 +780,7 @@ object GameFormulas {
                 speedPct += set.cultivationSpeedBonusPct
                 maxHpPct += set.maxHpBonusPct
                 maxStamPct += set.maxStaminaBonusPct
+                totalStatsPct += set.totalStatsBonusPct
             }
         }
 
@@ -789,7 +792,8 @@ object GameFormulas {
             staminaRegenBonus = stamRegen,
             cultivationSpeedBonusPct = speedPct,
             maxHpBonusPct = maxHpPct,
-            maxStaminaBonusPct = maxStamPct
+            maxStaminaBonusPct = maxStamPct,
+            totalStatsBonusPct = totalStatsPct
         )
     }
 
@@ -868,6 +872,49 @@ object GameFormulas {
                 RootStatType.THE_PHACH -> thePhach = amount
                 RootStatType.NGO_TINH -> ngoTinh = amount
                 RootStatType.CAN_CO -> canCo = amount
+            }
+        }
+        return StatBlock(
+            lucDao = lucDao,
+            thanPhap = thanPhap,
+            thePhach = thePhach,
+            ngoTinh = ngoTinh,
+            canCo = canCo
+        )
+    }
+
+    /**
+     * Anti-inflation % of current realm's statCap granted by Phẩm 3+ equipment (including fused Phẩm 1–2 items).
+     */
+    fun effectiveEquipmentStatCapPct(
+        eq: EquipmentDef,
+        tier: Int = eq.rarity.tier,
+        enhanceLevel: Int = 0
+    ): StatBlock {
+        val safeTier = tier.coerceIn(eq.rarity.tier, GameCatalog.MAX_EQUIPMENT_TIER)
+        if (safeTier < 3) return StatBlock()
+        val safeEnhance = enhanceLevel.coerceIn(0, GameCatalog.MAX_EQUIPMENT_ENHANCE)
+        val reqLines = requiredStatLinesForTier(safeTier, eq.slot, eq.isDefaultEvolving)
+        val primaryCapPct = (safeTier - 2) * 0.25 * (1.0 + safeEnhance * 0.12)
+        val orderedPriority = buildList {
+            eq.statPriority.forEach { if (it !in this) add(it) }
+            RootStatType.entries.forEach { if (it !in this) add(it) }
+        }
+        val ratios = doubleArrayOf(1.0, 0.72, 0.55, 0.42, 0.35)
+        var lucDao = 0.0
+        var thanPhap = 0.0
+        var thePhach = 0.0
+        var ngoTinh = 0.0
+        var canCo = 0.0
+
+        for (i in 0 until reqLines.coerceIn(1, 5)) {
+            val pct = primaryCapPct * ratios[i]
+            when (orderedPriority[i]) {
+                RootStatType.LUC_DAO -> lucDao = pct
+                RootStatType.THAN_PHAP -> thanPhap = pct
+                RootStatType.THE_PHACH -> thePhach = pct
+                RootStatType.NGO_TINH -> ngoTinh = pct
+                RootStatType.CAN_CO -> canCo = pct
             }
         }
         return StatBlock(
@@ -1035,17 +1082,26 @@ object GameFormulas {
         )
 
         var flatBonus = StatBlock()
+        var eqStatCapBonus = StatBlock()
         var eqHpBonus = 0.0
         var eqHpRegen = 0.0
         var eqStamRegen = 0.0
         val eqCountBySet = mutableMapOf<String, Int>()
 
-        // Equipped equipment (7 slots — scaled by effective Tier + Cường Hóa)
+        // Equipped equipment (7 slots — scaled by effective Tier + Cường Hóa + % statCap from Phẩm 3+)
         state.equippedBySlot.values.forEach { eqId ->
             GameCatalog.equipmentById(eqId)?.let { eq ->
                 val tier = effectiveEquipmentTier(state, eq)
                 val enh = effectiveEquipmentEnhance(state, eq.id)
                 flatBonus += effectiveEquipmentStatBonus(eq, tier, enh)
+                val capPct = effectiveEquipmentStatCapPct(eq, tier, enh)
+                eqStatCapBonus += StatBlock(
+                    lucDao = cap * capPct.lucDao / 100.0,
+                    thanPhap = cap * capPct.thanPhap / 100.0,
+                    thePhach = cap * capPct.thePhach / 100.0,
+                    ngoTinh = cap * capPct.ngoTinh / 100.0,
+                    canCo = cap * capPct.canCo / 100.0
+                )
                 eqHpBonus += effectiveEquipmentMaxHpBonus(eq, tier, enh)
                 eqHpRegen += effectiveEquipmentHpRegenBonus(eq, tier, enh)
                 eqStamRegen += effectiveEquipmentStaminaRegenBonus(eq, tier, enh)
@@ -1064,6 +1120,16 @@ object GameFormulas {
             setDef.tiers.forEach { tier ->
                 if (count >= tier.requiredCount) {
                     flatBonus += tier.statBonus
+                    if (tier.statCapBonusPct > 0.0) {
+                        val tierCapAmt = cap * (tier.statCapBonusPct / 100.0)
+                        eqStatCapBonus += StatBlock(
+                            lucDao = tierCapAmt,
+                            thanPhap = tierCapAmt,
+                            thePhach = tierCapAmt,
+                            ngoTinh = tierCapAmt,
+                            canCo = tierCapAmt
+                        )
+                    }
                     eqHpBonus += tier.maxHpBonus
                     eqSetHpRegen += tier.hpRegenBonus
                     eqSetStamRegen += tier.staminaRegenBonus
@@ -1125,8 +1191,23 @@ object GameFormulas {
             canCo = clampedBase.canCo * pctFactor
         )
 
-        val totalBonus = flatBonus + qiStatBonus
-        val total = clampedBase + totalBonus
+        val preSetTotal = clampedBase + flatBonus + eqStatCapBonus + qiStatBonus
+        val setTotalPct = permMastery.totalStatsBonusPct
+        val totalFactor = 1.0 + setTotalPct / 100.0
+        val total = StatBlock(
+            lucDao = preSetTotal.lucDao * totalFactor,
+            thanPhap = preSetTotal.thanPhap * totalFactor,
+            thePhach = preSetTotal.thePhach * totalFactor,
+            ngoTinh = preSetTotal.ngoTinh * totalFactor,
+            canCo = preSetTotal.canCo * totalFactor
+        )
+        val totalBonus = StatBlock(
+            lucDao = total.lucDao - clampedBase.lucDao,
+            thanPhap = total.thanPhap - clampedBase.thanPhap,
+            thePhach = total.thePhach - clampedBase.thePhach,
+            ngoTinh = total.ngoTinh - clampedBase.ngoTinh,
+            canCo = total.canCo - clampedBase.canCo
+        )
 
         val subRealmBonusScale = if (realmDef.hasSubRealms) {
             1.0 + state.subRealm.order * 0.08
@@ -1182,6 +1263,8 @@ object GameFormulas {
 
         val pedestalDef = GameCatalog.pedestalLevelDef(state.pedestalLevel)
         val pedestalRateBase = pedestalExpPerSecForManual(state.pedestalLevel, ItemRarity.NHAT_PHAM, total)
+        val cookingSpeedPct = if (state.cookingSpeedBuffRemainingSec > 0.0) state.cookingSpeedBuffPct else 0.0
+        val combatStats = computeCombatStats(total, maxHp)
 
         return ComputedStats(
             base = clampedBase,
@@ -1199,7 +1282,7 @@ object GameFormulas {
             cycleStaminaCost = cycleStamCost,
             passiveIncomePerMinCopper = passiveIncome,
             passiveIncomePerSecCopper = passiveIncomePerSec,
-            cultivationSpeedBonusPct = permMastery.cultivationSpeedBonusPct + estate.cultivationSpeedBonusPct,
+            cultivationSpeedBonusPct = permMastery.cultivationSpeedBonusPct + estate.cultivationSpeedBonusPct + cookingSpeedPct,
             maxHpPercentBonus = permMastery.maxHpBonusPct,
             maxStaminaPercentBonus = permMastery.maxStaminaBonusPct,
             satietyDecayMultiplier = satietyDecayMult,
@@ -1211,7 +1294,10 @@ object GameFormulas {
             permanentMasterySummary = permMastery,
             hpRegenBreakdown = hpRegenBreakdown,
             staminaRegenBreakdown = staminaRegenBreakdown,
-            activeEquipmentSets = activeEquipmentSets
+            activeEquipmentSets = activeEquipmentSets,
+            equipmentStatCapBonus = eqStatCapBonus,
+            martialSetTotalStatsBonusPct = setTotalPct,
+            combatStats = combatStats
         )
     }
 
@@ -1611,7 +1697,8 @@ object GameFormulas {
                 } else {
                     "CỰC HẠN 999! Chốt vĩnh viễn +${formatDecimal(bonusPct, 1)}% cho 5 chỉ số căn cốt và 1.000 Nội Kình nền tảng!"
                 },
-                conditions = conditions
+                conditions = conditions,
+                requiresQiBloodWarning = unlocked && gradeOk && curQi >= req && curQi < GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
             )
         }
 
@@ -1907,5 +1994,261 @@ object GameFormulas {
         val next = GameCatalog.nextSectRankDef(rank) ?: return 1f
         val span = (next.requiredContribution - cur.requiredContribution).coerceAtLeast(1.0)
         return ((contribution - cur.requiredContribution) / span).toFloat().coerceIn(0f, 1f)
+    }
+
+    // ==================== TẨY TỦY (% STATCAP) & BỔ NGUYÊN TÁI TẠO ====================
+
+    fun effectiveConsumableStatTemperGain(def: ConsumableDef, statCap: Double): Double {
+        return if (def.statTemperCapPct > 0.0) {
+            max(0.5, statCap * def.statTemperCapPct / 100.0)
+        } else {
+            def.statTemperAll
+        }
+    }
+
+    fun boNguyenTaiTaoGainPoints(itemId: String): Double {
+        val pill = GameCatalog.consumableById(itemId)
+        if (pill != null && pill.boNguyenQiRestore > 0.0) return pill.boNguyenQiRestore
+        val cropSeed = GameCatalog.seedByCropId(itemId)
+        if (cropSeed != null && cropSeed.boNguyenQiRestore > 0.0) return cropSeed.boNguyenQiRestore
+        return 0.0
+    }
+
+    fun canUseBoNguyenTaiTao(state: GameState): Boolean {
+        return !state.isDeceased &&
+            state.majorRealm.order >= MajorRealm.MINH_KINH.order &&
+            (state.compressedQiBloodPeak < GameCatalog.PHAM_TRAN_MAX_QI_BLOOD ||
+                state.lockedQiBloodBonusPct < 89.9 - 1e-6)
+    }
+
+    data class BoNguyenResult(
+        val nextState: GameState,
+        val usedQty: Int,
+        val gainedQiPoints: Double,
+        val newPeak: Double,
+        val newLockedPct: Double
+    )
+
+    fun applyBoNguyenTaiTao(
+        state: GameState,
+        itemId: String,
+        requestedQty: Int = 1
+    ): BoNguyenResult? {
+        if (!canUseBoNguyenTaiTao(state) || requestedQty <= 0) return null
+        val gainPerUnit = boNguyenTaiTaoGainPoints(itemId)
+        if (gainPerUnit <= 0.0) return null
+
+        val isConsumable = GameCatalog.consumableById(itemId) != null
+        val owned = if (isConsumable) (state.consumables[itemId] ?: 0) else (state.crops[itemId] ?: 0)
+        if (owned <= 0) return null
+
+        val currentPeakFromPct = GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN +
+            state.lockedQiBloodBonusPct / GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT
+        val effectivePeak = max(state.compressedQiBloodPeak, currentPeakFromPct)
+            .coerceAtMost(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD)
+        val missing = (GameCatalog.PHAM_TRAN_MAX_QI_BLOOD - effectivePeak).coerceAtLeast(0.0)
+        if (missing <= 1e-6) {
+            val fixedState = state.copy(
+                compressedQiBloodPeak = GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
+                lockedQiBloodBonusPct = 89.9
+            )
+            return BoNguyenResult(
+                nextState = fixedState,
+                usedQty = 0,
+                gainedQiPoints = 0.0,
+                newPeak = GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
+                newLockedPct = 89.9
+            )
+        }
+
+        val neededUnits = ceil(missing / gainPerUnit).toInt().coerceAtLeast(1)
+        val usedQty = minOf(owned, requestedQty, neededUnits)
+        val newPeak = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, effectivePeak + usedQty * gainPerUnit)
+        val gainedPoints = (newPeak - effectivePeak).coerceAtLeast(0.0)
+        val newPct = min(
+            89.9,
+            max(0.0, floor(newPeak) - GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN) * GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT
+        )
+
+        val nextConsumables = if (isConsumable) {
+            state.consumables.toMutableMap().apply {
+                val left = (this[itemId] ?: 0) - usedQty
+                if (left > 0) this[itemId] = left else remove(itemId)
+            }
+        } else {
+            state.consumables
+        }
+        val nextCrops = if (!isConsumable) {
+            state.crops.toMutableMap().apply {
+                val left = (this[itemId] ?: 0) - usedQty
+                if (left > 0) this[itemId] = left else remove(itemId)
+            }
+        } else {
+            state.crops
+        }
+
+        val nextState = state.copy(
+            consumables = nextConsumables,
+            crops = nextCrops,
+            compressedQiBloodPeak = newPeak,
+            lockedQiBloodBonusPct = newPct
+        )
+        return BoNguyenResult(
+            nextState = nextState,
+            usedQty = usedQty,
+            gainedQiPoints = gainedPoints,
+            newPeak = newPeak,
+            newLockedPct = newPct
+        )
+    }
+
+    // ==================== HỆ THỐNG CHIẾN ĐẤU & LỊCH LUYỆN (MỤC 2.10) ====================
+
+    fun playerDodgeChance(thanPhap: Double, enemySpd: Double): Double {
+        val safeSpd = max(0.0, thanPhap)
+        val safeEnemySpd = max(0.0, enemySpd)
+        val denom = safeSpd + safeEnemySpd * 1.5
+        if (denom <= 0.0) return 0.0
+        return min(0.45, (safeSpd / denom) * 0.55)
+    }
+
+    fun playerCritChance(ngoTinh: Double, enemyAntiCrit: Double): Double {
+        val safeNgo = max(0.0, ngoTinh)
+        val safeAnti = max(0.0, enemyAntiCrit)
+        val denom = safeNgo + safeAnti * 1.8
+        val scale = if (denom <= 0.0) 0.0 else (safeNgo / denom) * 0.45
+        return min(0.50, 0.05 + scale)
+    }
+
+    fun critDamageTakenMultiplier(playerCanCo: Double, enemyNgoTinh: Double): Double {
+        val safeCanCo = max(0.0, playerCanCo)
+        val safeEnemyNgo = max(0.0, enemyNgoTinh)
+        val denom = safeCanCo + safeEnemyNgo * 2.0
+        val reduction = if (denom <= 0.0) 0.0 else min(0.35, (safeCanCo / denom) * 0.35)
+        return max(1.15, 1.75 - reduction)
+    }
+
+    fun computeCombatStats(total: StatBlock, maxHp: Double): CombatStats {
+        return CombatStats(
+            atk = total.lucDao * 2.5 + total.ngoTinh * 0.5,
+            def = total.thePhach * 1.8 + total.canCo * 0.6,
+            maxHp = maxHp,
+            spd = total.thanPhap,
+            dodgeVsEqualPct = playerDodgeChance(total.thanPhap, total.thanPhap) * 100.0,
+            critVsZeroAntiCritPct = playerCritChance(total.ngoTinh, 0.0) * 100.0,
+            antiCritScore = total.canCo
+        )
+    }
+
+    data class ExpeditionBattleResult(
+        val won: Boolean,
+        val roundsUsed: Int,
+        val hpLost: Double,
+        val remainingPlayerHp: Double,
+        val reputationGained: Int,
+        val droppedMaterials: Map<String, Int>,
+        val droppedConsumables: Map<String, Int>,
+        val droppedRawIngredients: Map<String, Int>
+    )
+
+    fun simulateExpeditionBattle(
+        playerCombat: CombatStats,
+        playerCurrentHp: Double,
+        playerNgoTinh: Double,
+        playerCanCo: Double,
+        area: ExpeditionAreaDef,
+        rng: kotlin.random.Random = kotlin.random.Random
+    ): ExpeditionBattleResult {
+        var curPlayerHp = max(1.0, playerCurrentHp)
+        var curEnemyHp = area.enemyHp
+        var roundsUsed = 0
+
+        val playerDodge = playerDodgeChance(playerCombat.spd, area.enemySpd)
+        val enemyDodge = if (area.enemySpd + playerCombat.spd * 1.5 > 0.0) {
+            min(0.25, (area.enemySpd / (area.enemySpd + playerCombat.spd * 1.5)) * 0.30)
+        } else 0.0
+        val playerCrit = playerCritChance(playerNgoTinh, area.enemyAntiCrit)
+        val enemyCrit = if (area.enemyNgoTinh > 0.0) {
+            min(0.25, 0.05 + (area.enemyNgoTinh / (area.enemyNgoTinh + max(0.0, playerCanCo) * 1.8)) * 0.20)
+        } else 0.0
+        val enemyCritDmgMult = critDamageTakenMultiplier(playerCanCo, area.enemyNgoTinh)
+
+        fun executePlayerStrike() {
+            if (rng.nextDouble() < enemyDodge) return
+            val baseDmg = max(1.0, playerCombat.atk - area.enemyDef * 0.55)
+            val isCrit = rng.nextDouble() < playerCrit
+            val finalDmg = if (isCrit) baseDmg * 1.75 else baseDmg
+            curEnemyHp -= finalDmg
+        }
+
+        fun executeEnemyStrike() {
+            if (rng.nextDouble() < playerDodge) return
+            val baseDmg = max(1.0, area.enemyAtk - playerCombat.def * 0.55)
+            val isCrit = rng.nextDouble() < enemyCrit
+            val finalDmg = if (isCrit) baseDmg * enemyCritDmgMult else baseDmg
+            curPlayerHp -= finalDmg
+        }
+
+        val playerFirst = playerCombat.spd >= area.enemySpd
+        for (round in 1..8) {
+            roundsUsed = round
+            if (playerFirst) {
+                executePlayerStrike()
+                if (curEnemyHp <= 0.0) break
+                executeEnemyStrike()
+                if (curPlayerHp <= 0.0) break
+            } else {
+                executeEnemyStrike()
+                if (curPlayerHp <= 0.0) break
+                executePlayerStrike()
+                if (curEnemyHp <= 0.0) break
+            }
+        }
+
+        val won = curEnemyHp <= 0.0 && curPlayerHp > 0.0
+        val remainingHp = curPlayerHp.coerceAtLeast(1.0)
+        val hpLost = (max(1.0, playerCurrentHp) - remainingHp).coerceAtLeast(0.0)
+
+        if (!won) {
+            return ExpeditionBattleResult(
+                won = false,
+                roundsUsed = roundsUsed,
+                hpLost = hpLost,
+                remainingPlayerHp = remainingHp,
+                reputationGained = 0,
+                droppedMaterials = emptyMap(),
+                droppedConsumables = emptyMap(),
+                droppedRawIngredients = emptyMap()
+            )
+        }
+
+        val matDrops = mutableMapOf<String, Int>()
+        val consDrops = mutableMapOf<String, Int>()
+        val ingDrops = mutableMapOf<String, Int>()
+        area.drops.forEach { drop ->
+            if (drop.dropChance >= 1.0 || rng.nextDouble() <= drop.dropChance) {
+                val qty = if (drop.minQty >= drop.maxQty) {
+                    drop.minQty.coerceAtLeast(1)
+                } else {
+                    rng.nextInt(drop.minQty, drop.maxQty + 1)
+                }
+                when (drop.itemKind) {
+                    ExpeditionDropKind.MATERIAL -> matDrops[drop.itemId] = (matDrops[drop.itemId] ?: 0) + qty
+                    ExpeditionDropKind.CONSUMABLE -> consDrops[drop.itemId] = (consDrops[drop.itemId] ?: 0) + qty
+                    ExpeditionDropKind.RAW_INGREDIENT -> ingDrops[drop.itemId] = (ingDrops[drop.itemId] ?: 0) + qty
+                }
+            }
+        }
+
+        return ExpeditionBattleResult(
+            won = true,
+            roundsUsed = roundsUsed,
+            hpLost = hpLost,
+            remainingPlayerHp = remainingHp,
+            reputationGained = area.reputationReward,
+            droppedMaterials = matDrops,
+            droppedConsumables = consDrops,
+            droppedRawIngredients = ingDrops
+        )
     }
 }

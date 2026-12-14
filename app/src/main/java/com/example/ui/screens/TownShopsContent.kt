@@ -609,6 +609,8 @@ fun LazyListScope.alchemyShopItems(
         val canBuy1 = state.totalCopper >= pill.priceCopper
         val canBuy5 = state.totalCopper >= pill.priceCopper * 5
 
+        val currentStatCap = GameFormulas.statCapFor(state.majorRealm, state.subRealm)
+        val statTemperGain = GameFormulas.effectiveConsumableStatTemperGain(pill, currentStatCap)
         val effectSummary = buildList {
             if (pill.hpRestore > 0.0) add("+${pill.hpRestore.toInt()} Sinh Lực")
             if (pill.staminaRestore > 0.0) add("+${pill.staminaRestore.toInt()} Thể Lực")
@@ -617,7 +619,13 @@ fun LazyListScope.alchemyShopItems(
             } else if (pill.targetResource != null && pill.resourceGain > 0.0) {
                 add("+${pill.resourceGain.toInt()} ${pill.targetResource.displayName}")
             }
-            if (pill.statTemperAll > 0.0) add("+${GameFormulas.formatStatValue(pill.statTemperAll)} Ngũ Đại Căn Cốt")
+            if (statTemperGain > 0.0) {
+                val pctTag = if (pill.statTemperCapPct > 0.0) " (${pill.statTemperCapPct}% trần)" else ""
+                add("+${GameFormulas.formatStatValue(statTemperGain)} Ngũ Đại Căn Cốt$pctTag")
+            }
+            if (pill.boNguyenQiRestore > 0.0) {
+                add("Bổ Nguyên +${pill.boNguyenQiRestore.toInt()} Khí Huyết")
+            }
             if (pill.masteryXpBoost > 0.0) add("+${pill.masteryXpBoost.toInt()} Thuần Thục")
         }.joinToString(" • ")
 

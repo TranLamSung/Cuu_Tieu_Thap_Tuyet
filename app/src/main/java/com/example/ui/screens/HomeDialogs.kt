@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,12 +102,12 @@ fun KitchenCookingDialog(
 
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = JadeCardShape,
+                shape = RectangleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 450.dp)
-                    .shadow(10.dp, JadeCardShape)
-                    .clip(JadeCardShape)
+                    .shadow(10.dp, RectangleShape)
+                    .clip(RectangleShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -120,7 +121,7 @@ fun KitchenCookingDialog(
                         outerWidth = 1.25.dp,
                         inset = 3.dp,
                         cornerLength = 9.dp,
-                        cornerRadius = 8.dp
+                        cornerRadius = 0.dp
                     )
             ) {
                 Column(
@@ -129,45 +130,38 @@ fun KitchenCookingDialog(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Header with fire emblem, serif title & top-right ✕ button
+                    // Header with fire emblem & serif title (dismiss via outside tap / Back)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
+                        val fireTint = if (jade.isDark) Color(0xFFF59E0B) else Color(0xFFC87D32)
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RectangleShape)
+                                .background(fireTint.copy(alpha = 0.14f))
+                                .border(0.85.dp, fireTint.copy(alpha = 0.45f), RectangleShape),
+                            contentAlignment = Alignment.Center
                         ) {
-                            val fireTint = if (jade.isDark) Color(0xFFF59E0B) else Color(0xFFC87D32)
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(fireTint.copy(alpha = 0.14f))
-                                    .border(0.85.dp, fireTint.copy(alpha = 0.45f), RoundedCornerShape(6.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.LocalFireDepartment,
-                                    contentDescription = null,
-                                    tint = fireTint,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Text(
-                                text = "Bếp Lửa Tiểu Viện",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = WuxiaDisplayFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            Icon(
+                                imageVector = Icons.Filled.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = fireTint,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                        DialogCloseXButton(onClick = onDismiss)
+                        Text(
+                            text = "Bếp Lửa Tiểu Viện",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     // Recipes scroll list
@@ -178,10 +172,30 @@ fun KitchenCookingDialog(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (state.cookingSpeedBuffRemainingSec > 0.0 && state.cookingSpeedBuffPct > 0.0) {
+                            Surface(
+                                color = jade.brassGold.copy(alpha = if (jade.isDark) 0.18f else 0.12f),
+                                shape = RectangleShape,
+                                border = BorderStroke(0.9.dp, jade.brassGold.copy(alpha = 0.72f))
+                            ) {
+                                Text(
+                                    text = "+${state.cookingSpeedBuffPct.toInt()}% Tốc Độ Tu Luyện • còn ${GameFormulas.formatDuration(state.cookingSpeedBuffRemainingSec)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = WuxiaMonoFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = jade.coinGold,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+
                         if (state.majorRealm == MajorRealm.PHAM_TRAN && state.isQiBloodUnlocked) {
                             Surface(
                                 color = jade.cardElevated,
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RectangleShape,
                                 border = BorderStroke(0.85.dp, jade.borderBright.copy(alpha = 0.50f))
                             ) {
                                 Column(
@@ -209,14 +223,17 @@ fun KitchenCookingDialog(
 
                         GameCatalog.cookingRecipes.forEach { recipe ->
                             val estateOk = state.estateLevel >= recipe.minEstateLevel
+                            val realmOk = state.majorRealm.order >= recipe.minRealm.order
                             val hasAllIngredients = recipe.ingredients.all { (ingId, reqQty) ->
-                                (state.rawIngredients[ingId] ?: 0) >= reqQty
+                                ((state.rawIngredients[ingId] ?: 0) +
+                                    (state.crops[ingId] ?: 0) +
+                                    (state.consumables[ingId] ?: 0)) >= reqQty
                             }
-                            val canCook = !state.isDeceased && estateOk && hasAllIngredients
+                            val canCook = !state.isDeceased && estateOk && realmOk && hasAllIngredients
 
                             Surface(
                                 color = if (canCook) jade.cardElevated else jade.cardBottom,
-                                shape = JadeCardShape,
+                                shape = RectangleShape,
                                 border = BorderStroke(
                                     0.9.dp,
                                     if (canCook) recipe.rarity.color.copy(alpha = 0.72f) else jade.borderSubtle
@@ -239,7 +256,7 @@ fun KitchenCookingDialog(
                                         RarityItemIconBox(
                                             category = WuxiaItemCategory.FOOD,
                                             rarityColor = recipe.rarity.color,
-                                            isLocked = !estateOk,
+                                            isLocked = !estateOk || !realmOk,
                                             size = 40.dp
                                         )
                                         Column(
@@ -264,40 +281,65 @@ fun KitchenCookingDialog(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        if (!estateOk) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(jade.cinnabar.copy(alpha = 0.12f))
-                                                    .border(0.75.dp, jade.cinnabar.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
-                                                    .padding(horizontal = 7.dp, vertical = 4.dp)
-                                            ) {
-                                                Text(
-                                                    text = "Cần Tiểu Viện C${recipe.minEstateLevel}",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = jade.cinnabar
+                                        when {
+                                            !estateOk -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RectangleShape)
+                                                        .background(jade.cinnabar.copy(alpha = 0.12f))
+                                                        .border(0.75.dp, jade.cinnabar.copy(alpha = 0.55f), RectangleShape)
+                                                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Cần Tiểu Viện C${recipe.minEstateLevel}",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = jade.cinnabar
+                                                    )
+                                                }
+                                            }
+                                            !realmOk -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RectangleShape)
+                                                        .background(jade.cinnabar.copy(alpha = 0.12f))
+                                                        .border(0.75.dp, jade.cinnabar.copy(alpha = 0.55f), RectangleShape)
+                                                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Cần ${recipe.minRealm.displayName}",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = jade.cinnabar
+                                                    )
+                                                }
+                                            }
+                                            else -> {
+                                                WuxiaBeveledButton(
+                                                    text = "Nấu",
+                                                    tone = if (canCook) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
+                                                    enabled = canCook,
+                                                    dimmedWhenDisabled = true,
+                                                    leadingIcon = { tint ->
+                                                        Icon(Icons.Filled.Restaurant, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+                                                    },
+                                                    fontSize = 11f,
+                                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                                                    onClick = { onCookRecipe(recipe.id) },
+                                                    modifier = Modifier.testTag("cook_${recipe.id}")
                                                 )
                                             }
-                                        } else {
-                                            WuxiaBeveledButton(
-                                                text = "Nấu",
-                                                tone = if (canCook) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
-                                                enabled = canCook,
-                                                dimmedWhenDisabled = true,
-                                                leadingIcon = { tint ->
-                                                    Icon(Icons.Filled.Restaurant, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
-                                                },
-                                                fontSize = 11f,
-                                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                                                onClick = { onCookRecipe(recipe.id) },
-                                                modifier = Modifier.testTag("cook_${recipe.id}")
-                                            )
                                         }
                                     }
 
+                                    val directGain = recipe.cultivationGainByResource[state.activeResourceType] ?: 0.0
                                     val statParts = buildList {
                                         add("+${recipe.satietyRestore.toInt()} Độ No")
                                         if (recipe.nutritionEssenceGain > 0.0) add("+${recipe.nutritionEssenceGain.toInt()} Tinh Chất")
+                                        if (directGain > 0.0) {
+                                            add("+${GameFormulas.formatResourceAmount(state.activeResourceType, directGain)} ${state.activeResourceType.displayName}")
+                                        }
+                                        if (recipe.cultivationSpeedBuffPct > 0.0 && recipe.cultivationSpeedBuffDurationSec > 0.0) {
+                                            add("+${recipe.cultivationSpeedBuffPct.toInt()}% Tốc Tu (${recipe.cultivationSpeedBuffDurationSec.toInt()}s)")
+                                        }
                                         if (recipe.hpRestore > 0.0) add("+${recipe.hpRestore.toInt()} HP")
                                         if (recipe.staminaRestore > 0.0) add("+${recipe.staminaRestore.toInt()} TL")
                                     }
@@ -315,13 +357,14 @@ fun KitchenCookingDialog(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         recipe.ingredients.forEach { (ingId, reqQty) ->
-                                            val owned = state.rawIngredients[ingId] ?: 0
+                                            val owned = (state.rawIngredients[ingId] ?: 0) +
+                                                (state.crops[ingId] ?: 0) +
+                                                (state.consumables[ingId] ?: 0)
                                             val ok = owned >= reqQty
-                                            val name = GameCatalog.cookingIngredientById(ingId)?.name ?: ingId
-                                            val pillShape = RoundedCornerShape(4.dp)
+                                            val name = GameCatalog.cookingIngredientDisplayName(ingId)
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(pillShape)
+                                                    .clip(RectangleShape)
                                                     .background(
                                                         if (ok) jade.statusSuccess.copy(alpha = 0.12f)
                                                         else jade.cinnabar.copy(alpha = 0.10f)
@@ -330,7 +373,7 @@ fun KitchenCookingDialog(
                                                         0.65.dp,
                                                         if (ok) jade.statusSuccess.copy(alpha = 0.45f)
                                                         else jade.cinnabar.copy(alpha = 0.45f),
-                                                        pillShape
+                                                        RectangleShape
                                                     )
                                                     .padding(horizontal = 7.dp, vertical = 2.5.dp)
                                             ) {

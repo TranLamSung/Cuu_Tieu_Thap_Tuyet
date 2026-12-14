@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.model.ActiveExpedition
 import com.example.model.ActiveJob
 import com.example.model.CourtyardActivity
 import com.example.model.EquipmentSlot
@@ -19,7 +20,7 @@ object GameStateSerializer {
 
     fun toJson(state: GameState): String {
         val root = JSONObject()
-        root.put("version", 9)
+        root.put("version", 10)
         root.put("characterName", state.characterName)
         root.put("isDarkMode", state.isDarkMode)
         root.put("inGameElapsedDays", state.inGameElapsedDays)
@@ -138,6 +139,24 @@ object GameStateSerializer {
         root.put("pendingBusinessCopper", state.pendingBusinessCopper)
         root.put("totalPlaySeconds", state.totalPlaySeconds)
         root.put("lastUpdatedEpochMs", state.lastUpdatedEpochMs)
+
+        root.put("isAutoRepeatJob", state.isAutoRepeatJob)
+        root.put("isAutoRepeatExam", state.isAutoRepeatExam)
+        root.put("autoSustainEnabled", state.autoSustainEnabled)
+        root.put("suspendedActivityForRest", state.suspendedActivityForRest ?: JSONObject.NULL)
+        root.put("cookingSpeedBuffPct", state.cookingSpeedBuffPct)
+        root.put("cookingSpeedBuffRemainingSec", state.cookingSpeedBuffRemainingSec)
+        root.put("isAutoExpedition", state.isAutoExpedition)
+        if (state.activeExpedition != null) {
+            root.put("activeExpedition", JSONObject().apply {
+                put("areaId", state.activeExpedition.areaId)
+                put("elapsedSeconds", state.activeExpedition.elapsedSeconds)
+                put("battlesCompleted", state.activeExpedition.battlesCompleted)
+                put("battlesWon", state.activeExpedition.battlesWon)
+            })
+        } else {
+            root.put("activeExpedition", JSONObject.NULL)
+        }
 
         return root.toString()
     }
@@ -336,6 +355,26 @@ object GameStateSerializer {
         } else {
             GameState().rawIngredients
         }
+        val suspendedActivityForRest = if (!root.has("suspendedActivityForRest") || root.isNull("suspendedActivityForRest")) {
+            null
+        } else {
+            root.optString("suspendedActivityForRest", "").ifEmpty { null }
+        }
+        val activeExpedition = if (!root.has("activeExpedition") || root.isNull("activeExpedition")) {
+            null
+        } else {
+            root.optJSONObject("activeExpedition")?.let { exp ->
+                val areaId = exp.optString("areaId", "")
+                if (areaId.isNotEmpty() && GameCatalog.expeditionAreaById(areaId) != null) {
+                    ActiveExpedition(
+                        areaId = areaId,
+                        elapsedSeconds = exp.optDouble("elapsedSeconds", 0.0).coerceAtLeast(0.0),
+                        battlesCompleted = exp.optInt("battlesCompleted", 0).coerceAtLeast(0),
+                        battlesWon = exp.optInt("battlesWon", 0).coerceAtLeast(0)
+                    )
+                } else null
+            }
+        }
 
         GameState(
             characterName = root.optString("characterName", "Lâm Thanh Vân").ifBlank { "Lâm Thanh Vân" },
@@ -405,7 +444,15 @@ object GameStateSerializer {
             businessLevels = jsonToMapInt(root.optJSONObject("businessLevels")),
             pendingBusinessCopper = root.optDouble("pendingBusinessCopper", 0.0).coerceAtLeast(0.0),
             totalPlaySeconds = root.optDouble("totalPlaySeconds", 0.0).coerceAtLeast(0.0),
-            lastUpdatedEpochMs = root.optLong("lastUpdatedEpochMs", System.currentTimeMillis())
+            lastUpdatedEpochMs = root.optLong("lastUpdatedEpochMs", System.currentTimeMillis()),
+            isAutoRepeatJob = root.optBoolean("isAutoRepeatJob", true),
+            isAutoRepeatExam = root.optBoolean("isAutoRepeatExam", true),
+            autoSustainEnabled = root.optBoolean("autoSustainEnabled", true),
+            suspendedActivityForRest = suspendedActivityForRest,
+            cookingSpeedBuffPct = root.optDouble("cookingSpeedBuffPct", 0.0).coerceAtLeast(0.0),
+            cookingSpeedBuffRemainingSec = root.optDouble("cookingSpeedBuffRemainingSec", 0.0).coerceAtLeast(0.0),
+            isAutoExpedition = root.optBoolean("isAutoExpedition", false),
+            activeExpedition = activeExpedition
         )
     }.getOrNull()
 

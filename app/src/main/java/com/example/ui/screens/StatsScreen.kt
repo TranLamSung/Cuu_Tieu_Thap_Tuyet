@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -95,6 +96,8 @@ fun StatsScreen(
     onEnhanceEquipment: (String) -> Unit,
     onFuseEquipment: (String) -> Unit,
     onUseConsumable: (String) -> Unit,
+    onUseConsumableBatch: (String, Int) -> Unit,
+    onUseBoNguyenTaiTao: (String, Int) -> Unit,
     onUseFood: (String) -> Unit,
     onGoToEquipmentShop: () -> Unit,
     modifier: Modifier = Modifier
@@ -105,6 +108,7 @@ fun StatsScreen(
     var regenPopupKind by remember { mutableStateOf<RegenPopupKind?>(null) }
     var showEquipmentSetsDialog by remember { mutableStateOf(false) }
     var showConsumablesDialog by remember { mutableStateOf(false) }
+    var showBoNguyenDialog by remember { mutableStateOf(false) }
 
     val statRows = remember(stats) {
         listOf(
@@ -413,28 +417,55 @@ fun StatsScreen(
                     title = "Trang Bị Võ Lâm",
                     compact = isTight,
                     trailingContent = {
-                        Box(contentAlignment = Alignment.TopEnd) {
-                            WuxiaBeveledButton(
-                                text = "Túi ($totalBagCount) • ${state.equippedBySlot.size}/7 ô",
-                                tone = WuxiaBevelTone.BRASS_GOLD,
-                                leadingIcon = { iconTint ->
-                                    Icon(
-                                        imageVector = Icons.Filled.Inventory2,
-                                        contentDescription = "Mở Hành Trang",
-                                        tint = iconTint,
-                                        modifier = Modifier.size(12.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (GameFormulas.canUseBoNguyenTaiTao(state)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RectangleShape)
+                                        .background(jade.pineNavSurface)
+                                        .border(0.85.dp, jade.brassGold.copy(alpha = 0.85f), RectangleShape)
+                                        .clickable { showBoNguyenDialog = true }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .testTag("bo_nguyen_button")
+                                ) {
+                                    Text(
+                                        text = "Bổ Nguyên",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = WuxiaMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = if (isTight) 9.0.sp else 9.6.sp
+                                        ),
+                                        color = Color(0xFFFAF6EC),
+                                        maxLines = 1
                                     )
-                                },
-                                fontSize = if (isTight) 9.4f else 10f,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                onClick = { showConsumablesDialog = true },
-                                modifier = Modifier.testTag("consumables_bag_button")
-                            )
-                            if (totalBagCount > 0) {
-                                NotificationDot(
-                                    color = jade.cinnabar,
-                                    modifier = Modifier.offset(x = 2.dp, y = (-2).dp)
+                                }
+                            }
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                WuxiaBeveledButton(
+                                    text = "Túi ($totalBagCount) • ${state.equippedBySlot.size}/7 ô",
+                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                    leadingIcon = { iconTint ->
+                                        Icon(
+                                            imageVector = Icons.Filled.Inventory2,
+                                            contentDescription = "Mở Hành Trang",
+                                            tint = iconTint,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    },
+                                    fontSize = if (isTight) 9.4f else 10f,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    onClick = { showConsumablesDialog = true },
+                                    modifier = Modifier.testTag("consumables_bag_button")
                                 )
+                                if (totalBagCount > 0) {
+                                    NotificationDot(
+                                        color = jade.cinnabar,
+                                        modifier = Modifier.offset(x = 2.dp, y = (-2).dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -623,11 +654,22 @@ fun StatsScreen(
     // Popup 5: Hành Trang dùng đan dược & thực phẩm đã mua
     if (showConsumablesDialog) {
         ConsumablesBagDialog(
+            state = state,
             ownedPills = ownedPills,
             ownedFoods = ownedFoods,
             onUseConsumable = onUseConsumable,
+            onUseConsumableBatch = onUseConsumableBatch,
             onUseFood = onUseFood,
             onDismiss = { showConsumablesDialog = false }
+        )
+    }
+
+    // Popup 6: Bổ Nguyên Tái Tạo (bù Khí Huyết Phàm Trần từ Minh Kình+)
+    if (showBoNguyenDialog) {
+        BoNguyenTaiTaoDialog(
+            state = state,
+            onUseBoNguyen = onUseBoNguyenTaiTao,
+            onDismiss = { showBoNguyenDialog = false }
         )
     }
 }

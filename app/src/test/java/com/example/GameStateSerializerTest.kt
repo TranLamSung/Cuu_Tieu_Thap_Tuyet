@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.GameStateSerializer
+import com.example.model.ActiveExpedition
 import com.example.model.CourtyardActivity
 import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
@@ -171,7 +172,13 @@ class GameStateSerializerTest {
         assertTrue(GameCatalog.libraryFloorDef(10).isForbiddenTuTienFloor)
         assertTrue(GameCatalog.manualsOnLibraryFloor(10).any { it.isTuTienManual })
         assertTrue(GameCatalog.thapTuyetRequirements.all { GameCatalog.consumableById(it.requiredPillId) != null })
-        assertTrue(GameCatalog.cookingRecipes.all { r -> r.ingredients.keys.all { GameCatalog.cookingIngredientById(it) != null } })
+        assertTrue(GameCatalog.cookingRecipes.all { r ->
+            r.ingredients.keys.all {
+                GameCatalog.cookingIngredientById(it) != null ||
+                    GameCatalog.seedByCropId(it) != null ||
+                    GameCatalog.consumableById(it) != null
+            }
+        })
         assertEquals(MajorRealm.TONG_SU, GameCatalog.estateLevelDef(10).requiredRealm)
         assertEquals(1_000, GameCatalog.estateLevelDef(10).requiredReputation)
     }
@@ -201,5 +208,45 @@ class GameStateSerializerTest {
             listOf("cp_duong_sinh_quyet", "vk_thai_to_quyen", "bt_tuc_tinh_phap"),
             migrated.pedestalHungManualIds
         )
+        // V9/older saves default auto-sustain & auto-loop flags on
+        assertTrue(migrated.isAutoRepeatJob)
+        assertTrue(migrated.isAutoRepeatExam)
+        assertTrue(migrated.autoSustainEnabled)
+        assertFalse(migrated.isAutoExpedition)
+    }
+
+    @Test
+    fun gameStateSerializer_roundTripsV10AutoSustainBuffsAndExpedition() {
+        val stateV10 = GameState(
+            isAutoRepeatJob = false,
+            isAutoRepeatExam = false,
+            autoSustainEnabled = true,
+            suspendedActivityForRest = "JOB:job_luc_dao",
+            cookingSpeedBuffPct = 20.0,
+            cookingSpeedBuffRemainingSec = 245.5,
+            isAutoExpedition = true,
+            activeExpedition = ActiveExpedition(
+                areaId = "exp_hac_phong",
+                elapsedSeconds = 8.5,
+                battlesCompleted = 4,
+                battlesWon = 3
+            )
+        )
+        val json = GameStateSerializer.toJson(stateV10)
+        val decoded = GameStateSerializer.fromJson(json)
+        assertNotNull(decoded)
+        decoded!!
+        assertFalse(decoded.isAutoRepeatJob)
+        assertFalse(decoded.isAutoRepeatExam)
+        assertTrue(decoded.autoSustainEnabled)
+        assertEquals("JOB:job_luc_dao", decoded.suspendedActivityForRest)
+        assertEquals(20.0, decoded.cookingSpeedBuffPct, 0.0001)
+        assertEquals(245.5, decoded.cookingSpeedBuffRemainingSec, 0.0001)
+        assertTrue(decoded.isAutoExpedition)
+        assertNotNull(decoded.activeExpedition)
+        assertEquals("exp_hac_phong", decoded.activeExpedition?.areaId)
+        assertEquals(8.5, decoded.activeExpedition?.elapsedSeconds ?: 0.0, 0.0001)
+        assertEquals(4, decoded.activeExpedition?.battlesCompleted)
+        assertEquals(3, decoded.activeExpedition?.battlesWon)
     }
 }

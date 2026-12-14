@@ -231,7 +231,7 @@ class GameFormulasTest {
         // Exact integer passive income per second
         val withBiz = fresh.copy(businessLevels = mapOf("biz_tea_stall" to 2, "biz_guild" to 1))
         val computed = GameFormulas.computeStats(withBiz)
-        assertEquals(2 * 15L + 10_000L, computed.passiveIncomePerSecCopper)
+        assertEquals(2 * 15L + 80_000L, computed.passiveIncomePerSecCopper)
 
         // 1 Gold = 60s auto-cultivation pack
         val firstPack = GameCatalog.autoCultivatePacks.first()
@@ -277,13 +277,15 @@ class GameFormulasTest {
         )
         val setStats = GameFormulas.computeStats(fullSetState)
         assertTrue("set_thanh_phong" in setStats.permanentMasterySummary.completedSetIds)
+        assertEquals(5.0, setStats.martialSetTotalStatsBonusPct, 0.0001)
         assertEquals(10.0, setStats.cultivationSpeedBonusPct, 0.0001)
         assertEquals(10.0, setStats.maxHpPercentBonus, 0.0001)
-        // Individual Viên Mãn (thePhach=3, canCo=4, lucDao=5) + Set Bonus (+2 LĐ, +2 TP, +2 CC)
-        assertEquals(7.0, setStats.totalBonus.lucDao, 0.0001)
-        assertEquals(5.0, setStats.totalBonus.thePhach, 0.0001)
-        assertEquals(0.0, setStats.totalBonus.thanPhap, 0.0001)
-        assertEquals(6.0, setStats.totalBonus.canCo, 0.0001)
+        // Pre-set: (LĐ=8, TPh=6, TP=1, CC=7, NT=1) * 1.05 -> bonus over base 1.0
+        assertEquals(7.4, setStats.totalBonus.lucDao, 0.0001)
+        assertEquals(5.3, setStats.totalBonus.thePhach, 0.0001)
+        assertEquals(0.05, setStats.totalBonus.thanPhap, 0.0001)
+        assertEquals(6.35, setStats.totalBonus.canCo, 0.0001)
+        assertEquals(0.05, setStats.totalBonus.ngoTinh, 0.0001)
     }
 
     @Test
@@ -575,13 +577,13 @@ class GameFormulasTest {
             lastUpdatedEpochMs = startMs
         )
 
-        // Advance 240 seconds = 10 in-game days
+        // Advance 240 seconds -> offline aging is 15% speed: (240 / 24) * 0.15 = 1.5 game days
         val (caughtUp, effectiveSec) = GameRepository.applyOfflineCatchup(state, startMs + 240_000L)
         assertEquals(240.0, effectiveSec, 0.0001)
-        assertEquals(10.0, caughtUp.inGameElapsedDays, 0.0001)
+        assertEquals(1.5, caughtUp.inGameElapsedDays, 0.0001)
         assertFalse(caughtUp.isDeceased)
-        // Satiety decays 10/day -> 100 - 10 * 10 = 0
-        assertEquals(0.0, caughtUp.satiety, 0.0001)
+        // Satiety decays 4/day in PHAM_TRAN across 10 real-day-equivalents -> 100 - 4 * 10 = 60
+        assertEquals(60.0, caughtUp.satiety, 0.0001)
         // Farm plot advanced up to growSeconds
         assertEquals(minOf(firstSeed.growSeconds, 240.0), caughtUp.plots[0].elapsedSeconds, 0.0001)
         // Pending business income: biz_tea_stall = 15/sec * 240 = 3600 copper
@@ -600,21 +602,27 @@ class GameFormulasTest {
             assertEquals(state.seeds, caughtUp.seeds)
         }
 
-        // Approaching lifespan cap (only 5 game days left = 120s)
+        // Approaching lifespan cap: offline aging NEVER kills and stops >= 1.0 year (360 days) before death
         val maxDays = GameFormulas.maxLifespanElapsedDays(state)
-        val nearDeath = state.copy(
+        val bufferTargetDays = maxDays - GameCatalog.OFFLINE_MIN_LIFESPAN_BUFFER_DAYS
+        val nearCap = state.copy(
+            inGameElapsedDays = bufferTargetDays - 1.0,
+            pendingBusinessCopper = 0.0,
+            lastUpdatedEpochMs = startMs
+        )
+        val (cappedState, _) = GameRepository.applyOfflineCatchup(nearCap, startMs + 600_000L)
+        assertFalse(cappedState.isDeceased)
+        assertEquals(bufferTargetDays, cappedState.inGameElapsedDays, 0.0001)
+
+        // Even if player logged out with < 1.0 year remaining, offline catchup never advances age past start or causes death
+        val alreadyUnderYear = state.copy(
             inGameElapsedDays = maxDays - 5.0,
             pendingBusinessCopper = 0.0,
             lastUpdatedEpochMs = startMs
         )
-        val (deceasedState, usedDeathSec) = GameRepository.applyOfflineCatchup(nearDeath, startMs + 600_000L)
-        assertTrue(deceasedState.isDeceased)
-        assertFalse(deceasedState.isCultivating)
-        assertFalse(deceasedState.autoCultivate)
-        assertEquals(null, deceasedState.activeJob)
-        assertEquals(120.0, usedDeathSec, 0.001)
-        assertEquals(maxDays, deceasedState.inGameElapsedDays, 0.0001)
-        assertEquals(80, GameFormulas.calendarInfo(deceasedState).ageYears)
+        val (safeState, _) = GameRepository.applyOfflineCatchup(alreadyUnderYear, startMs + 600_000L)
+        assertFalse(safeState.isDeceased)
+        assertEquals(maxDays - 5.0, safeState.inGameElapsedDays, 0.0001)
     }
 
     @Test
@@ -734,7 +742,7 @@ class GameFormulasTest {
 
     @Test
     fun satietyStarvation_courtyardBedAndMat_estateAndLibraryGates_workAccurately() {
-        // Satiety decay per realm: PHAM_TRAN -10/day, MINH_KINH -9/day, TIEN_THIEN -0.1/day
+        // Satiety decay per realm: PHAM_TRAN -4/day, MINH_KINH -4.5/day, TIEN_THIEN -0.1/day
         val fedTick = GameFormulas.advanceSatietyAndStarvation(
             satiety = 20.0,
             hp = 100.0,
@@ -744,7 +752,7 @@ class GameFormulasTest {
             satietyDecayMultiplier = 1.0,
             majorRealm = MajorRealm.PHAM_TRAN
         )
-        assertEquals(10.0, fedTick.nextSatiety, 0.0001)
+        assertEquals(16.0, fedTick.nextSatiety, 0.0001)
         assertEquals(0, fedTick.nextStarvingDays)
         assertEquals(100.0, fedTick.nextHp, 0.0001)
 
@@ -926,7 +934,7 @@ class GameFormulasTest {
         // Plot 8 soil 10 -> 2.35x speed for 90s
         assertEquals(minOf(seed.growSeconds, 90.0 * 2.35), afterMat.plots[8].elapsedSeconds, 0.05)
 
-        // Case B: Giáo Đầu Hậu Thiên offline for 1 in-game year (360 days = 8,640 real sec) receives monthly & yearly stipends
+        // Case B: Giáo Đầu Hậu Thiên offline for 1 in-game calendar year at 15% offline aging (57,600s real) receives monthly & yearly stipends
         val hauThienGiaoDau = GameState(
             majorRealm = MajorRealm.HAU_THIEN,
             hasJoinedSect = true,
@@ -939,7 +947,7 @@ class GameFormulasTest {
             yearlyStipendDaysAccumulated = 0.0,
             lastUpdatedEpochMs = startMs
         )
-        val oneGameYearMs = (GameCatalog.DAYS_PER_YEAR * GameCatalog.REAL_SECONDS_PER_GAME_DAY * 1000.0).toLong()
+        val oneGameYearMs = (GameCatalog.DAYS_PER_YEAR / GameCatalog.OFFLINE_AGE_SPEED_MULTIPLIER * GameCatalog.REAL_SECONDS_PER_GAME_DAY * 1000.0).toLong()
         val (afterYear, _) = GameRepository.applyOfflineCatchup(hauThienGiaoDau, startMs + oneGameYearMs)
         // Should claim at least yearly Gold (25 Gold = 25,000,000) + multiple monthly Gold stipends (2 Gold each)
         assertTrue(afterYear.totalCopper >= 27_000_000L)
@@ -1175,5 +1183,241 @@ class GameFormulasTest {
         val regularBiz = GameCatalog.businesses.filter { !it.isSectEstate }
         assertEquals((1..10).toSet(), regularBiz.map { it.tier }.toSet())
         assertTrue(regularBiz.zipWithNext().all { (a, b) -> b.incomePerSecCopper > a.incomePerSecCopper })
+    }
+
+    @Test
+    fun antiInflation_equipmentStatCap_martialSetPct_andTayTuyPercent_scaleProperly() {
+        val vkDefault = GameCatalog.equipmentById("eq_default_vu_khi")!!
+        // Tier 1 & Tier 2 give 0% statCap bonus
+        assertEquals(0.0, GameFormulas.effectiveEquipmentStatCapPct(vkDefault, tier = 2, enhanceLevel = 10).lucDao, 0.0001)
+        // Tier 10 +10: (10 - 2) * 0.25 * (1 + 1.2) = 4.40% primary cap
+        val tier10CapPct = GameFormulas.effectiveEquipmentStatCapPct(vkDefault, tier = 10, enhanceLevel = 10)
+        assertEquals(4.40, tier10CapPct.lucDao, 0.0001)
+        assertEquals(4.40 * 0.35, tier10CapPct.ngoTinh, 0.0001)
+
+        // At Ám Kình Trọng 1 (cap = 330.0), wearing 2 pieces of Bộ Liệt Hỏa (+0.25% each + 0.5% set tier) scales with cap
+        val amKinhState = GameState(
+            majorRealm = MajorRealm.AM_KINH,
+            subRealm = SubRealm.TRONG_1,
+            baseStats = StatBlock(100.0, 100.0, 100.0, 100.0, 100.0),
+            equippedBySlot = mapOf(
+                EquipmentSlot.VU_KHI to "eq_wp_liet_hoa",
+                EquipmentSlot.AO to "eq_ar_liet_hoa"
+            )
+        )
+        val computedAm = GameFormulas.computeStats(amKinhState)
+        assertEquals(330.0, computedAm.statCap, 0.0001)
+        // +0.25% LĐ from sword (0.825) + +0.25% TPh from armor (0.825) + +0.5% all 5 stats from 2-piece set (1.65 each)
+        assertEquals(0.825 + 1.65, computedAm.equipmentStatCapBonus.lucDao, 0.0001)
+        assertEquals(0.825 + 1.65, computedAm.equipmentStatCapBonus.thePhach, 0.0001)
+        assertEquals(1.65, computedAm.equipmentStatCapBonus.ngoTinh, 0.0001)
+
+        // Tẩy Tủy pills scale with statCap%
+        val dichCan = GameCatalog.consumableById("pill_tay_tuy")!!
+        val cuuTieuPill = GameCatalog.consumableById("pill_cuu_tieu_can_cot")!!
+        assertEquals(1.5, dichCan.statTemperCapPct, 0.0001)
+        assertEquals(8.0, cuuTieuPill.statTemperCapPct, 0.0001)
+        assertEquals(4.95, GameFormulas.effectiveConsumableStatTemperGain(dichCan, 330.0), 0.0001)
+        assertEquals(80_000.0, GameFormulas.effectiveConsumableStatTemperGain(cuuTieuPill, 1_000_000.0), 0.0001)
+
+        // Martial set bonus percentages increase progressively +5% .. +35%
+        assertEquals(5.0, GameCatalog.martialSetById("set_thanh_phong")?.totalStatsBonusPct ?: 0.0, 0.0001)
+        assertEquals(35.0, GameCatalog.martialSetById("set_cuu_tieu")?.totalStatsBonusPct ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun boNguyenTaiTao_andPhamTranBreakthroughWarning_workAccurately() {
+        // Phàm Trần at 200 Khí Huyết (< 999) can break through but triggers requiresQiBloodWarning
+        val phamStateLowQi = GameState(
+            majorRealm = MajorRealm.PHAM_TRAN,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            cultivationProgress = 200.0,
+            ownedMartialArts = mapOf("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet"))
+        )
+        val lowPreview = GameFormulas.breakthroughPreview(phamStateLowQi)
+        assertTrue(lowPreview.canBreakthrough)
+        assertTrue(lowPreview.requiresQiBloodWarning)
+
+        val peakPreview = GameFormulas.breakthroughPreview(phamStateLowQi.copy(cultivationProgress = 999.0))
+        assertTrue(peakPreview.canBreakthrough)
+        assertFalse(peakPreview.requiresQiBloodWarning)
+
+        // Cannot use Bổ Nguyên Tái Tạo in PHAM_TRAN
+        assertFalse(GameFormulas.canUseBoNguyenTaiTao(phamStateLowQi))
+        assertEquals(null, GameFormulas.applyBoNguyenTaiTao(phamStateLowQi, "pill_tay_tuy_kim"))
+
+        // After breaking through early at 200 Khí Huyết (+10.0%), Bổ Nguyên Tái Tạo restores toward 999 / 89.9%
+        val brokenMinhKinh = GameFormulas.executeBreakthrough(phamStateLowQi)!!.first
+        assertEquals(10.0, brokenMinhKinh.lockedQiBloodBonusPct, 0.0001)
+        assertEquals(200.0, brokenMinhKinh.compressedQiBloodPeak, 0.0001)
+        assertTrue(GameFormulas.canUseBoNguyenTaiTao(brokenMinhKinh))
+
+        val withItems = brokenMinhKinh.copy(
+            consumables = mapOf("pill_cuu_tieu_can_cot" to 10),
+            crops = mapOf("crop_tien_thao_tu_tien" to 3)
+        )
+        // Asking for 10x Cửu Tiêu Căn Cốt Thần Đan (+120 each): missing is 799 -> ceil(799/120) = 7 used, stops cleanly at 999 / 89.9%
+        val res = GameFormulas.applyBoNguyenTaiTao(withItems, "pill_cuu_tieu_can_cot", requestedQty = 10)
+        assertNotNull(res)
+        res!!
+        assertEquals(7, res.usedQty)
+        assertEquals(999.0, res.newPeak, 0.0001)
+        assertEquals(89.9, res.newLockedPct, 0.0001)
+        assertEquals(3, res.nextState.consumables["pill_cuu_tieu_can_cot"])
+        assertFalse(GameFormulas.canUseBoNguyenTaiTao(res.nextState))
+
+        // Crop item (Tiên Thảo Tu Tiên: +300) also works in Bổ Nguyên Tái Tạo
+        val cropRes = GameFormulas.applyBoNguyenTaiTao(withItems, "crop_tien_thao_tu_tien", requestedQty = 2)
+        assertNotNull(cropRes)
+        cropRes!!
+        assertEquals(2, cropRes.usedQty)
+        assertEquals(800.0, cropRes.newPeak, 0.0001)
+        assertEquals(70.0, cropRes.newLockedPct, 0.0001)
+        assertEquals(1, cropRes.nextState.crops["crop_tien_thao_tu_tien"])
+    }
+
+    @Test
+    fun rebalancedProfessionTier4To7_andHighTierCookingRecipes_andFloor9_10Sync() {
+        val lucDaoJob = GameCatalog.jobById("job_luc_dao")!!
+        assertEquals(25_000L, GameFormulas.professionRewardCopper(lucDaoJob, 4, 1))
+        assertEquals(300_000L, GameFormulas.professionRewardCopper(lucDaoJob, 5, 1))
+        assertEquals(4_000_000L, GameFormulas.professionRewardCopper(lucDaoJob, 6, 1))
+        assertEquals(50_000_000L, GameFormulas.professionRewardCopper(lucDaoJob, 7, 1))
+
+        // Library Floor 9 & 10 sync
+        assertEquals(setOf(ItemRarity.CUU_PHAM), GameCatalog.libraryFloorDef(9).allowedRarities)
+        assertEquals(10, GameCatalog.martialArtById("vk_thien_loi_cuu_phap")?.libraryFloor)
+        assertEquals(10, GameCatalog.martialArtById("bt_thap_tuyet_vo_hinh")?.libraryFloor)
+
+        // 4 high-tier cooking recipes exist with multi-source ingredients, cultivation gains, and speed buffs
+        val highRecipes = listOf(
+            "recipe_sam_ho_canh",
+            "recipe_linh_chi_giao_thang",
+            "recipe_chu_qua_tuyet_lien",
+            "recipe_cuu_tieu_ky_lan_yen"
+        )
+        highRecipes.forEach { id ->
+            val recipe = GameCatalog.cookingRecipeById(id)
+            assertNotNull(recipe)
+            recipe!!
+            assertTrue(recipe.cultivationSpeedBuffPct > 0.0)
+            assertTrue(recipe.cultivationSpeedBuffDurationSec > 0.0)
+            assertTrue(recipe.cultivationGainByResource.isNotEmpty())
+        }
+
+        // Cooking speed buff applies only when remainingSec > 0
+        val buffed = GameFormulas.computeStats(
+            GameState(cookingSpeedBuffPct = 25.0, cookingSpeedBuffRemainingSec = 120.0)
+        )
+        val unbuffed = GameFormulas.computeStats(
+            GameState(cookingSpeedBuffPct = 25.0, cookingSpeedBuffRemainingSec = 0.0)
+        )
+        assertEquals(25.0, buffed.cultivationSpeedBonusPct - unbuffed.cultivationSpeedBonusPct, 0.0001)
+    }
+
+    @Test
+    fun combatStatsConversion_andSevenExpeditionAreas_workAccurately() {
+        assertEquals(7, GameCatalog.expeditionAreas.size)
+        assertEquals(MajorRealm.entries.toSet(), GameCatalog.expeditionAreas.map { it.minRealm }.toSet())
+
+        val combat = GameFormulas.computeCombatStats(
+            total = StatBlock(lucDao = 100.0, thanPhap = 80.0, thePhach = 60.0, ngoTinh = 40.0, canCo = 50.0),
+            maxHp = 1_200.0
+        )
+        assertEquals(100.0 * 2.5 + 40.0 * 0.5, combat.atk, 0.0001)
+        assertEquals(60.0 * 1.8 + 50.0 * 0.6, combat.def, 0.0001)
+        assertEquals(80.0, combat.spd, 0.0001)
+        assertEquals(22.0, combat.dodgeVsEqualPct, 0.0001)
+        assertEquals(50.0, combat.critVsZeroAntiCritPct, 0.0001)
+        assertEquals(50.0, combat.antiCritScore, 0.0001)
+
+        // Strong Phàm Trần warrior clears Thanh Khê Ngoại Sơn and receives loot + reputation
+        val area1 = GameCatalog.expeditionAreaById("exp_thanh_khe")!!
+        val strongStats = GameFormulas.computeStats(
+            GameState(
+                hasJoinedSect = true,
+                hasCompletedKhaiMach = true,
+                baseStats = StatBlock(10.0, 10.0, 10.0, 10.0, 10.0),
+                cultivationProgress = 999.0
+            )
+        )
+        val battle = GameFormulas.simulateExpeditionBattle(
+            playerCombat = strongStats.combatStats,
+            playerCurrentHp = strongStats.maxHp,
+            playerNgoTinh = strongStats.total.ngoTinh,
+            playerCanCo = strongStats.total.canCo,
+            area = area1,
+            rng = kotlin.random.Random(42)
+        )
+        assertTrue(battle.won)
+        assertEquals(area1.reputationReward, battle.reputationGained)
+        assertTrue((battle.droppedMaterials["mat_khoang_tho"] ?: 0) in 1..2)
+        assertTrue(battle.remainingPlayerHp >= 1.0)
+    }
+
+    @Test
+    fun offlineSustainLoop_autoRepeatJobAndTuitionDebtCap_workAccurately() {
+        val startMs = 50_000_000L
+
+        // 1. Offline satiety locks at floor 1.0 (never drops to 0.0 or drains HP)
+        val hungryMeditator = GameState(
+            majorRealm = MajorRealm.MINH_KINH,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            satiety = 20.0,
+            hp = 200.0,
+            stamina = 120.0,
+            courtyardActivity = com.example.model.CourtyardActivity.MEDITATING_ON_MAT,
+            ownedMartialArts = mapOf("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet", GameFormulas.MASTERY_MAX_XP)),
+            lastUpdatedEpochMs = startMs
+        )
+        // Advance 3,600s -> without floor this would hit 0 satiety and starve; with floor it stops at 1.0 & completes closed-loop mat cycles
+        val (afterLongMat, _) = GameRepository.applyOfflineCatchup(hungryMeditator, startMs + 3_600_000L)
+        assertEquals(1.0, afterLongMat.satiety, 0.0001)
+        assertEquals(0, afterLongMat.starvingDays)
+        assertTrue(afterLongMat.hp >= 200.0)
+        assertTrue(afterLongMat.totalCyclesCompleted >= 20)
+        assertTrue(afterLongMat.cultivationProgress > 0.0)
+
+        // 2. Auto-Repeat Village Job offline simulates closed loop (Job <-> Bed Rest) and stops when Lv 10 tier-locked
+        val firstJob = GameCatalog.villageJobs.first()
+        val nearLv10Job = GameState(
+            majorRealm = MajorRealm.PHAM_TRAN,
+            stamina = 100.0,
+            satiety = 100.0,
+            totalCopper = 0L,
+            autoJobId = firstJob.id,
+            activeJob = ActiveJob(jobId = firstJob.id, elapsedSeconds = 0.0),
+            professions = mapOf(firstJob.id to ProfessionProgress(tier = 1, level = 9, xp = 490.0)),
+            lastUpdatedEpochMs = startMs
+        )
+        // Lv 9 req XP = 5 * 9 * 10 = 450? Wait: xp = 490 in level 10 or let's use level 9 req: 450 -> remaining to Lv 10?
+        // Actually in level 10, threshold = 550; let's verify Lv 10 at 540 XP reaches 550 XP and tier-locks after 1 turn!
+        val nearTierLock = nearLv10Job.copy(
+            professions = mapOf(firstJob.id to ProfessionProgress(tier = 1, level = 10, xp = 540.0))
+        )
+        val (afterJobOffline, _) = GameRepository.applyOfflineCatchup(nearTierLock, startMs + 300_000L)
+        assertEquals(1, afterJobOffline.professions[firstJob.id]?.tier)
+        assertEquals(10, afterJobOffline.professions[firstJob.id]?.level)
+        assertEquals(550.0, afterJobOffline.professions[firstJob.id]?.xp ?: 0.0, 0.0001)
+        assertEquals(null, afterJobOffline.autoJobId)
+        assertEquals(null, afterJobOffline.activeJob)
+        assertTrue(afterJobOffline.totalCopper > 0L)
+
+        // 3. Offline Võ Quán tuition cycles sync every 90s, cap debt at 2 months, and NEVER expel offline
+        val poorDisciple = GameState(
+            majorRealm = MajorRealm.PHAM_TRAN,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            sectRank = 2,
+            totalCopper = 0L,
+            tuitionCooldownSec = 90.0,
+            tuitionDebtMonths = 0,
+            lastUpdatedEpochMs = startMs
+        )
+        val (afterTenMonthsOffline, _) = GameRepository.applyOfflineCatchup(poorDisciple, startMs + 900_000L)
+        assertTrue(afterTenMonthsOffline.hasJoinedSect)
+        assertEquals(2, afterTenMonthsOffline.tuitionDebtMonths)
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -74,8 +75,10 @@ import java.util.Locale
 @Composable
 fun SettingsDialog(
     isDarkMode: Boolean,
+    autoSustainEnabled: Boolean,
     updateState: AppUpdateUiState,
     onSetDarkMode: (Boolean) -> Unit,
+    onSetAutoSustain: (Boolean) -> Unit,
     onOpenChronicle: () -> Unit,
     onCheckUpdateClick: () -> Unit,
     onOpenDebugPanel: () -> Unit,
@@ -199,6 +202,58 @@ fun SettingsDialog(
                                 uncheckedBorderColor = jade.borderBright.copy(alpha = 0.6f)
                             ),
                             modifier = Modifier.testTag("theme_mode_switch")
+                        )
+                    }
+
+                    // 1b. Auto-Sustain (Auto-Eat < 30% & Auto-Rest on Bed <-> Resume >= 90%)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RectangleShape)
+                            .background(jade.softSky.copy(alpha = 0.75f))
+                            .border(0.8.dp, jade.borderSubtle, RectangleShape)
+                            .clickable { onSetAutoSustain(!autoSustainEnabled) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Restaurant,
+                                contentDescription = null,
+                                tint = jade.accentText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Tự Động Ăn Uống & Nghỉ Ngơi",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (autoSustainEnabled) "Ăn khi đói <30 • Nghỉ giường & hồi 90% tự tiếp tục" else "Đang tắt (điều khiển thủ công)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = jade.accentText
+                                )
+                            }
+                        }
+
+                        Switch(
+                            checked = autoSustainEnabled,
+                            onCheckedChange = onSetAutoSustain,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = jade.onGlowText,
+                                checkedTrackColor = jade.glowStart,
+                                checkedBorderColor = jade.borderBright,
+                                uncheckedThumbColor = jade.accentText,
+                                uncheckedTrackColor = jade.progressTrack,
+                                uncheckedBorderColor = jade.borderBright.copy(alpha = 0.6f)
+                            ),
+                            modifier = Modifier.testTag("auto_sustain_switch")
                         )
                     }
 

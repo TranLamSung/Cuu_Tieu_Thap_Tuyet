@@ -66,6 +66,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -1271,12 +1272,12 @@ fun BreakthroughDialog(
 
             Surface(
                 color = MaterialTheme.colorScheme.background,
-                shape = JadeCardShape,
+                shape = RectangleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 450.dp)
-                    .shadow(10.dp, JadeCardShape)
-                    .clip(JadeCardShape)
+                    .shadow(10.dp, RectangleShape)
+                    .clip(RectangleShape)
                     .ricePaperGrain(jade.isDark)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1290,7 +1291,7 @@ fun BreakthroughDialog(
                         outerWidth = 1.25.dp,
                         inset = 3.dp,
                         cornerLength = 9.dp,
-                        cornerRadius = 8.dp
+                        cornerRadius = 0.dp
                     )
             ) {
                 Column(
@@ -1299,72 +1300,47 @@ fun BreakthroughDialog(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Header with icon, serif title, and top-right ✕ button
+                    // Header with icon & serif title (dismiss via outside tap / Back)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            val iconTint = when {
-                                selectThapTuyet -> jade.coinGold
-                                activePreview.canBreakthrough -> jade.cinnabar
-                                else -> jade.cinnabar
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(iconTint.copy(alpha = 0.12f))
-                                    .border(0.85.dp, iconTint.copy(alpha = 0.45f), RoundedCornerShape(6.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (activePreview.canBreakthrough) Icons.Filled.AutoAwesome else Icons.Filled.Warning,
-                                    contentDescription = null,
-                                    tint = iconTint,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Text(
-                                text = when {
-                                    selectThapTuyet -> "Cửu Cực • Thập Tuyệt"
-                                    activePreview.isPeakRealm -> "Đỉnh Cao Võ Đạo"
-                                    activePreview.canBreakthrough -> "Đột Phá Cảnh Giới"
-                                    else -> "Chưa Đủ Điều Kiện Đột Phá"
-                                },
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = WuxiaDisplayFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        val iconTint = when {
+                            selectThapTuyet -> jade.coinGold
+                            activePreview.canBreakthrough -> jade.cinnabar
+                            else -> jade.cinnabar
                         }
-                        Spacer(Modifier.width(8.dp))
-                        val closeShape = RoundedCornerShape(6.dp)
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(closeShape)
-                                .background(jade.progressTrack.copy(alpha = 0.72f))
-                                .border(0.8.dp, jade.borderBright.copy(alpha = 0.42f), closeShape)
-                                .clickable(onClick = onDismiss)
-                                .testTag("dialog_close_button"),
+                                .size(32.dp)
+                                .clip(RectangleShape)
+                                .background(iconTint.copy(alpha = 0.12f))
+                                .border(0.85.dp, iconTint.copy(alpha = 0.45f), RectangleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Đóng cửa sổ",
-                                tint = jade.inkMuted,
-                                modifier = Modifier.size(16.dp)
+                                imageVector = if (activePreview.canBreakthrough) Icons.Filled.AutoAwesome else Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = iconTint,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
+                        Text(
+                            text = when {
+                                selectThapTuyet -> "Cửu Cực • Thập Tuyệt"
+                                activePreview.isPeakRealm -> "Đỉnh Cao Võ Đạo"
+                                activePreview.canBreakthrough -> "Đột Phá Cảnh Giới"
+                                else -> "Chưa Đủ Điều Kiện Đột Phá"
+                            },
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     // Scrollable body
@@ -1521,83 +1497,152 @@ fun BreakthroughDialog(
                         )
                     }
 
-                    // Bottom action buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val secondaryShape = RoundedCornerShape(6.dp)
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = secondaryShape,
-                            border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.50f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("dismiss_breakthrough_button")
-                        ) {
-                            Text(
-                                text = if (activePreview.canBreakthrough) "Tiếp Tục Nén" else "Đã Hiểu",
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                    var showLowQiConfirm by remember(preview.currentAmount, selectThapTuyet) { mutableStateOf(false) }
 
-                        when {
-                            !activePreview.isPeakRealm && activePreview.canBreakthrough -> {
-                                val btnTop = if (selectThapTuyet) Color(0xFFECD69B) else Color(0xFFC94936)
-                                val btnBot = if (selectThapTuyet) Color(0xFFC5A059) else Color(0xFFA72C1E)
-                                val btnTxt = if (selectThapTuyet) Color(0xFF2B200E) else Color(0xFFFFFBF2)
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1.15f)
-                                        .shadow(2.dp, secondaryShape)
-                                        .clip(secondaryShape)
-                                        .background(Brush.verticalGradient(listOf(btnTop, btnBot)))
-                                        .border(0.9.dp, jade.brassGold.copy(alpha = 0.72f), secondaryShape)
-                                        .clickable(onClick = activeConfirm)
-                                        .padding(horizontal = 10.dp, vertical = 10.dp)
-                                        .testTag(
-                                            if (selectThapTuyet) "confirm_thap_tuyet_button" else "confirm_breakthrough_button"
-                                        ),
-                                    contentAlignment = Alignment.Center
+                    if (showLowQiConfirm && activePreview.requiresQiBloodWarning && !selectThapTuyet) {
+                        Surface(
+                            color = jade.cinnabar.copy(alpha = if (jade.isDark) 0.16f else 0.09f),
+                            shape = RectangleShape,
+                            border = BorderStroke(1.dp, jade.cinnabar.copy(alpha = 0.72f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("low_qi_breakthrough_warning")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Khí Huyết hiện đạt ${GameFormulas.formatDecimal(activePreview.currentAmount, 0)}/999. Nén thêm sẽ tăng vĩnh viễn +${GameFormulas.formatDecimal((999.0 - activePreview.currentAmount).coerceAtLeast(0.0) * GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT, 1)}% căn cốt (có thể dùng Bổ Nguyên Tái Tạo ở Minh Kình+ để bù sau).",
+                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    OutlinedButton(
+                                        onClick = { showLowQiConfirm = false },
+                                        shape = RectangleShape,
+                                        border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.55f)),
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = btnTxt, modifier = Modifier.size(15.dp))
                                         Text(
-                                            text = if (selectThapTuyet) "Phá Hạn Thập Tuyệt" else "Đột Phá Ngay",
+                                            text = "Tiếp Tục Nén",
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .background(Brush.verticalGradient(listOf(Color(0xFFC94936), Color(0xFFA72C1E))))
+                                            .border(0.9.dp, jade.brassGold.copy(alpha = 0.75f), RectangleShape)
+                                            .clickable {
+                                                showLowQiConfirm = false
+                                                onDismiss()
+                                                activeConfirm()
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                                            .testTag("confirm_low_qi_breakthrough_button"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Vẫn Đột Phá",
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = btnTxt,
+                                            color = Color(0xFFFFFBF2),
                                             maxLines = 1
                                         )
                                     }
                                 }
                             }
-                            !hasJoinedSect -> {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1.15f)
-                                        .shadow(2.dp, secondaryShape)
-                                        .clip(secondaryShape)
-                                        .background(Brush.verticalGradient(listOf(Color(0xFFECD69B), Color(0xFFC5A059))))
-                                        .border(0.9.dp, Color(0xFF8B6A2B).copy(alpha = 0.75f), secondaryShape)
-                                        .clickable {
-                                            onDismiss()
-                                            onGoToMartialHall()
+                        }
+                    } else {
+                        // Bottom action buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val secondaryShape = RectangleShape
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                shape = secondaryShape,
+                                border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.50f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("dismiss_breakthrough_button")
+                            ) {
+                                Text(
+                                    text = if (activePreview.canBreakthrough) "Tiếp Tục Nén" else "Đã Hiểu",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            when {
+                                !activePreview.isPeakRealm && activePreview.canBreakthrough -> {
+                                    val btnTop = if (selectThapTuyet) Color(0xFFECD69B) else Color(0xFFC94936)
+                                    val btnBot = if (selectThapTuyet) Color(0xFFC5A059) else Color(0xFFA72C1E)
+                                    val btnTxt = if (selectThapTuyet) Color(0xFF2B200E) else Color(0xFFFFFBF2)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1.15f)
+                                            .shadow(2.dp, secondaryShape)
+                                            .clip(secondaryShape)
+                                            .background(Brush.verticalGradient(listOf(btnTop, btnBot)))
+                                            .border(0.9.dp, jade.brassGold.copy(alpha = 0.72f), secondaryShape)
+                                            .clickable {
+                                                if (activePreview.requiresQiBloodWarning && !selectThapTuyet) {
+                                                    showLowQiConfirm = true
+                                                } else {
+                                                    onDismiss()
+                                                    activeConfirm()
+                                                }
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                                            .testTag(
+                                                if (selectThapTuyet) "confirm_thap_tuyet_button" else "confirm_breakthrough_button"
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = btnTxt, modifier = Modifier.size(15.dp))
+                                            Text(
+                                                text = if (selectThapTuyet) "Phá Hạn Thập Tuyệt" else "Đột Phá Ngay",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = btnTxt,
+                                                maxLines = 1
+                                            )
                                         }
-                                        .padding(horizontal = 10.dp, vertical = 10.dp)
-                                        .testTag("dialog_go_martial_hall"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Đến Võ Quán",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(0xFF2B200E),
-                                        maxLines = 1
-                                    )
+                                    }
+                                }
+                                !hasJoinedSect -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1.15f)
+                                            .shadow(2.dp, secondaryShape)
+                                            .clip(secondaryShape)
+                                            .background(Brush.verticalGradient(listOf(Color(0xFFECD69B), Color(0xFFC5A059))))
+                                            .border(0.9.dp, Color(0xFF8B6A2B).copy(alpha = 0.75f), secondaryShape)
+                                            .clickable {
+                                                onDismiss()
+                                                onGoToMartialHall()
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                                            .testTag("dialog_go_martial_hall"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Đến Võ Quán",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = Color(0xFF2B200E),
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
