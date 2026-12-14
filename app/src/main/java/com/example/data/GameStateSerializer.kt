@@ -121,6 +121,7 @@ object GameStateSerializer {
         } else {
             root.put("activeJob", JSONObject.NULL)
         }
+        root.put("autoJobId", state.autoJobId ?: JSONObject.NULL)
 
         val profObj = JSONObject()
         state.professions.forEach { (id, prog) ->
@@ -247,6 +248,11 @@ object GameStateSerializer {
                 } else null
             }
         } else null
+        val autoJobId = if (!root.has("autoJobId") || root.isNull("autoJobId")) {
+            null
+        } else {
+            root.optString("autoJobId", "").takeIf { it.isNotEmpty() && GameCatalog.jobById(it) != null }
+        }
 
         val professions = mutableMapOf<String, ProfessionProgress>()
         root.optJSONObject("professions")?.let { obj ->
@@ -393,6 +399,7 @@ object GameStateSerializer {
             plots = plots,
             isFarmUnifiedSpiritEye = isFarmUnifiedSpiritEye,
             activeJob = activeJob,
+            autoJobId = autoJobId,
             professions = professions,
             sectExamElapsedSec = sectExamElapsedSec,
             businessLevels = jsonToMapInt(root.optJSONObject("businessLevels")),

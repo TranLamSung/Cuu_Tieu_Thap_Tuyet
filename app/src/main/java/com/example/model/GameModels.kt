@@ -937,6 +937,7 @@ data class GameState(
     val plots: List<FarmPlot> = defaultFarmPlots(),
     val isFarmUnifiedSpiritEye: Boolean = false,
     val activeJob: ActiveJob? = null,
+    val autoJobId: String? = null,
     val professions: Map<String, ProfessionProgress> = emptyMap(),
     val sectExamElapsedSec: Double? = null,
     val businessLevels: Map<String, Int> = emptyMap(),

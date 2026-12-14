@@ -278,6 +278,7 @@ class GameRepository(private val dao: GameSaveDao) {
             var nextBaseStats = parsed.baseStats
             var nextProfessions = parsed.professions
             var nextActiveJob = parsed.activeJob
+            var nextAutoJobId = parsed.autoJobId
             if (nextActiveJob != null) {
                 val jobDef = GameCatalog.jobById(nextActiveJob.jobId)
                 if (jobDef == null) {
@@ -336,6 +337,7 @@ class GameRepository(private val dao: GameSaveDao) {
                 courtyardActivity = com.example.model.CourtyardActivity.IDLE
                 autoCultivate = false
                 nextActiveJob = null
+                nextAutoJobId = null
                 nextSectExamElapsed = null
             }
 
@@ -376,6 +378,7 @@ class GameRepository(private val dao: GameSaveDao) {
                 consumables = nextConsumables,
                 plots = newPlots,
                 activeJob = nextActiveJob,
+                autoJobId = nextAutoJobId,
                 professions = nextProfessions,
                 sectExamElapsedSec = nextSectExamElapsed,
                 businessLevels = nextBusinessLevels,

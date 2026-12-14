@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,21 +60,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.model.BusinessDef
 import com.example.model.EquipmentSetStyle
 import com.example.model.EquipmentSlot
 import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
+import com.example.model.KhaiMachItemDef
 import com.example.model.MajorRealm
 import com.example.model.MartialGrade
 import com.example.model.MartialType
 import com.example.model.ProfessionProgress
 import com.example.model.VillageJobDef
+import com.example.ui.components.CopperCoinIcon
 import com.example.ui.components.GlowingProgressBar
+import com.example.ui.components.GoldIngotIcon
 import com.example.ui.components.JadeCard
 import com.example.ui.components.RarityBadge
 import com.example.ui.components.RarityItemIconBox
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.SilverIngotIcon
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.pressScale
@@ -88,11 +94,7 @@ enum class ManualShopFilter(val label: String) {
     ALL("Tất cả Bí Tịch"),
     CONG_PHAP("Công Pháp"),
     VO_KY("Võ Kỹ"),
-    BI_THUAT("Bí Thuật"),
-    SO_PHAM("Nhất–Tam Phẩm"),
-    TRUNG_PHAM("Tứ–Lục Phẩm"),
-    CAO_PHAM("Thất–Bát Phẩm"),
-    DINH_PHONG("Cửu Phẩm–Thập Tuyệt")
+    BI_THUAT("Bí Thuật")
 }
 
 enum class MarketTab(val label: String) {
@@ -100,27 +102,6 @@ enum class MarketTab(val label: String) {
     INGREDIENTS("Nguyên Liệu"),
     FERTILIZERS("Phân Bón"),
     SELL("Bán")
-}
-
-enum class MarketSeedFilter(val label: String) {
-    ALL("Tất cả Cấp Đất"),
-    SOIL_1_3("Đất Cấp 1–3 (Phàm)"),
-    SOIL_4_5("Đất Cấp 4–5 (Linh)"),
-    SOIL_6_7("Đất Cấp 6–7 (Huyền)"),
-    SOIL_8("Đất Cấp 8 (Địa)"),
-    SOIL_9_10("Đất Cấp 9–10 (Thiên)")
-}
-
-enum class EstateRealmFilter(val label: String, val realm: MajorRealm? = null, val ownedOnly: Boolean = false) {
-    ALL("Tất cả Sản Nghiệp"),
-    OWNED("Đã Sở Hữu", ownedOnly = true),
-    PHAM_TRAN("Phàm Trần", realm = MajorRealm.PHAM_TRAN),
-    MINH_KINH("Minh Kình", realm = MajorRealm.MINH_KINH),
-    AM_KINH("Ám Kình", realm = MajorRealm.AM_KINH),
-    TONG_SU("Tông Sư", realm = MajorRealm.TONG_SU),
-    DAI_TONG_SU("Đại Tông Sư", realm = MajorRealm.DAI_TONG_SU),
-    HAU_THIEN("Hậu Thiên", realm = MajorRealm.HAU_THIEN),
-    TIEN_THIEN("Tiên Thiên", realm = MajorRealm.TIEN_THIEN)
 }
 
 private data class TownBevelPalette(
@@ -206,7 +187,7 @@ internal fun TownBeveledActionButton(
         }
     }
 
-    val shape = RoundedCornerShape(5.dp)
+    val shape = RectangleShape
     Box(
         modifier = modifier
             .pressScale(interactionSource, enabled = enabled)
@@ -355,10 +336,6 @@ fun LazyListScope.manualShopItems(
                 ManualShopFilter.CONG_PHAP -> def.type == MartialType.CONG_PHAP
                 ManualShopFilter.VO_KY -> def.type == MartialType.VO_KY
                 ManualShopFilter.BI_THUAT -> def.type == MartialType.BI_THUAT
-                ManualShopFilter.SO_PHAM -> def.grade.tier in 1..3
-                ManualShopFilter.TRUNG_PHAM -> def.grade.tier in 4..6
-                ManualShopFilter.CAO_PHAM -> def.grade.tier in 7..8
-                ManualShopFilter.DINH_PHONG -> def.grade.tier in 9..10
             }
         }
 
@@ -519,8 +496,112 @@ private fun MartialGradeBadge(grade: MartialGrade) {
 fun LazyListScope.alchemyShopItems(
     state: GameState,
     realmFilter: MajorRealm?,
-    onBuyConsumable: (String, Int) -> Unit
+    onBuyConsumable: (String, Int) -> Unit,
+    onBuyKhaiMachItem: (String) -> Unit
 ) {
+    if (realmFilter == null || realmFilter == MajorRealm.PHAM_TRAN) {
+        item(key = "hdr_alchemy_khai_mach") {
+            SectionHeader(
+                title = "Bảo Vật Khai Mạch",
+                trailing = if (state.hasCompletedKhaiMach) {
+                    "Đã Khai Mạch"
+                } else {
+                    "${state.ownedKhaiMachItemIds.size}/${GameCatalog.khaiMachItems.size} món"
+                }
+            )
+        }
+        items(GameCatalog.khaiMachItems, key = { "alchemy_km_${it.id}" }) { kmItem ->
+            val jade = JadeTheme.colors
+            val isOwned = kmItem.id in state.ownedKhaiMachItemIds
+            val canBuy = !isOwned && !state.hasCompletedKhaiMach && state.totalCopper >= kmItem.priceCopper
+            val iconCategory = when (kmItem.id) {
+                "km_huyet_mach_thao" -> WuxiaItemCategory.SEED
+                "km_thong_khieu_dan" -> WuxiaItemCategory.PILL
+                else -> WuxiaItemCategory.ACCESSORY
+            }
+            JadeCard(
+                highlighted = isOwned || state.hasCompletedKhaiMach,
+                borderColor = if (isOwned || state.hasCompletedKhaiMach) {
+                    jade.statusSuccess.copy(alpha = 0.65f)
+                } else {
+                    kmItem.rarity.color.copy(alpha = 0.50f)
+                },
+                contentPadding = PaddingValues(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RarityItemIconBox(
+                        category = iconCategory,
+                        rarityColor = if (isOwned || state.hasCompletedKhaiMach) jade.statusSuccess else kmItem.rarity.color,
+                        size = 42.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = kmItem.name,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = WuxiaDisplayFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (isOwned || state.hasCompletedKhaiMach) jade.statusSuccess else kmItem.rarity.color,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            RarityBadge(kmItem.rarity)
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = kmItem.description,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InlineCurrencyWithIcons(
+                        totalCopper = kmItem.priceCopper,
+                        textColor = jade.coinGold
+                    )
+                    if (isOwned || state.hasCompletedKhaiMach) {
+                        CinnabarSealStamp(
+                            text = if (state.hasCompletedKhaiMach) "Đã Khai Mạch" else "Đã có",
+                            sealColor = jade.statusSuccess
+                        )
+                    } else {
+                        TownBeveledActionButton(
+                            text = "Mua",
+                            tone = if (canBuy) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
+                            enabled = canBuy,
+                            onClick = { onBuyKhaiMachItem(kmItem.id) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier
+                                .width(84.dp)
+                                .testTag("buy_khai_mach_${kmItem.id}")
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "hdr_alchemy_pills") {
+            SectionHeader(
+                title = "Đan Dược Tu Luyện",
+                trailing = "${GameCatalog.consumables.count { realmFilter == null || it.minRealm == realmFilter }} loại"
+            )
+        }
+    }
+
     val list = GameCatalog.consumables.filter { realmFilter == null || it.minRealm == realmFilter }
     items(list, key = { it.id }) { pill ->
         val jade = JadeTheme.colors
@@ -909,6 +990,7 @@ fun LazyListScope.equipmentMaterialShopItems(
 fun LazyListScope.villageJobItems(
     state: GameState,
     onStartJob: (String) -> Unit,
+    onToggleAutoJob: (String) -> Unit,
     onEvolveProfession: (String) -> Unit,
     onShowJobDetail: (VillageJobDef) -> Unit
 ) {
@@ -923,15 +1005,17 @@ fun LazyListScope.villageJobItems(
         val nextTierRealmName = MajorRealm.entries.getOrNull(prog.tier)?.displayName
         val isBusy = state.activeJob != null
         val isThisActive = state.activeJob?.jobId == job.id
+        val isAutoOn = state.autoJobId == job.id
         val enoughStam = state.stamina >= job.staminaCost
         val isLevelMaxed = prog.level >= GameCatalog.PROFESSION_MAX_LEVEL
         val xpProgress = if (isLevelMaxed) 1f else (prog.xp / reqXp).toFloat().coerceIn(0f, 1f)
-        val infoShape = RoundedCornerShape(4.dp)
+        val infoShape = RectangleShape
 
         JadeCard(
-            highlighted = canEvolve || isThisActive,
+            highlighted = canEvolve || isThisActive || isAutoOn,
             borderColor = when {
                 canEvolve -> jade.brassGold.copy(alpha = 0.88f)
+                isAutoOn -> jade.brassGold.copy(alpha = 0.72f)
                 isThisActive -> jade.pineNavSurface.copy(alpha = 0.72f)
                 else -> null
             },
@@ -981,24 +1065,6 @@ fun LazyListScope.villageJobItems(
                                 )
                             }
                         }
-                        Surface(
-                            color = jade.cardElevated,
-                            shape = infoShape,
-                            border = BorderStroke(0.75.dp, jade.brassGold.copy(alpha = 0.45f))
-                        ) {
-                            Text(
-                                text = "Bậc ${prog.tier}/${GameCatalog.PROFESSION_MAX_TIER} • C${prog.level}/${GameCatalog.PROFESSION_MAX_LEVEL}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = WuxiaMonoFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 9.5.sp
-                                ),
-                                color = if (canEvolve) jade.coinGold else jade.accentText,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                            )
-                        }
                     }
                     if (isTierMaxedWaitingRealm && nextTierRealmName != null) {
                         Spacer(Modifier.height(2.dp))
@@ -1011,35 +1077,52 @@ fun LazyListScope.villageJobItems(
                         )
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                val actionButtonModifier = Modifier
-                    .width(88.dp)
-                    .height(32.dp)
-                if (canEvolve) {
+                Spacer(Modifier.width(6.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     TownBeveledActionButton(
-                        text = "Tiến Hóa",
-                        tone = WuxiaBevelTone.BRASS_GOLD,
-                        enabled = true,
-                        onClick = { onEvolveProfession(job.id) },
-                        fontSize = 11.5f,
+                        text = if (isAutoOn) "Auto: Bật" else "Auto: Tắt",
+                        tone = if (isAutoOn) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
+                        enabled = !state.isDeceased,
+                        onClick = { onToggleAutoJob(job.id) },
+                        fontSize = 10f,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        modifier = actionButtonModifier.testTag("evolve_job_${job.id}")
+                        modifier = Modifier
+                            .width(64.dp)
+                            .height(32.dp)
+                            .testTag("auto_job_${job.id}")
                     )
-                } else {
-                    val canStart = !isBusy && enoughStam && !state.isDeceased
-                    TownBeveledActionButton(
-                        text = when {
-                            isThisActive -> "Đang làm"
-                            !enoughStam -> "Thiếu TL"
-                            else -> "Làm"
-                        },
-                        tone = if (canStart) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
-                        enabled = canStart,
-                        onClick = { onStartJob(job.id) },
-                        fontSize = 11.5f,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        modifier = actionButtonModifier.testTag("start_job_${job.id}")
-                    )
+                    val actionButtonModifier = Modifier
+                        .width(74.dp)
+                        .height(32.dp)
+                    if (canEvolve) {
+                        TownBeveledActionButton(
+                            text = "Tiến Hóa",
+                            tone = WuxiaBevelTone.BRASS_GOLD,
+                            enabled = true,
+                            onClick = { onEvolveProfession(job.id) },
+                            fontSize = 11f,
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            modifier = actionButtonModifier.testTag("evolve_job_${job.id}")
+                        )
+                    } else {
+                        val canStart = !isBusy && enoughStam && !state.isDeceased
+                        TownBeveledActionButton(
+                            text = when {
+                                isThisActive -> "Đang làm"
+                                !enoughStam -> "Thiếu TL"
+                                else -> "Làm"
+                            },
+                            tone = if (canStart) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
+                            enabled = canStart,
+                            onClick = { onStartJob(job.id) },
+                            fontSize = 11f,
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            modifier = actionButtonModifier.testTag("start_job_${job.id}")
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(5.dp))
@@ -1264,6 +1347,394 @@ fun JobDetailDialog(
                                         color = jade.coinGold
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun InlineCurrencyWithIcons(
+    totalCopper: Long,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 12.dp,
+    fontSize: Float = 11.5f,
+    showPerSecSuffix: Boolean = false
+) {
+    val breakdown = GameFormulas.splitCurrency(totalCopper)
+    val style = MaterialTheme.typography.labelSmall.copy(
+        fontFamily = WuxiaMonoFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = fontSize.sp,
+        fontFeatureSettings = "tnum"
+    )
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        if (breakdown.gold > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = "${breakdown.gold}", style = style, color = textColor, maxLines = 1, softWrap = false)
+                GoldIngotIcon(size = iconSize)
+            }
+        }
+        if (breakdown.silver > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = "${breakdown.silver}", style = style, color = textColor, maxLines = 1, softWrap = false)
+                SilverIngotIcon(size = iconSize)
+            }
+        }
+        if (breakdown.copper > 0 || (breakdown.gold == 0L && breakdown.silver == 0L)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = "${breakdown.copper}", style = style, color = textColor, maxLines = 1, softWrap = false)
+                CopperCoinIcon(size = iconSize)
+            }
+        }
+        if (showPerSecSuffix) {
+            Text(text = "/s", style = style, color = textColor, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+fun BusinessDetailDialog(
+    biz: BusinessDef,
+    state: GameState,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val lvl = state.businessLevels[biz.id] ?: 0
+    val isMax = lvl >= biz.maxLevel
+    val realmOk = lvl > 0 || state.majorRealm.order >= biz.minRealm.order
+    val cost = GameCatalog.businessUpgradeCost(biz, lvl)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.54f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 18.dp, vertical = 22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp)
+                    .shadow(10.dp, RectangleShape)
+                    .clip(RectangleShape)
+                    .ricePaperGrain(jade.isDark)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .ancientDoubleFrame(
+                        outerColor = jade.brassGold.copy(alpha = 0.85f),
+                        innerColor = jade.borderBright.copy(alpha = 0.25f),
+                        cornerAccentColor = jade.pineNavSurface,
+                        outerWidth = 1.2.dp,
+                        inset = 3.dp,
+                        cornerLength = 8.dp,
+                        cornerRadius = 0.dp
+                    )
+                    .testTag("biz_detail_dialog_${biz.id}")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = biz.name,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = WuxiaDisplayFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (biz.isSectEstate) jade.coinGold else jade.accentText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            color = jade.cardElevated,
+                            shape = RectangleShape,
+                            border = BorderStroke(0.8.dp, jade.brassGold.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                text = when {
+                                    biz.isSectEstate && lvl > 0 -> "Tông Môn • Cấp $lvl/${biz.maxLevel}"
+                                    biz.isSectEstate -> "Tông Môn"
+                                    lvl > 0 -> "Cấp $lvl/${biz.maxLevel}"
+                                    else -> "Chưa sở hữu"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (lvl > 0) jade.statusSuccess else jade.coinGold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    if (biz.description.isNotBlank()) {
+                        Text(
+                            text = biz.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Surface(
+                        color = jade.softSky,
+                        shape = RectangleShape,
+                        border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.40f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Thu nhập mỗi cấp:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                InlineCurrencyWithIcons(
+                                    totalCopper = biz.incomePerSecCopper,
+                                    textColor = jade.statusSuccess,
+                                    showPerSecSuffix = true
+                                )
+                            }
+                            if (lvl > 0) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "Hiện tại (Cấp $lvl):",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    InlineCurrencyWithIcons(
+                                        totalCopper = biz.incomePerSecCopper * lvl,
+                                        textColor = jade.statusSuccess,
+                                        showPerSecSuffix = true
+                                    )
+                                }
+                            }
+                            if (!isMax) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (lvl == 0) "Giá mua:" else "Giá nâng cấp:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    InlineCurrencyWithIcons(
+                                        totalCopper = cost,
+                                        textColor = jade.coinGold
+                                    )
+                                }
+                            }
+                            if (biz.minRealm.order > 0) {
+                                Text(
+                                    text = "Yêu cầu cảnh giới: ${biz.minRealm.displayName}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (realmOk) jade.inkMuted else jade.cinnabar
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun KhaiMachItemDetailDialog(
+    item: KhaiMachItemDef,
+    isOwned: Boolean,
+    hasCompletedKhaiMach: Boolean,
+    onDismiss: () -> Unit
+) {
+    val jade = JadeTheme.colors
+    val iconCategory = when (item.id) {
+        "km_huyet_mach_thao" -> WuxiaItemCategory.SEED
+        "km_thong_khieu_dan" -> WuxiaItemCategory.PILL
+        else -> WuxiaItemCategory.ACCESSORY
+    }
+    val ownedOrDone = isOwned || hasCompletedKhaiMach
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.54f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+                .padding(horizontal = 18.dp, vertical = 22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                shape = RectangleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 410.dp)
+                    .shadow(10.dp, RectangleShape)
+                    .clip(RectangleShape)
+                    .ricePaperGrain(jade.isDark)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .ancientDoubleFrame(
+                        outerColor = if (ownedOrDone) jade.statusSuccess else item.rarity.color.copy(alpha = 0.85f),
+                        innerColor = jade.borderBright.copy(alpha = 0.25f),
+                        cornerAccentColor = jade.pineNavSurface,
+                        outerWidth = 1.2.dp,
+                        inset = 3.dp,
+                        cornerLength = 8.dp,
+                        cornerRadius = 0.dp
+                    )
+                    .testTag("khai_mach_detail_dialog_${item.id}")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RarityItemIconBox(
+                            category = iconCategory,
+                            rarityColor = if (ownedOrDone) jade.statusSuccess else item.rarity.color,
+                            size = 44.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = WuxiaDisplayFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (ownedOrDone) jade.statusSuccess else item.rarity.color
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RarityBadge(item.rarity)
+                                Surface(
+                                    color = jade.cardElevated,
+                                    shape = RectangleShape,
+                                    border = BorderStroke(
+                                        0.8.dp,
+                                        if (ownedOrDone) jade.statusSuccess.copy(alpha = 0.7f) else jade.brassGold.copy(alpha = 0.55f)
+                                    )
+                                ) {
+                                    Text(
+                                        text = when {
+                                            hasCompletedKhaiMach -> "Đã Khai Mạch"
+                                            isOwned -> "Đã sở hữu"
+                                            else -> "Chưa sở hữu"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = WuxiaMonoFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (ownedOrDone) jade.statusSuccess else jade.cinnabar,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = item.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Surface(
+                        color = jade.softSky,
+                        shape = RectangleShape,
+                        border = BorderStroke(0.8.dp, jade.borderBright.copy(alpha = 0.40f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Giá tại Đan Dược Đường:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                InlineCurrencyWithIcons(
+                                    totalCopper = item.priceCopper,
+                                    textColor = jade.coinGold
+                                )
+                            }
+                            if (!ownedOrDone) {
+                                Text(
+                                    text = "Hãy ghé Đan Dược Đường trên Địa Đồ để thỉnh bảo vật này.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = jade.accentText
+                                )
                             }
                         }
                     }

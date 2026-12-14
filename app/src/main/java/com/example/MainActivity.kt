@@ -280,6 +280,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onBuyCookingIngredient = viewModel::buyCookingIngredient,
                                 onBuyFertilizer = viewModel::buyFertilizer,
                                 onStartJob = viewModel::startVillageJob,
+                                onToggleAutoJob = viewModel::toggleAutoVillageJob,
                                 onEvolveProfession = viewModel::evolveVillageProfession
                             )
                         }

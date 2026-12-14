@@ -171,6 +171,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         courtyardActivity = CourtyardActivity.IDLE,
                         autoCultivate = false,
                         activeJob = null,
+                        autoJobId = null,
                         sectExamElapsedSec = null,
                         lastUpdatedEpochMs = System.currentTimeMillis()
                     )
@@ -201,7 +202,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val effStamRegen = GameFormulas.effectiveActivityStaminaRegenPerSec(current, stats)
             val hp = min(stats.maxHp, satietyTick.nextHp + effHpRegen * dt)
             var stamina = min(stats.maxStamina, current.stamina + effStamRegen * dt)
-            val satiety = satietyTick.nextSatiety
+            var satiety = satietyTick.nextSatiety
 
             var totalCopper = current.totalCopper
             var cultProgress = current.cultivationProgress
@@ -417,6 +418,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
             // 5. Hệ thống 5 Nghề tại Thôn (chỉ thưởng Tiền công + Điểm Căn Cốt + EXP nghề)
             var activeJob = current.activeJob
+            var autoJobId = current.autoJobId
             if (activeJob != null) {
                 val jobDef = GameCatalog.jobById(activeJob.jobId)
                 if (jobDef == null) {
@@ -448,6 +450,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     } else {
                         activeJob = activeJob.copy(elapsedSeconds = nextElapsed)
                     }
+                }
+            }
+            if (activeJob == null && autoJobId != null && !reachedLifespan) {
+                val autoDef = GameCatalog.jobById(autoJobId)
+                if (autoDef == null) {
+                    autoJobId = null
+                } else if (stamina >= autoDef.staminaCost) {
+                    stamina = (stamina - autoDef.staminaCost).coerceAtLeast(0.0)
+                    satiety = (satiety - autoDef.satietyCost).coerceAtLeast(0.0)
+                    activeJob = ActiveJob(jobId = autoDef.id, elapsedSeconds = 0.0)
                 }
             }
 
@@ -522,6 +534,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isCultivating = false
                 courtyardActivity = CourtyardActivity.IDLE
                 activeJob = null
+                autoJobId = null
                 sectExamElapsed = null
                 deceasedToast = "Thọ nguyên đã cạn — Nhân vật đã Tọa Hóa."
             }
@@ -567,6 +580,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 seeds = seeds,
                 plots = updatedPlots,
                 activeJob = activeJob,
+                autoJobId = autoJobId,
                 professions = professions,
                 sectExamElapsedSec = sectExamElapsed,
                 businessLevels = businessLevels,
@@ -1974,6 +1988,41 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleAutoVillageJob(jobId: String) {
+        val def = GameCatalog.jobById(jobId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val turningOff = current.autoJobId == jobId
+        if (turningOff) {
+            _state.update { it.copy(autoJobId = null) }
+            emitToast("Đã tắt tự động làm ${def.name}.")
+            return
+        }
+        var startedImmediately = false
+        _state.update { s ->
+            if (s.activeJob == null && s.stamina >= def.staminaCost) {
+                startedImmediately = true
+                s.copy(
+                    stamina = (s.stamina - def.staminaCost).coerceAtLeast(0.0),
+                    satiety = (s.satiety - def.satietyCost).coerceAtLeast(0.0),
+                    activeJob = ActiveJob(jobId = jobId, elapsedSeconds = 0.0),
+                    autoJobId = jobId
+                )
+            } else {
+                s.copy(autoJobId = jobId)
+            }
+        }
+        val msg = when {
+            startedImmediately -> "Đã bật tự động làm ${def.name}."
+            current.activeJob != null -> "Đã bật tự động ${def.name} (chờ xong việc hiện tại)."
+            else -> "Đã bật tự động ${def.name} (chờ đủ Thể Lực)."
+        }
+        emitToast(msg, isPositive = true)
+    }
+
     fun evolveVillageProfession(jobId: String) {
         val def = GameCatalog.jobById(jobId) ?: return
         val current = _state.value
@@ -2816,6 +2865,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             var nextBaseStats = s.baseStats
             var nextProfessions = s.professions
             var nextActiveJob = s.activeJob
+            var nextAutoJobId = s.autoJobId
             if (nextActiveJob != null) {
                 val jobDef = GameCatalog.jobById(nextActiveJob.jobId)
                 if (jobDef == null) {
@@ -2882,6 +2932,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isCultivating = false
                 courtyardActivity = CourtyardActivity.IDLE
                 nextActiveJob = null
+                nextAutoJobId = null
                 nextSectExamElapsed = null
             }
 
@@ -2922,6 +2973,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 consumables = nextConsumables,
                 plots = newPlots,
                 activeJob = nextActiveJob,
+                autoJobId = nextAutoJobId,
                 professions = nextProfessions,
                 sectExamElapsedSec = nextSectExamElapsed,
                 businessLevels = nextBizLevels,

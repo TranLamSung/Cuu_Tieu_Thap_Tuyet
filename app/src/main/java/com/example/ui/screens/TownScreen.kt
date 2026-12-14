@@ -16,6 +16,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,17 +57,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.BusinessDef
 import com.example.model.ComputedStats
 import com.example.model.EquipmentSetStyle
 import com.example.model.EquipmentSlot
@@ -73,6 +79,7 @@ import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.ItemRarity
+import com.example.model.KhaiMachItemDef
 import com.example.model.MajorRealm
 import com.example.model.RealmResourceType
 import com.example.model.TownBuilding
@@ -125,6 +132,7 @@ fun TownScreen(
     onBuyCookingIngredient: (String, Int) -> Unit,
     onBuyFertilizer: (String, Int) -> Unit,
     onStartJob: (String) -> Unit,
+    onToggleAutoJob: (String) -> Unit,
     onEvolveProfession: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -155,6 +163,7 @@ fun TownScreen(
             onBuyCookingIngredient = onBuyCookingIngredient,
             onBuyFertilizer = onBuyFertilizer,
             onStartJob = onStartJob,
+            onToggleAutoJob = onToggleAutoJob,
             onEvolveProfession = onEvolveProfession,
             modifier = modifier
         )
@@ -170,6 +179,7 @@ fun TownScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TownBuildingDetailScreen(
     building: TownBuilding,
@@ -196,6 +206,7 @@ private fun TownBuildingDetailScreen(
     onBuyCookingIngredient: (String, Int) -> Unit,
     onBuyFertilizer: (String, Int) -> Unit,
     onStartJob: (String) -> Unit,
+    onToggleAutoJob: (String) -> Unit,
     onEvolveProfession: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -207,17 +218,31 @@ private fun TownBuildingDetailScreen(
     var eqSlotFilter by remember { mutableStateOf<EquipmentSlot?>(null) }
     var eqRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
     var eqStyleFilter by remember { mutableStateOf<EquipmentSetStyle?>(null) }
-    var innRealmFilter by remember { mutableStateOf<MajorRealm?>(null) }
-    var estateFilter by remember { mutableStateOf(EstateRealmFilter.ALL) }
     var marketTab by remember { mutableStateOf(MarketTab.SEEDS) }
-    var marketSeedFilter by remember { mutableStateOf(MarketSeedFilter.ALL) }
     var detailJob by remember { mutableStateOf<VillageJobDef?>(null) }
+    var detailBusiness by remember { mutableStateOf<BusinessDef?>(null) }
+    var detailKhaiMachItem by remember { mutableStateOf<KhaiMachItemDef?>(null) }
 
     detailJob?.let { job ->
         JobDetailDialog(
             job = job,
             state = state,
             onDismiss = { detailJob = null }
+        )
+    }
+    detailBusiness?.let { biz ->
+        BusinessDetailDialog(
+            biz = biz,
+            state = state,
+            onDismiss = { detailBusiness = null }
+        )
+    }
+    detailKhaiMachItem?.let { kmItem ->
+        KhaiMachItemDetailDialog(
+            item = kmItem,
+            isOwned = kmItem.id in state.ownedKhaiMachItemIds,
+            hasCompletedKhaiMach = state.hasCompletedKhaiMach,
+            onDismiss = { detailKhaiMachItem = null }
         )
     }
 
@@ -291,14 +316,8 @@ private fun TownBuildingDetailScreen(
             onSelectEqRealm = { eqRealmFilter = it },
             eqStyleFilter = eqStyleFilter,
             onSelectEqStyle = { eqStyleFilter = it },
-            innRealmFilter = innRealmFilter,
-            onSelectInnRealm = { innRealmFilter = it },
-            estateFilter = estateFilter,
-            onSelectEstateFilter = { estateFilter = it },
             marketTab = marketTab,
             onSelectMarketTab = { marketTab = it },
-            marketSeedFilter = marketSeedFilter,
-            onSelectMarketSeedFilter = { marketSeedFilter = it },
             onCollectBusinessIncome = onCollectBusinessIncome
         )
 
@@ -321,7 +340,7 @@ private fun TownBuildingDetailScreen(
                         onJoinMartialHall = onJoinMartialHall,
                         onPracticeMartialHall = onPracticeMartialHall,
                         onPayMonthlyTuition = onPayMonthlyTuition,
-                        onBuyKhaiMachItem = onBuyKhaiMachItem,
+                        onShowKhaiMachDetail = { detailKhaiMachItem = it },
                         onCompleteKhaiMach = onCompleteKhaiMach
                     )
                 }
@@ -339,7 +358,8 @@ private fun TownBuildingDetailScreen(
                     alchemyShopItems(
                         state = state,
                         realmFilter = alchemyRealmFilter,
-                        onBuyConsumable = onBuyConsumable
+                        onBuyConsumable = onBuyConsumable,
+                        onBuyKhaiMachItem = onBuyKhaiMachItem
                     )
                 }
 
@@ -361,9 +381,7 @@ private fun TownBuildingDetailScreen(
                 }
 
                 TownBuilding.INN -> {
-                    val grouped = GameCatalog.foods
-                        .filter { innRealmFilter == null || it.minRealm == innRealmFilter }
-                        .groupBy { it.minRealm }
+                    val grouped = GameCatalog.foods.groupBy { it.minRealm }
                     grouped.forEach { (realm, dishes) ->
                         item(key = "inn_hdr_${realm.name}") {
                             SectionHeader(
@@ -471,20 +489,12 @@ private fun TownBuildingDetailScreen(
                 }
 
                 TownBuilding.ESTATE -> {
-                    val visibleBusinesses = GameCatalog.businesses
-                        .filter { biz ->
-                            !biz.isSectEstate ||
-                                (state.businessLevels[biz.id] ?: 0) > 0 ||
-                                state.sectRank >= GameCatalog.MAX_SECT_RANK ||
-                                state.sectGraduatedToEstate
-                        }
-                        .filter { biz ->
-                            when {
-                                estateFilter.ownedOnly -> (state.businessLevels[biz.id] ?: 0) > 0
-                                estateFilter.realm != null -> biz.minRealm == estateFilter.realm
-                                else -> true
-                            }
-                        }
+                    val visibleBusinesses = GameCatalog.businesses.filter { biz ->
+                        !biz.isSectEstate ||
+                            (state.businessLevels[biz.id] ?: 0) > 0 ||
+                            state.sectRank >= GameCatalog.MAX_SECT_RANK ||
+                            state.sectGraduatedToEstate
+                    }
 
                     items(visibleBusinesses, key = { it.id }) { biz ->
                         val lvl = state.businessLevels[biz.id] ?: 0
@@ -509,52 +519,116 @@ private fun TownBuildingDetailScreen(
                                     isLocked = !realmOk && lvl == 0,
                                     size = 44.dp
                                 )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    val tierPrefix = when {
-                                        biz.isSectEstate -> "Tông Môn • "
-                                        biz.tier > 0 -> "Cấp ${biz.tier}/10 • "
-                                        else -> ""
-                                    }
-                                    Text(
-                                        text = tierPrefix + if (lvl > 0) "${biz.name} (Cấp $lvl/${biz.maxLevel})" else biz.name,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontFamily = WuxiaDisplayFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (biz.isSectEstate) jade.coinGold else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (biz.description.isNotBlank()) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text(
-                                            text = biz.description,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = jade.inkMuted
+                                            text = biz.name,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = WuxiaDisplayFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = if (biz.isSectEstate) jade.coinGold else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "Sinh lời: +${GameFormulas.formatCurrencyCompact(biz.incomePerSecCopper)}/s mỗi cấp" +
-                                            if (lvl > 0) " (Hiện: +${GameFormulas.formatCurrencyCompact(biz.incomePerSecCopper * lvl)}/s)" else "",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                        color = jade.statusSuccess
-                                    )
-                                    if (!isMax) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                        Surface(
+                                            color = jade.cardElevated,
+                                            shape = RectangleShape,
+                                            border = BorderStroke(0.85.dp, jade.brassGold.copy(alpha = 0.72f)),
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clickable { detailBusiness = biz }
+                                                .semantics { contentDescription = "Chi tiết ${biz.name}" }
+                                                .testTag("biz_info_${biz.id}")
                                         ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = "!",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = WuxiaMonoFamily,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 11.sp
+                                                    ),
+                                                    color = jade.accentText
+                                                )
+                                            }
+                                        }
+                                    }
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = "Sinh lời:",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = jade.statusSuccess
+                                        )
+                                        if (lvl == 0) {
+                                            InlineCurrencyWithIcons(
+                                                totalCopper = biz.incomePerSecCopper,
+                                                textColor = jade.statusSuccess,
+                                                showPerSecSuffix = true
+                                            )
+                                        } else if (!isMax) {
+                                            InlineCurrencyWithIcons(
+                                                totalCopper = biz.incomePerSecCopper * lvl,
+                                                textColor = jade.statusSuccess,
+                                                showPerSecSuffix = true
+                                            )
                                             Text(
-                                                text = "Giá: ${GameFormulas.formatCurrencyCompact(cost)}",
+                                                text = "→",
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFamily = WuxiaMonoFamily,
                                                     fontWeight = FontWeight.Bold
                                                 ),
+                                                color = jade.statusSuccess
+                                            )
+                                            InlineCurrencyWithIcons(
+                                                totalCopper = biz.incomePerSecCopper * (lvl + 1),
+                                                textColor = jade.statusSuccess,
+                                                showPerSecSuffix = true
+                                            )
+                                        } else {
+                                            InlineCurrencyWithIcons(
+                                                totalCopper = biz.incomePerSecCopper * lvl,
+                                                textColor = jade.statusSuccess,
+                                                showPerSecSuffix = true
+                                            )
+                                        }
+                                    }
+                                    if (!isMax) {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = "Giá:",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = WuxiaMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp
+                                                ),
                                                 color = jade.coinGold
                                             )
-                                            if (biz.minRealm.order > 0) {
+                                            InlineCurrencyWithIcons(
+                                                totalCopper = cost,
+                                                textColor = jade.coinGold
+                                            )
+                                            if (lvl == 0 && !realmOk && biz.minRealm.order > 0) {
                                                 Text(
-                                                    text = "Yêu cầu: ${biz.minRealm.displayName}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (realmOk) jade.inkMuted else jade.cinnabar
+                                                    text = "• Cần ${biz.minRealm.displayName}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                                    color = jade.cinnabar
                                                 )
                                             }
                                         }
@@ -574,8 +648,12 @@ private fun TownBuildingDetailScreen(
                                     },
                                     enabled = canAfford,
                                     onClick = { onBuyOrUpgradeBusiness(biz.id) },
-                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
-                                    modifier = Modifier.testTag("buy_biz_${biz.id}")
+                                    fontSize = 11f,
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .width(84.dp)
+                                        .height(34.dp)
+                                        .testTag("buy_biz_${biz.id}")
                                 )
                             }
                         }
@@ -757,17 +835,7 @@ private fun TownBuildingDetailScreen(
                             }
                         }
                         MarketTab.SEEDS -> {
-                            val filteredSeeds = GameCatalog.seeds.filter { seed ->
-                                when (marketSeedFilter) {
-                                    MarketSeedFilter.ALL -> true
-                                    MarketSeedFilter.SOIL_1_3 -> seed.requiredSoilLevel in 1..3
-                                    MarketSeedFilter.SOIL_4_5 -> seed.requiredSoilLevel in 4..5
-                                    MarketSeedFilter.SOIL_6_7 -> seed.requiredSoilLevel in 6..7
-                                    MarketSeedFilter.SOIL_8 -> seed.requiredSoilLevel == 8
-                                    MarketSeedFilter.SOIL_9_10 -> seed.requiredSoilLevel in 9..10
-                                }
-                            }
-                            items(filteredSeeds, key = { it.id }) { seed ->
+                            items(GameCatalog.seeds, key = { it.id }) { seed ->
                                 val ownedQty = state.seeds[seed.id] ?: 0
                                 val can1 = state.totalCopper >= seed.seedPriceCopper
                                 val can5 = state.totalCopper >= seed.seedPriceCopper * 5
@@ -868,6 +936,7 @@ private fun TownBuildingDetailScreen(
                     villageJobItems(
                         state = state,
                         onStartJob = onStartJob,
+                        onToggleAutoJob = onToggleAutoJob,
                         onEvolveProfession = onEvolveProfession,
                         onShowJobDetail = { job -> detailJob = job }
                     )
@@ -897,14 +966,8 @@ private fun StickyBuildingControlsBar(
     onSelectEqRealm: (MajorRealm?) -> Unit,
     eqStyleFilter: EquipmentSetStyle?,
     onSelectEqStyle: (EquipmentSetStyle?) -> Unit,
-    innRealmFilter: MajorRealm?,
-    onSelectInnRealm: (MajorRealm?) -> Unit,
-    estateFilter: EstateRealmFilter,
-    onSelectEstateFilter: (EstateRealmFilter) -> Unit,
     marketTab: MarketTab,
     onSelectMarketTab: (MarketTab) -> Unit,
-    marketSeedFilter: MarketSeedFilter,
-    onSelectMarketSeedFilter: (MarketSeedFilter) -> Unit,
     onCollectBusinessIncome: () -> Unit
 ) {
     val jade = JadeTheme.colors
@@ -1145,23 +1208,7 @@ private fun StickyBuildingControlsBar(
             StickyBottomDivider()
         }
 
-        TownBuilding.INN -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(jade.headerSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                AncientDropdownSelector(
-                    prefix = "Thực Phổ",
-                    selectedLabel = innRealmFilter?.displayName ?: "Tất cả Cảnh Giới",
-                    options = realmOptions,
-                    onSelect = onSelectInnRealm,
-                    testTag = "inn_realm_dropdown"
-                )
-            }
-            StickyBottomDivider()
-        }
+        TownBuilding.INN -> Unit
 
         TownBuilding.ESTATE -> {
             val pending = floor(state.pendingBusinessCopper).toLong()
@@ -1169,12 +1216,11 @@ private fun StickyBuildingControlsBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(jade.headerSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Surface(
                     color = if (pending > 0L) jade.brassGold.copy(alpha = if (jade.isDark) 0.22f else 0.16f) else jade.cardElevated,
-                    shape = JadeCardShape,
+                    shape = RectangleShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
@@ -1182,7 +1228,7 @@ private fun StickyBuildingControlsBar(
                             outerColor = if (pending > 0L) jade.brassGold else jade.borderBright.copy(alpha = 0.40f),
                             innerColor = jade.brassGold.copy(alpha = 0.22f),
                             cornerAccentColor = if (pending > 0L) jade.brassGold else jade.pineNavSurface,
-                            cornerRadius = 8.dp
+                            cornerRadius = 0.dp
                         )
                         .clickable(enabled = pending > 0L) { onCollectBusinessIncome() }
                         .testTag("collect_estate_income")
@@ -1218,28 +1264,20 @@ private fun StickyBuildingControlsBar(
                         )
                     }
                 }
-                AncientDropdownSelector(
-                    prefix = "Phạm Vi",
-                    selectedLabel = estateFilter.label,
-                    options = EstateRealmFilter.entries.map { it to it.label },
-                    onSelect = onSelectEstateFilter,
-                    testTag = "estate_filter_dropdown"
-                )
             }
             StickyBottomDivider()
         }
 
         TownBuilding.MARKET -> {
             val sellCount = state.crops.values.sum() + state.seeds.values.sum()
-            val tabTrackShape = RoundedCornerShape(6.dp)
-            val tabPillShape = RoundedCornerShape(5.dp)
+            val tabTrackShape = RectangleShape
+            val tabPillShape = RectangleShape
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(jade.headerSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -1282,15 +1320,6 @@ private fun StickyBuildingControlsBar(
                             )
                         }
                     }
-                }
-                if (marketTab == MarketTab.SEEDS) {
-                    AncientDropdownSelector(
-                        prefix = "Cấp Đất",
-                        selectedLabel = marketSeedFilter.label,
-                        options = MarketSeedFilter.entries.map { it to it.label },
-                        onSelect = onSelectMarketSeedFilter,
-                        testTag = "market_seed_dropdown"
-                    )
                 }
             }
             StickyBottomDivider()
@@ -1589,7 +1618,7 @@ private fun LazyListScope.martialHallItems(
     onJoinMartialHall: () -> Unit,
     onPracticeMartialHall: () -> Unit,
     onPayMonthlyTuition: () -> Unit,
-    onBuyKhaiMachItem: (String) -> Unit,
+    onShowKhaiMachDetail: (KhaiMachItemDef) -> Unit,
     onCompleteKhaiMach: () -> Unit
 ) {
     item {
@@ -1794,79 +1823,61 @@ private fun LazyListScope.martialHallItems(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Thu thập đủ 3 bảo vật & nhập môn Võ Quán để đả thông kinh mạch, chính thức mở khóa thanh Khí Huyết.",
+                text = "Thu thập đủ 3 bảo vật tại Đan Dược Đường & nhập môn Võ Quán để đả thông kinh mạch, chính thức mở khóa thanh Khí Huyết.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 GameCatalog.khaiMachItems.forEach { item ->
-                    val isOwned = item.id in state.ownedKhaiMachItemIds
-                    val canBuy = !isOwned && !state.hasCompletedKhaiMach && state.totalCopper >= item.priceCopper
-                    Surface(
-                        color = jade.cardElevated,
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(
-                            0.85.dp,
-                            if (isOwned || state.hasCompletedKhaiMach) jade.statusSuccess.copy(alpha = 0.60f)
-                            else item.rarity.color.copy(alpha = 0.48f)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RarityItemIconBox(
-                                category = WuxiaItemCategory.ACCESSORY,
-                                rarityColor = if (isOwned || state.hasCompletedKhaiMach) jade.statusSuccess else item.rarity.color,
-                                isLocked = !isOwned && !state.hasCompletedKhaiMach && !canBuy,
-                                size = 38.dp
+                    val isOwned = item.id in state.ownedKhaiMachItemIds || state.hasCompletedKhaiMach
+                    val iconCategory = when (item.id) {
+                        "km_huyet_mach_thao" -> WuxiaItemCategory.SEED
+                        "km_thong_khieu_dan" -> WuxiaItemCategory.PILL
+                        else -> WuxiaItemCategory.ACCESSORY
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .background(
+                                color = if (isOwned) {
+                                    jade.statusSuccess.copy(alpha = if (jade.isDark) 0.16f else 0.10f)
+                                } else {
+                                    jade.cardElevated
+                                },
+                                shape = RectangleShape
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = item.name,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = WuxiaDisplayFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (isOwned) jade.statusSuccess else item.rarity.color
-                                    )
-                                    RarityBadge(item.rarity)
-                                }
-                                Text(
-                                    text = item.description,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = jade.inkMuted
-                                )
-                                Text(
-                                    text = "Giá: ${GameFormulas.formatCurrencyCompact(item.priceCopper)}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = WuxiaMonoFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = jade.coinGold
-                                )
-                            }
-                            if (isOwned || state.hasCompletedKhaiMach) {
-                                CinnabarSealStamp(text = "Đã có", sealColor = jade.statusSuccess)
-                            } else {
-                                TownBeveledActionButton(
-                                    text = "Mua",
-                                    tone = if (canBuy) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
-                                    enabled = canBuy,
-                                    onClick = { onBuyKhaiMachItem(item.id) },
-                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                                    modifier = Modifier.testTag("buy_khai_mach_${item.id}")
-                                )
-                            }
+                            .border(
+                                width = if (isOwned) 1.3.dp else 1.dp,
+                                color = if (isOwned) jade.statusSuccess else item.rarity.color.copy(alpha = 0.72f),
+                                shape = RectangleShape
+                            )
+                            .clickable { onShowKhaiMachDetail(item) }
+                            .semantics { contentDescription = item.name }
+                            .testTag("khai_mach_slot_${item.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RarityItemIconBox(
+                            category = iconCategory,
+                            rarityColor = if (isOwned) jade.statusSuccess else item.rarity.color,
+                            isLocked = !isOwned,
+                            size = 38.dp
+                        )
+                        if (isOwned) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = jade.statusSuccess,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(3.dp)
+                                    .size(14.dp)
+                            )
                         }
                     }
                 }
