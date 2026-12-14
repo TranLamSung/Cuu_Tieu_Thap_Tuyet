@@ -432,7 +432,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         totalCopper += completion.earnedCopper
                         baseStats = completion.nextBaseStats
                         professions = completion.nextProfessions
-                        val xpInt = completion.xpGain.roundToInt().coerceAtLeast(1)
+                        val xpText = GameFormulas.formatXpValue(completion.xpGain)
                         val statPart = if (completion.addedStat > 0.0) {
                             " • +${GameFormulas.formatProfessionStatGain(completion.addedStat)} ${jobDef.statType.displayName}"
                         } else ""
@@ -443,7 +443,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                                 " • Thăng Cấp ${completion.newLevel}/${GameCatalog.PROFESSION_MAX_LEVEL}!"
                             else -> ""
                         }
-                        jobCompletedText = "${jobDef.name}: +${GameFormulas.formatCurrencyCompact(completion.earnedCopper)}$statPart • +$xpInt EXP nghề$milestonePart"
+                        jobCompletedText = "${jobDef.name}: +${GameFormulas.formatCurrencyCompact(completion.earnedCopper)}$statPart • +$xpText EXP nghề$milestonePart"
                         activeJob = null
                     } else {
                         activeJob = activeJob.copy(elapsedSeconds = nextElapsed)

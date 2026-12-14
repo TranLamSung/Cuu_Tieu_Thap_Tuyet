@@ -951,13 +951,23 @@ class GameFormulasTest {
     fun fiveProfessions_tierScaleEvolutionAndRewards_followGddV2() {
         val lucDaoJob = GameCatalog.jobById("job_luc_dao")!!
         for (lvl in 1..10) {
-            assertEquals(10.0 * lvl, GameFormulas.professionRequiredXp(1, lvl), 0.0001)
+            assertEquals(5.0 * lvl * (lvl + 1), GameFormulas.professionRequiredXp(1, lvl), 0.0001)
             assertEquals(0.1 * lvl, GameFormulas.professionStatGain(1, lvl), 0.0001)
-            assertEquals(100.0 * lvl, GameFormulas.professionRequiredXp(2, lvl), 0.0001)
+            assertEquals(50.0 * lvl * (lvl + 1), GameFormulas.professionRequiredXp(2, lvl), 0.0001)
             assertEquals(1.65 * lvl, GameFormulas.professionStatGain(2, lvl), 0.0001)
+            assertEquals(1.0 * lvl, GameFormulas.professionXpGain(1, lvl), 0.0001)
+            assertEquals(10.0 * lvl, GameFormulas.professionXpGain(2, lvl), 0.0001)
         }
-        assertEquals(1.0, GameFormulas.professionXpGain(1), 0.0001)
-        assertEquals(10.0, GameFormulas.professionXpGain(2), 0.0001)
+
+        // Verify exact 270 turns from Level 1 -> Level 10 in a single tier
+        var simState = GameState(baseStats = StatBlock(0.4, 0.4, 0.4, 0.4, 0.4), totalCopper = 0L)
+        repeat(270) {
+            val res = GameFormulas.applyProfessionCompletion(simState, lucDaoJob)
+            simState = simState.copy(baseStats = res.nextBaseStats, professions = res.nextProfessions)
+        }
+        assertEquals(1, simState.professions[lucDaoJob.id]?.tier)
+        assertEquals(10, simState.professions[lucDaoJob.id]?.level)
+        assertEquals(0.0, simState.professions[lucDaoJob.id]?.xp ?: -1.0, 0.0001)
 
         // Lv 1 completion at Phàm Trần: +0.1 Lực Đạo, +1 EXP, +1 Đồng
         val baseState = GameState(
@@ -978,13 +988,13 @@ class GameFormulasTest {
             hasCompletedKhaiMach = true,
             cultivationProgress = 120.0,
             ownedMartialArts = mapOf("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet")),
-            professions = mapOf(lucDaoJob.id to ProfessionProgress(tier = 1, level = 10, xp = 99.0))
+            professions = mapOf(lucDaoJob.id to ProfessionProgress(tier = 1, level = 10, xp = 545.0))
         )
         assertFalse(GameFormulas.canEvolveProfession(lv10Pham.professions[lucDaoJob.id]!!, MajorRealm.PHAM_TRAN))
         val lv10Res = GameFormulas.applyProfessionCompletion(lv10Pham, lucDaoJob)
         assertEquals(1, lv10Res.nextProfessions[lucDaoJob.id]?.tier)
         assertEquals(10, lv10Res.nextProfessions[lucDaoJob.id]?.level)
-        assertEquals(100.0, lv10Res.nextProfessions[lucDaoJob.id]?.xp ?: 0.0, 0.0001)
+        assertEquals(550.0, lv10Res.nextProfessions[lucDaoJob.id]?.xp ?: 0.0, 0.0001)
 
         // Breakthrough PHAM_TRAN -> MINH_KINH auto-evolves Lv 10 Tier 1 to Tier 2 Lv 1 (x10 scale)
         val btResult = GameFormulas.executeBreakthrough(lv10Pham)!!

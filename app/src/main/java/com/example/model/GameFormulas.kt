@@ -60,19 +60,21 @@ object GameFormulas {
         GameCatalog.starvationHpDrainPerGameDay(majorRealm)
 
     fun formatProfessionStatGain(gain: Double): String = when {
-        gain >= 1.0 -> formatStatValue(gain)
-        (gain * 10.0) % 1.0 < 0.001 -> formatDecimal(gain, 1)
+        gain >= 100_000.0 -> formatStatValue(gain)
+        kotlin.math.abs(gain * 10.0 - kotlin.math.round(gain * 10.0)) < 0.005 -> formatDecimal(gain, 1)
         else -> formatDecimal(gain, 2)
     }
 
     fun professionTierMultiplier(tier: Int): Double =
         10.0.pow(tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER) - 1)
 
-    fun professionRequiredXp(tier: Int, level: Int): Double =
-        10.0 * level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL) * professionTierMultiplier(tier)
+    fun professionRequiredXp(tier: Int, level: Int): Double {
+        val safeLevel = level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
+        return 5.0 * safeLevel * (safeLevel + 1) * professionTierMultiplier(tier)
+    }
 
-    fun professionXpGain(tier: Int): Double =
-        professionTierMultiplier(tier)
+    fun professionXpGain(tier: Int, level: Int): Double =
+        level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL) * professionTierMultiplier(tier)
 
     fun professionStatGain(tier: Int, level: Int): Double {
         val safeTier = tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER)
@@ -180,7 +182,7 @@ object GameFormulas {
             }
         }
 
-        val xpGain = professionXpGain(safeTier)
+        val xpGain = professionXpGain(safeTier, safeLevel)
         var tier = safeTier
         var level = safeLevel
         var xp = curProg.xp.coerceAtLeast(0.0) + xpGain

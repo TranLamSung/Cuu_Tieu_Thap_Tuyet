@@ -924,7 +924,8 @@ fun LazyListScope.villageJobItems(
         val isBusy = state.activeJob != null
         val isThisActive = state.activeJob?.jobId == job.id
         val enoughStam = state.stamina >= job.staminaCost
-        val xpProgress = (prog.xp / reqXp).toFloat().coerceIn(0f, 1f)
+        val isLevelMaxed = prog.level >= GameCatalog.PROFESSION_MAX_LEVEL
+        val xpProgress = if (isLevelMaxed) 1f else (prog.xp / reqXp).toFloat().coerceIn(0f, 1f)
         val infoShape = RoundedCornerShape(4.dp)
 
         JadeCard(
@@ -1047,7 +1048,11 @@ fun LazyListScope.villageJobItems(
                 startColor = jade.glowStart,
                 endColor = jade.glowEnd,
                 height = 14.dp,
-                labelCenter = "${prog.xp.roundToInt()}/${reqXp.roundToInt()}",
+                labelCenter = if (isLevelMaxed) {
+                    "Cấp 10 • Max"
+                } else {
+                    "${GameFormulas.formatXpValue(prog.xp)}/${GameFormulas.formatXpValue(reqXp)}"
+                },
                 modifier = Modifier.testTag("job_xp_bar_${job.id}")
             )
         }
@@ -1063,7 +1068,7 @@ fun JobDetailDialog(
     val jade = JadeTheme.colors
     val prog = state.professions[job.id] ?: ProfessionProgress()
     val reqXp = GameFormulas.professionRequiredXp(prog.tier, prog.level)
-    val xpGain = GameFormulas.professionXpGain(prog.tier).roundToInt().coerceAtLeast(1)
+    val xpGain = GameFormulas.professionXpGain(prog.tier, prog.level)
     val wage = GameFormulas.professionRewardCopper(job, prog.tier, prog.level)
     val statGain = GameFormulas.professionStatGain(prog.tier, prog.level)
     val tierRealmName = MajorRealm.entries.getOrNull(prog.tier - 1)?.displayName ?: MajorRealm.PHAM_TRAN.displayName
@@ -1207,8 +1212,13 @@ fun JobDetailDialog(
                                     ),
                                     color = jade.statusSuccess
                                 )
+                                val xpText = if (prog.level >= GameCatalog.PROFESSION_MAX_LEVEL) {
+                                    "• Kinh nghiệm: +${GameFormulas.formatXpValue(xpGain)} EXP (Cấp 10 • Max)"
+                                } else {
+                                    "• Kinh nghiệm: +${GameFormulas.formatXpValue(xpGain)} EXP (${GameFormulas.formatXpValue(prog.xp)}/${GameFormulas.formatXpValue(reqXp)})"
+                                }
                                 Text(
-                                    text = "• Kinh nghiệm: +$xpGain EXP (${prog.xp.roundToInt()}/${reqXp.roundToInt()})",
+                                    text = xpText,
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                                     color = jade.accentText
                                 )
