@@ -1,0 +1,13 @@
+# QUY TẮC VẬN HÀNH DỰ ÁN: CỬU TIÊU THẬP TUYỆT (ANDROID KOTLIN / JETPACK COMPOSE)
+
+1. **Đọc tài liệu trước khi hành động:**
+   - Trước khi viết mới hoặc chỉnh sửa bất kỳ file `.kt` nào, bắt buộc phải đọc `ARCHITECTURE.md` để xác định đúng vị trí file và luồng phụ thuộc.
+   - Mọi thông số, công thức, giá vật phẩm và tỷ lệ phải tuân thủ tuyệt đối `GAME_LOGIC_SPEC.md`.
+   - Mọi màu sắc, bố cục màn hình dọc, font chữ và popup phải tuân thủ tuyệt đối `UI_DESIGN_SPEC.md`.
+
+2. **Nguyên tắc sửa code an toàn:**
+   - Chỉ chỉnh sửa đúng file liên quan đến yêu cầu hiện tại, không tự ý viết lại cấu trúc các file khác.
+   - Viết code Kotlin / Jetpack Compose sạch sẽ, rõ ràng, có comment tiếng Việt giải thích ngắn gọn ở các hàm logic quan trọng.
+
+3. **Đồng bộ tài liệu (Bắt buộc):**
+   - Sau khi thêm tính năng mới hoặc thay đổi chỉ số/giao diện thành công, phải cập nhật lại nội dung tương ứng vào `ARCHITECTURE.md`, `UI_DESIGN_SPEC.md` hoặc `GAME_LOGIC_SPEC.md` để tài liệu luôn khớp 100% với code.
