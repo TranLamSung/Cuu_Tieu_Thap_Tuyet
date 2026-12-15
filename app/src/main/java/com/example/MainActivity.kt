@@ -104,9 +104,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
+    override fun onStart() {
+        super.onStart()
+        gameViewModel.catchUpOnResume()
+    }
+
     override fun onStop() {
         super.onStop()
-        gameViewModel.triggerAutoSave()
+        gameViewModel.onAppBackgrounded()
     }
 }
 
@@ -229,7 +234,9 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                     viewModel.selectTab(BottomTab.TOWN)
                                     viewModel.openTownBuilding(TownBuilding.EQUIPMENT_SHOP)
                                 },
-                                onOpenExpedition = { viewModel.openExpeditionDialog(true) }
+                                onOpenExpedition = { viewModel.openExpeditionDialog(true) },
+                                onDismantleEquipment = viewModel::dismantleEquipment,
+                                onSellEquipment = viewModel::sellEquipment
                             )
 
                             BottomTab.HOME -> HomeScreen(
@@ -293,7 +300,15 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onEvolveProfession = viewModel::evolveVillageProfession,
                                 onToggleAutoExam = viewModel::setAutoRepeatExam,
                                 onToggleAutoJobRepeat = viewModel::setAutoRepeatJob,
-                                onOpenExpedition = { viewModel.openExpeditionDialog(true) }
+                                onOpenExpedition = { viewModel.openExpeditionDialog(true) },
+                                onSellEquipment = viewModel::sellEquipment,
+                                onSellEquipmentMaterial = viewModel::sellEquipmentMaterial,
+                                onSellAllEquipmentMaterials = viewModel::sellAllEquipmentMaterials,
+                                onSellConsumable = viewModel::sellConsumable,
+                                onSellFood = viewModel::sellFood,
+                                onSellCookingIngredient = viewModel::sellCookingIngredient,
+                                onSellAllCookingIngredients = viewModel::sellAllCookingIngredients,
+                                onSellAllFertilizers = viewModel::sellAllFertilizers
                             )
                         }
                     }

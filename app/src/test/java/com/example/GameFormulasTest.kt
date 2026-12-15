@@ -638,11 +638,12 @@ class GameFormulasTest {
         assertTrue(unlocked.isQiBloodUnlocked)
         assertEquals(RealmResourceType.QI_BLOOD, unlocked.activeResourceType)
 
-        // 2. 10-level x10 mastery (Cấp 1..10 + Cấp 10 Viên Mãn at 100B EXP)
+        // 2. 10-level x5 mastery (Cấp 1..9 + Cấp 10 Viên Mãn at 40M EXP)
         assertEquals("Cấp 1", GameFormulas.masteryStage(0.0).label)
         assertEquals("Cấp 2", GameFormulas.masteryStage(100.0).label)
-        assertEquals("Cấp 9", GameFormulas.masteryStage(5_000_000_000.0).label)
-        assertEquals("Cấp 10", GameFormulas.masteryStage(10_000_000_000.0).label)
+        assertEquals("Cấp 3", GameFormulas.masteryStage(500.0).label)
+        assertEquals("Cấp 8", GameFormulas.masteryStage(1_562_500.0).label)
+        assertEquals("Cấp 9", GameFormulas.masteryStage(7_812_500.0).label)
         val mastered = GameFormulas.masteryStage(GameFormulas.MASTERY_MAX_XP)
         assertTrue(mastered.isMastered)
         assertEquals("Cấp 10 • Viên Mãn", mastered.label)
@@ -1055,29 +1056,57 @@ class GameFormulasTest {
     }
 
     @Test
-    fun pedestalAutoHanging_tenTierX10Mastery_andBanMenhFourConditions_matchGddV2() {
-        // 1. x10 exponential thresholds: 100 -> 1K -> 10K -> ... -> 100B
-        assertEquals(10, GameFormulas.MASTERY_STAGE_THRESHOLDS.size)
+    fun pedestalAutoHanging_tenTierX5Mastery_refund50Pct_andBanMenhFourConditions_matchSpec() {
+        // 1. x5 exponential thresholds: 100 -> 500 -> ... -> 7,812,500 -> 40,000,000 Viên Mãn
+        assertEquals(9, GameFormulas.MASTERY_STAGE_THRESHOLDS.size)
         assertEquals(100.0, GameFormulas.MASTERY_STAGE_THRESHOLDS.first(), 0.0001)
-        assertEquals(100_000_000_000.0, GameFormulas.MASTERY_STAGE_THRESHOLDS.last(), 0.0001)
+        assertEquals(40_000_000.0, GameFormulas.MASTERY_STAGE_THRESHOLDS.last(), 0.0001)
         assertEquals(0.5f, GameFormulas.masteryStage(50.0).progressInTier, 0.001f)
-        assertEquals("100.0 Tỷ", GameFormulas.formatXpValue(100_000_000_000.0))
+        assertEquals("40.0 Tr", GameFormulas.formatXpValue(40_000_000.0))
+        assertEquals(15.0, GameCatalog.pedestalLevelDef(1).expPerSec, 0.0001)
+        assertEquals(5.0, GameCatalog.pedestalLevelDef(1).costPerSecCopper, 0.0001)
+        assertEquals(2_500_000.0, GameCatalog.pedestalLevelDef(10).expPerSec, 0.0001)
 
         // 2. Đài Tự Động Treo deducts copper per hung manual & grants XP; unmounts on Viên Mãn
         val pedState = GameState(
-            pedestalLevel = 1, // 1 slot, 25 EXP/s base, 10 Đồng/s
-            pedestalFundCopper = 100.0, // enough for 10s
+            pedestalLevel = 1, // 1 slot, 15 EXP/s base, 5 Đồng/s
+            pedestalFundCopper = 50.0, // exact 10s
             baseStats = StatBlock(1.0, 1.0, 1.0, 0.0, 1.0), // ngoTinh=0 -> mindFactor = 1.0
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam", 0.0)),
             pedestalHungManualIds = listOf("vk_bat_doan_cam")
         )
         val total1 = GameFormulas.computeStats(pedState).total
         val res10s = GameFormulas.advancePedestal(pedState, effectiveActivitySec = 10.0, totalStats = total1)
-        assertEquals(100.0, res10s.spentCopper, 0.0001)
+        assertEquals(50.0, res10s.spentCopper, 0.0001)
         assertEquals(0.0, res10s.nextState.pedestalFundCopper, 0.0001)
         assertTrue(res10s.ranOutOfFund)
-        assertTrue(res10s.gainedXpTotal >= 250.0)
+        assertTrue(res10s.nextState.pedestalHungManualIds.isEmpty())
+        assertTrue(res10s.gainedXpTotal >= 150.0)
         assertEquals(res10s.gainedXpTotal, res10s.nextState.ownedMartialArts["vk_bat_doan_cam"]?.masteryXp ?: 0.0, 0.0001)
+
+        // 2b. Partial unconsumed cycle fund refunds 50% into totalCopper when stopping due to insufficient fund
+        val partialFundState = pedState.copy(
+            totalCopper = 1_000L,
+            pedestalFundCopper = 24.0 // 4 full cycles (20 Đồng) + 4 Đồng leftover < 5 Đồng/s cycle
+        )
+        val partialRes = GameFormulas.advancePedestal(partialFundState, effectiveActivitySec = 10.0, totalStats = total1)
+        assertTrue(partialRes.ranOutOfFund)
+        assertTrue(partialRes.nextState.pedestalHungManualIds.isEmpty())
+        assertEquals(20.0, partialRes.spentCopper, 0.0001)
+        assertEquals(0.0, partialRes.nextState.pedestalFundCopper, 0.0001)
+        assertEquals(2L, partialRes.refundedCopper) // floor(4 * 0.5) = 2
+        assertEquals(1_002L, partialRes.nextState.totalCopper)
+
+        // 2c. Unmounting manual from Pedestal refunds 50% of its unconsumed fund share
+        val unmountSingle = GameFormulas.unmountPedestalManual(
+            state = pedState.copy(totalCopper = 500L, pedestalFundCopper = 100.0),
+            artId = "vk_bat_doan_cam"
+        )
+        assertTrue(unmountSingle.wasMounted)
+        assertEquals(50L, unmountSingle.refundedCopper)
+        assertEquals(550L, unmountSingle.nextState.totalCopper)
+        assertEquals(0.0, unmountSingle.nextState.pedestalFundCopper, 0.0001)
+        assertTrue(unmountSingle.nextState.pedestalHungManualIds.isEmpty())
 
         // When hung manual reaches MASTERY_MAX_XP -> auto-unmounts & fires newlyMasteredNames
         val nearMasterState = GameState(
@@ -1533,4 +1562,241 @@ class GameFormulasTest {
         assertTrue(afterOfflineExp.reputation >= 4)
         assertTrue((afterOfflineExp.equipmentMaterials["mat_khoang_tho"] ?: 0) >= 2)
     }
+
+    @Test
+    fun fiveRootStatsRolesAndAntiInflation_matchSpec() {
+        val minhCap = GameFormulas.statCapFor(MajorRealm.MINH_KINH, SubRealm.TRONG_1) // 330.0
+        val job = GameCatalog.jobById("job_luc_dao")!!
+
+        // 1. Lực Đạo at 100% cap -> +50% job wage & -20% breakthrough Tu Vi requirement
+        val zeroCapState = GameState(
+            majorRealm = MajorRealm.MINH_KINH,
+            subRealm = SubRealm.TRONG_1,
+            baseStats = StatBlock(0.0, 0.0, 0.0, 0.0, 0.0)
+        )
+        val fullCapState = GameState(
+            majorRealm = MajorRealm.MINH_KINH,
+            subRealm = SubRealm.TRONG_1,
+            baseStats = StatBlock(minhCap, minhCap, minhCap, minhCap, minhCap)
+        )
+        val zeroStats = GameFormulas.computeStats(zeroCapState)
+        val fullStats = GameFormulas.computeStats(fullCapState)
+
+        assertEquals(0.0, zeroStats.jobWageBonusPct, 0.0001)
+        assertEquals(50.0, fullStats.jobWageBonusPct, 0.0001)
+        val baseWage = GameFormulas.professionRewardCopper(job, 2, 1, totalLucDao = 0.0, statCap = minhCap)
+        val tier2FullCap = fullCapState.copy(professions = mapOf(job.id to ProfessionProgress(tier = 2, level = 1)))
+        val boostedWage = GameFormulas.applyProfessionCompletion(tier2FullCap, job).earnedCopper
+        assertEquals(53L, boostedWage)
+
+        assertEquals(36.0, zeroStats.effectiveBreakthroughReq, 0.0001)
+        assertEquals(20.0, fullStats.breakthroughDiscountPct, 0.0001)
+        assertEquals(36.0 * 0.80, fullStats.effectiveBreakthroughReq, 0.0001)
+        val btPreview = GameFormulas.breakthroughPreview(
+            fullCapState.copy(
+                cultivationProgress = 29.0,
+                ownedMartialArts = mapOf("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet"))
+            )
+        )
+        assertTrue(btPreview.canBreakthrough) // 29.0 >= 28.8 (discounted from 36.0)
+
+        // 2. Thể Phách at 100% cap -> +80% baseMaxHp & -25% Chu Thiên stamina cost
+        assertEquals(0.0, zeroStats.thePhachMaxHpPercentBonus, 0.0001)
+        assertEquals(80.0, fullStats.thePhachMaxHpPercentBonus, 0.0001)
+        val expectedBaseMaxHpFull = MajorRealm.MINH_KINH.baseMaxHp + (minhCap - 1.0) * 6.0
+        assertEquals(expectedBaseMaxHpFull * 1.80, fullStats.maxHp, 0.01)
+
+        assertEquals(5.0, zeroStats.cycleStaminaCost, 0.0001)
+        assertEquals(25.0, fullStats.cycleStaminaDiscountPct, 0.0001)
+        assertEquals(5.0 * 0.75, fullStats.cycleStaminaCost, 0.0001)
+
+        // 3. Thân Pháp -> Chu Thiên duration scales linearly from 9.0s down to 4.5s
+        val halfThanPhap = GameFormulas.computeStats(
+            zeroCapState.copy(baseStats = StatBlock(thanPhap = minhCap * 0.5))
+        )
+        assertEquals(9.0, zeroStats.chuThienDurationSec, 0.0001)
+        assertEquals(6.75, halfThanPhap.chuThienDurationSec, 0.0001)
+        assertEquals(4.5, fullStats.chuThienDurationSec, 0.0001)
+        assertTrue(fullStats.staminaRegenPerSec > zeroStats.staminaRegenPerSec)
+
+        // 4. 33x Anti-inflation: Tier 3+ Equipment & Đan Tẩy Tủy scale with statCap
+        val tienThienCap = GameFormulas.statCapFor(MajorRealm.TIEN_THIEN, SubRealm.TRONG_1)
+        val pillTam = GameCatalog.consumableById("pill_cuu_tieu_can_cot")!!
+        assertEquals(tienThienCap * 0.08, GameFormulas.effectiveConsumableStatTemperGain(pillTam, tienThienCap), 0.01)
+    }
+
+    @Test
+    fun step3EconomyResaleDismantleAndBusinessIncome_matchSpec() {
+        // 1. 50% resale price across all 8 categories (and 0L for default evolving equipment)
+        GameCatalog.equipments.forEach { eq ->
+            val expected = if (eq.isDefaultEvolving) 0L else kotlin.math.floor(eq.priceCopper * 0.5).toLong()
+            assertEquals("Sell price mismatch for equipment ${eq.id}", expected, eq.sellPriceCopper)
+            if (!eq.isDefaultEvolving) assertTrue(eq.sellPriceCopper > 0L)
+        }
+        assertTrue(GameCatalog.equipmentMaterials.any { it.isBlank })
+        assertTrue(GameCatalog.equipmentMaterials.any { !it.isBlank })
+        GameCatalog.equipmentMaterials.forEach { mat ->
+            assertEquals(kotlin.math.floor(mat.priceCopper * 0.5).toLong(), mat.sellPriceCopper)
+            assertTrue(mat.sellPriceCopper > 0L)
+        }
+        assertTrue(GameCatalog.consumables.any { it.isPreciousMeat })
+        assertTrue(GameCatalog.consumables.any { !it.isPreciousMeat })
+        GameCatalog.consumables.forEach { c ->
+            assertEquals(kotlin.math.floor(c.priceCopper * 0.5).toLong(), c.sellPriceCopper)
+            assertTrue(c.sellPriceCopper > 0L)
+        }
+        GameCatalog.foods.forEach { f ->
+            assertEquals(kotlin.math.floor(f.priceCopper * 0.5).toLong(), f.sellPriceCopper)
+            assertTrue(f.sellPriceCopper > 0L)
+        }
+        GameCatalog.cookingIngredients.forEach { ing ->
+            assertEquals(kotlin.math.floor(ing.priceCopper * 0.5).toLong(), ing.sellPriceCopper)
+            assertTrue(ing.sellPriceCopper > 0L)
+        }
+        GameCatalog.fertilizers.forEach { fert ->
+            assertEquals(kotlin.math.floor(fert.priceCopper * 0.5).toLong(), fert.sellPriceCopper)
+            assertTrue(fert.sellPriceCopper > 0L)
+        }
+
+        // 2. Equipment Dismantle returns 60% of consumed minerals and blanks
+        val testEq = GameCatalog.equipments.first { !it.isDefaultEvolving && it.rarity.tier == 1 }
+        val unupgradedState = GameState(ownedEquipmentIds = setOf(testEq.id))
+        val unupgradedPreview = GameFormulas.dismantleEquipmentPreview(unupgradedState, testEq.id)
+        assertFalse(unupgradedPreview.canDismantle)
+        assertFalse(unupgradedPreview.isUpgraded)
+
+        // +1 only costs 1 mineral -> floor(1 * 0.6) = 0 -> cannot dismantle yet
+        val plus1State = unupgradedState.copy(equipmentEnhanceLevels = mapOf(testEq.id to 1))
+        val plus1Preview = GameFormulas.dismantleEquipmentPreview(plus1State, testEq.id)
+        assertTrue(plus1Preview.isUpgraded)
+        assertFalse(plus1Preview.canDismantle)
+
+        // Fused from tier 1 -> tier 3 (tier 2: 1 blank2 + 1 min2, tier 3: 1 blank3 + 2 min3)
+        // plus enhanced +4 at tier 3 (1+1+1+2 = 5 min3 -> total min3 = 7 -> 60% = 4)
+        val fusedEnhancedState = unupgradedState.copy(
+            equipmentTiers = mapOf(testEq.id to 3),
+            equipmentEnhanceLevels = mapOf(testEq.id to 4)
+        )
+        val preview = GameFormulas.dismantleEquipmentPreview(fusedEnhancedState, testEq.id)
+        assertTrue(preview.canDismantle)
+        assertEquals(3, preview.currentTier)
+        assertEquals(4, preview.currentEnhance)
+        val min3Id = GameCatalog.mineralForTier(3).id
+        val blank3Id = GameCatalog.blankForTargetTier(3).id
+        // Tier 2 fusion (1) + Tier 3 fusion (2) + Enhance +1..+4 (1+1+1+2 = 5) = 8 mat_khoang_tho -> 60% = 4
+        assertEquals(8, preview.consumedMaterials[min3Id])
+        assertEquals(4, preview.refundedMaterials[min3Id]) // floor(8 * 0.6) = 4
+        // Tier 2 fusion (1) + Tier 3 fusion (1) = 2 mat_phoi_pham -> 60% = 1
+        assertEquals(2, preview.consumedMaterials[blank3Id])
+        assertEquals(1, preview.refundedMaterials[blank3Id]) // floor(2 * 0.6) = 1
+
+        // 3. Job tierBase (4..7) & Businesses Tiers 5..10 income rebalance
+        val job = GameCatalog.villageJobs.first() // durationSeconds == 5.0 -> durationBonus = 1.0
+        assertEquals(25_000L, GameFormulas.professionRewardCopper(job, tier = 4, level = 1))
+        assertEquals(300_000L, GameFormulas.professionRewardCopper(job, tier = 5, level = 1))
+        assertEquals(4_000_000L, GameFormulas.professionRewardCopper(job, tier = 6, level = 1))
+        assertEquals(50_000_000L, GameFormulas.professionRewardCopper(job, tier = 7, level = 1))
+
+        assertEquals(4_800_000L, GameCatalog.businessById("biz_guild")?.incomePerMinuteCopper)
+        assertEquals(180_000_000_000L, GameCatalog.businessById("biz_cuu_tieu_thuong_minh")?.incomePerMinuteCopper)
+    }
+
+    @Test
+    fun step4OfflineOverhaulAndMultiSlotPedestal_workAccurately() {
+        val nowMs = 1_800_000_000_000L
+
+        // 1. Offline Auto-Eat consumes food automatically & floors satiety >= 1.0
+        val eatSeed = GameState(
+            autoSustainEnabled = true,
+            satiety = 20.0,
+            foods = mapOf("food_tea" to 10),
+            lastUpdatedEpochMs = nowMs - 3_600_000L
+        )
+        val eatReport = GameRepository.applyOfflineCatchupWithReport(eatSeed, nowMs)
+        assertTrue(eatReport.autoAteCount >= 1)
+        assertTrue((eatReport.state.foods["food_tea"] ?: 0) < 10)
+        assertTrue(eatReport.state.satiety >= 1.0)
+
+        // 2. Unlimited MEDITATING_ON_MAT offline (> 200 cycles even with autoSustainEnabled = false)
+        val matBase = GameState(
+            majorRealm = MajorRealm.TONG_SU,
+            subRealm = SubRealm.TRONG_1,
+            hasJoinedSect = true,
+            coreMartialTier = 5,
+            courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT,
+            isCultivating = true,
+            autoSustainEnabled = false,
+            satiety = 100.0,
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
+            baseStats = StatBlock(lucDao = 5_000.0, thePhach = 5_000.0, thanPhap = 5_000.0, ngoTinh = 5_000.0, canCo = 5_000.0),
+            lastUpdatedEpochMs = nowMs - 3_600_000L // 1 giờ = ~600+ Chu Thiên
+        )
+        val matComp = GameFormulas.computeStats(matBase)
+        val matReport = GameRepository.applyOfflineCatchupWithReport(
+            matBase.copy(stamina = matComp.maxStamina, hp = matComp.maxHp),
+            nowMs
+        )
+        assertTrue("Expected > 200 offline mat cycles, got ${matReport.state.totalCyclesCompleted}",
+            matReport.state.totalCyclesCompleted > 200)
+        assertTrue(matReport.cultGain > 0.0)
+
+        // 3. Offline isAutoRepeatExam closed-loop completes multiple exams & rests if needed
+        val examBase = GameState(
+            hasJoinedSect = true,
+            sectRank = 1,
+            isAutoRepeatExam = true,
+            autoSustainEnabled = true,
+            totalCopper = 1_000_000L,
+            satiety = 100.0,
+            stamina = 100.0,
+            lastUpdatedEpochMs = nowMs - 600_000L // 10 phút
+        )
+        val examReport = GameRepository.applyOfflineCatchupWithReport(examBase, nowMs)
+        assertTrue("Expected >= 5 exams, got ${examReport.examsCompleted}", examReport.examsCompleted >= 5)
+        assertTrue(examReport.state.sectContribution > 0)
+
+        // 4. Multi-slot advancePedestal unmounts mastered manual mid-way and drops cost to 1 slot
+        val pedSeed = GameState(
+            pedestalLevel = 4, // 2 slots, 1000 EXP/s, 600 Đ/s/slot
+            pedestalFundCopper = 100_000.0,
+            pedestalHungManualIds = listOf("cp_dan_khi_tho_nap", "cp_tinh_tam_quyet"),
+            ownedMartialArts = mapOf(
+                "cp_dan_khi_tho_nap" to OwnedMartialArt("cp_dan_khi_tho_nap", masteryXp = GameFormulas.MASTERY_MAX_XP - 5_000.0),
+                "cp_tinh_tam_quyet" to OwnedMartialArt("cp_tinh_tam_quyet", masteryXp = 0.0)
+            )
+        )
+        val pedRes = GameFormulas.advancePedestal(pedSeed, effectiveActivitySec = 20.0, totalStats = StatBlock())
+        assertEquals(listOf("Thổ Nạp Dẫn Khí Quyết"), pedRes.newlyMasteredNames)
+        assertEquals(listOf("cp_tinh_tam_quyet"), pedRes.nextState.pedestalHungManualIds)
+        assertEquals(GameFormulas.MASTERY_MAX_XP, pedRes.nextState.ownedMartialArts["cp_dan_khi_tho_nap"]?.masteryXp ?: 0.0, 0.01)
+        assertEquals(20_000.0, pedRes.nextState.ownedMartialArts["cp_tinh_tam_quyet"]?.masteryXp ?: 0.0, 0.01)
+        // 5s * 2 slots * 600 + 15s * 1 slot * 600 = 15,000 Đ spent -> 85,000 Đ remaining
+        assertEquals(15_000.0, pedRes.spentCopper, 0.1)
+        assertEquals(85_000.0, pedRes.nextState.pedestalFundCopper, 0.1)
+
+        // 5. Long-duration applyOfflineExpedition breaks old 500-battle cap
+        val expSeed = GameState(
+            majorRealm = MajorRealm.TONG_SU,
+            coreMartialTier = 5,
+            baseStats = StatBlock(lucDao = 5_000.0, thePhach = 5_000.0, thanPhap = 5_000.0, ngoTinh = 5_000.0, canCo = 5_000.0),
+            isAutoExpedition = true,
+            autoSustainEnabled = true,
+            activeExpedition = ActiveExpedition(areaId = "exp_thanh_khe")
+        )
+        val expComp = GameFormulas.computeStats(expSeed)
+        val expAfter = GameFormulas.applyOfflineExpedition(
+            state = expSeed.copy(hp = expComp.maxHp, stamina = expComp.maxStamina),
+            effectiveEfficiencySec = 10_000.0,
+            bedHpPerSec = 100.0,
+            bedStamPerSec = 50.0,
+            stats = expComp,
+            rng = kotlin.random.Random(42)
+        )
+        val battlesDone = expAfter.activeExpedition?.battlesCompleted ?: 0
+        val battlesWon = expAfter.activeExpedition?.battlesWon ?: 0
+        assertTrue("Expected > 500 offline expedition battles, got $battlesDone", battlesDone > 500)
+        assertTrue("Expected > 500 offline expedition wins, got $battlesWon", battlesWon > 500)
+    }
 }
+
+

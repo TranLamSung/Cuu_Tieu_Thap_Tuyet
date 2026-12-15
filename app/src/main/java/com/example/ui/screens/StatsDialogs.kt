@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -111,10 +112,12 @@ internal data class StatSourceBreakdown(
     val fromEquipment: Double,
     val fromEquipmentSet: Double,
     val fromQiBlood: Double,
-    val qiBloodPercentBonus: Double
+    val qiBloodPercentBonus: Double,
+    val fromMartialSetTotalBonus: Double = 0.0,
+    val martialSetTotalBonusPct: Double = 0.0
 ) {
     val totalBonus: Double
-        get() = fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromQiBlood
+        get() = fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromQiBlood + fromMartialSetTotalBonus
 
     val total: Double
         get() = base + totalBonus
@@ -158,6 +161,8 @@ internal fun computeStatSourceBreakdown(
             val tier = GameFormulas.effectiveEquipmentTier(state, eq)
             val enh = GameFormulas.effectiveEquipmentEnhance(state, eq.id)
             fromEquipment += GameFormulas.effectiveEquipmentStatBonus(eq, tier, enh).valueOf(statType)
+            val eqCapPct = GameFormulas.effectiveEquipmentStatCapPct(eq, tier, enh).valueOf(statType)
+            fromEquipment += cap * (eqCapPct / 100.0)
             eq.setId?.let { setId ->
                 eqCountBySet[setId] = (eqCountBySet[setId] ?: 0) + 1
             }
@@ -171,6 +176,9 @@ internal fun computeStatSourceBreakdown(
             setDef.tiers.forEach { tier ->
                 if (count >= tier.requiredCount) {
                     fromEquipmentSet += tier.statBonus.valueOf(statType)
+                    if (tier.statCapBonusPct > 0.0) {
+                        fromEquipmentSet += cap * (tier.statCapBonusPct / 100.0)
+                    }
                 }
             }
         }
@@ -197,6 +205,9 @@ internal fun computeStatSourceBreakdown(
 
     val qiPct = stats.qiBloodPercentBonus
     val fromQiBlood = clampedBase * (qiPct / 100.0)
+    val preSetTotal = clampedBase + fromMartialActive + fromMartialPermanent + fromEquipment + fromEquipmentSet + fromQiBlood
+    val setTotalPct = stats.martialSetTotalStatsBonusPct
+    val fromMartialSetTotalBonus = preSetTotal * (setTotalPct / 100.0)
 
     return StatSourceBreakdown(
         base = clampedBase,
@@ -207,7 +218,9 @@ internal fun computeStatSourceBreakdown(
         fromEquipment = fromEquipment,
         fromEquipmentSet = fromEquipmentSet,
         fromQiBlood = fromQiBlood,
-        qiBloodPercentBonus = qiPct
+        qiBloodPercentBonus = qiPct,
+        fromMartialSetTotalBonus = fromMartialSetTotalBonus,
+        martialSetTotalBonusPct = setTotalPct
     )
 }
 
@@ -403,6 +416,14 @@ internal fun StatSourceDialog(
                                 isPrefixPlus = true,
                                 accent = jade.coinGold
                             )
+                            if (breakdown.martialSetTotalBonusPct > 0.0) {
+                                StatSourceRow(
+                                    label = "Cộng hưởng Bộ Võ Học (+${GameFormulas.formatDecimal(breakdown.martialSetTotalBonusPct, 0)}%)",
+                                    value = breakdown.fromMartialSetTotalBonus,
+                                    isPrefixPlus = true,
+                                    accent = jade.coinGold
+                                )
+                            }
                             HorizontalDivider(color = jade.borderSubtle, thickness = 0.8.dp)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1078,6 +1099,8 @@ internal fun EquipmentPickerDialog(
     onEquipOrUnequip: (String) -> Unit,
     onEnhanceEquipment: (String) -> Unit,
     onFuseEquipment: (String) -> Unit,
+    onDismantleEquipment: (String) -> Unit = {},
+    onSellEquipment: (String) -> Unit = {},
     onGoToEquipmentShop: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1224,6 +1247,7 @@ internal fun EquipmentPickerDialog(
                                     val effStamRegen = GameFormulas.effectiveEquipmentStaminaRegenBonus(eq, effTier, effEnh)
                                     val enhPreview = GameFormulas.enhanceEquipmentPreview(state, eq.id)
                                     val fusePreview = GameFormulas.fuseEquipmentPreview(state, eq.id)
+                                    val dismantlePreview = GameFormulas.dismantleEquipmentPreview(state, eq.id)
 
                                     Surface(
                                         color = if (isEq) jade.cardElevated else jade.cardBottom,
@@ -1440,6 +1464,116 @@ internal fun EquipmentPickerDialog(
                                                     }
                                                 }
                                             }
+
+                                            if (dismantlePreview.isUpgraded || !eq.isDefaultEvolving) {
+                                                Spacer(Modifier.height(6.dp))
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                                ) {
+                                                    if (dismantlePreview.isUpgraded) {
+                                                        val refundText = if (dismantlePreview.refundedMaterials.isNotEmpty()) {
+                                                            dismantlePreview.refundedMaterials.entries.joinToString(", ") { (matId, q) ->
+                                                                val mName = GameCatalog.equipmentMaterialById(matId)?.name ?: matId
+                                                                "+${q}x $mName"
+                                                            }
+                                                        } else {
+                                                            dismantlePreview.reason
+                                                        }
+                                                        Surface(
+                                                            color = if (dismantlePreview.canDismantle) {
+                                                                jade.brassGold.copy(alpha = 0.14f)
+                                                            } else {
+                                                                jade.progressTrack.copy(alpha = 0.72f)
+                                                            },
+                                                            shape = RectangleShape,
+                                                            border = BorderStroke(
+                                                                0.85.dp,
+                                                                if (dismantlePreview.canDismantle) jade.brassGold else jade.borderSubtle
+                                                            ),
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .heightIn(min = 48.dp)
+                                                                .alpha(if (dismantlePreview.canDismantle) 1f else 0.78f)
+                                                                .clickable { onDismantleEquipment(eq.id) }
+                                                                .testTag("dismantle_eq_${eq.id}")
+                                                        ) {
+                                                            Column(
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "Phân Giải (Hoàn 60% NL)",
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        fontSize = 10.sp
+                                                                    ),
+                                                                    color = if (dismantlePreview.canDismantle) jade.coinGold else jade.inkMuted,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                Text(
+                                                                    text = refundText,
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontFamily = WuxiaMonoFamily,
+                                                                        fontSize = 8.5.sp,
+                                                                        lineHeight = 11.sp
+                                                                    ),
+                                                                    color = if (dismantlePreview.canDismantle) {
+                                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                                    } else jade.inkMuted,
+                                                                    maxLines = 2,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    if (!eq.isDefaultEvolving) {
+                                                        val sellDetail = if (dismantlePreview.refundedMaterials.isNotEmpty()) {
+                                                            "+${GameFormulas.formatCurrencyCompact(eq.sellPriceCopper)} & 60% NL"
+                                                        } else {
+                                                            "Thu về ${GameFormulas.formatCurrencyCompact(eq.sellPriceCopper)}"
+                                                        }
+                                                        Surface(
+                                                            color = jade.cinnabar.copy(alpha = if (jade.isDark) 0.16f else 0.09f),
+                                                            shape = RectangleShape,
+                                                            border = BorderStroke(0.85.dp, jade.cinnabar.copy(alpha = 0.70f)),
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .heightIn(min = 48.dp)
+                                                                .clickable { onSellEquipment(eq.id) }
+                                                                .testTag("sell_eq_${eq.id}")
+                                                        ) {
+                                                            Column(
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "Bán Trang Bị (50%)",
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        fontSize = 10.sp
+                                                                    ),
+                                                                    color = jade.cinnabar,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                Text(
+                                                                    text = sellDetail,
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontFamily = WuxiaMonoFamily,
+                                                                        fontSize = 8.5.sp,
+                                                                        lineHeight = 11.sp
+                                                                    ),
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    maxLines = 2,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1616,11 +1750,11 @@ internal fun ConsumablesBagDialog(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = if (pill.statTemperCapPct > 0.0) {
+                                                    text = (if (pill.statTemperCapPct > 0.0) {
                                                         "+${GameFormulas.formatStatValue(statTemperGain)} 5 chỉ số (${pill.statTemperCapPct}% trần) • ${pill.description}"
                                                     } else {
                                                         pill.description
-                                                    },
+                                                    }) + " • Giá bán: ${GameFormulas.formatCurrencyCompact(pill.sellPriceCopper)}",
                                                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
                                                     color = jade.inkMuted,
                                                     maxLines = 2,
@@ -1708,7 +1842,7 @@ internal fun ConsumablesBagDialog(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = statsLine,
+                                                text = "$statsLine • Giá bán: ${GameFormulas.formatCurrencyCompact(food.sellPriceCopper)}",
                                                 style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
                                                 color = jade.inkMuted,
                                                 maxLines = 2,

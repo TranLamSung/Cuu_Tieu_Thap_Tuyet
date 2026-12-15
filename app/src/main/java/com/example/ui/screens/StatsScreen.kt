@@ -106,6 +106,8 @@ fun StatsScreen(
     onUseFood: (String) -> Unit,
     onGoToEquipmentShop: () -> Unit,
     onOpenExpedition: () -> Unit = {},
+    onDismantleEquipment: (String) -> Unit = {},
+    onSellEquipment: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -121,7 +123,7 @@ fun StatsScreen(
             StatRowData(
                 type = StatType.LUC_DAO,
                 name = "Lực Đạo",
-                hint = "Tăng uy lực ngoại công & lực công phá thực chiến.",
+                hint = "Tăng tiền công Làm Thuê (+${GameFormulas.formatDecimal(stats.jobWageBonusPct, 1)}% / tối đa +50%) • Giảm Tu Vi đột phá (-${GameFormulas.formatDecimal(stats.breakthroughDiscountPct, 1)}% / tối đa -20%) • Tăng ngoại công.",
                 base = stats.base.lucDao,
                 bonus = stats.totalBonus.lucDao,
                 icon = Icons.Filled.FitnessCenter,
@@ -130,7 +132,7 @@ fun StatsScreen(
             StatRowData(
                 type = StatType.THAN_PHAP,
                 name = "Thân Pháp",
-                hint = "Tăng tốc độ hồi Thể Lực (+0.005/s mỗi điểm) & độ linh hoạt né tránh.",
+                hint = "Rút ngắn 1 Chu Thiên xuống ${GameFormulas.formatDecimal(stats.chuThienDurationSec, 1)}s (9.0s → tối thiểu 4.5s) • Tăng hồi Thể Lực (+0.005/s mỗi điểm) & né tránh.",
                 base = stats.base.thanPhap,
                 bonus = stats.totalBonus.thanPhap,
                 icon = Icons.AutoMirrored.Filled.DirectionsRun,
@@ -139,7 +141,7 @@ fun StatsScreen(
             StatRowData(
                 type = StatType.THE_PHACH,
                 name = "Thể Phách",
-                hint = "Tăng Sinh Mệnh tối đa (+6/điểm) & hồi Sinh Mệnh (+0.004/s mỗi điểm).",
+                hint = "Tăng MaxHP (+${GameFormulas.formatDecimal(stats.thePhachMaxHpPercentBonus, 1)}% baseMaxHp, +6/điểm) • Giảm hao Thể Lực Chu Thiên (-${GameFormulas.formatDecimal(stats.cycleStaminaDiscountPct, 1)}% / tối đa -25%) • Hồi Sinh Mệnh.",
                 base = stats.base.thePhach,
                 bonus = stats.totalBonus.thePhach,
                 icon = Icons.Filled.Shield,
@@ -148,7 +150,7 @@ fun StatsScreen(
             StatRowData(
                 type = StatType.NGO_TINH,
                 name = "Ngộ Tính",
-                hint = "Tăng tốc lĩnh ngộ bí tịch (+1.5%/điểm) & hiệu suất tu luyện (+2.2%/điểm).",
+                hint = "Khuếch đại sản lượng Tu Vi Chu Thiên (+2.2%/điểm) & tốc độ EXP Đài Treo.",
                 base = stats.base.ngoTinh,
                 bonus = stats.totalBonus.ngoTinh,
                 icon = Icons.Filled.Lightbulb,
@@ -157,7 +159,7 @@ fun StatsScreen(
             StatRowData(
                 type = StatType.CAN_CO,
                 name = "Căn Cơ",
-                hint = "Tăng hiệu suất vận kình chu thiên (+1.3%/điểm) & nền tảng võ đạo.",
+                hint = "Khuếch đại sản lượng Tu Vi Chu Thiên (+1.3%/điểm) & nền tảng võ đạo.",
                 base = stats.base.canCo,
                 bonus = stats.totalBonus.canCo,
                 icon = Icons.Filled.Psychology,
@@ -659,6 +661,8 @@ fun StatsScreen(
             },
             onEnhanceEquipment = onEnhanceEquipment,
             onFuseEquipment = onFuseEquipment,
+            onDismantleEquipment = onDismantleEquipment,
+            onSellEquipment = onSellEquipment,
             onGoToEquipmentShop = {
                 pickingSlot = null
                 onGoToEquipmentShop()

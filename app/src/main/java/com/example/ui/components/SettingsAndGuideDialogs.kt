@@ -537,9 +537,9 @@ fun MartialChronicleDialog(
 
                 ChronicleSectionTitle("III. Cửu Tiêu Thập Tuyệt Quyết & Đài Tự Động Treo")
                 ChronicleCard {
-                    ChronicleRuleLine("Quy luật 9–10: Trang bị & Bí tịch chia từ Nhất Phẩm → Cửu Phẩm cùng bậc 10 Thập Tuyệt. Mỗi bí tịch có 10 cấp thuần thục (mốc EXP x10 mỗi cấp từ 100 → 100 Tỷ EXP).")
+                    ChronicleRuleLine("Quy luật 9–10: Trang bị & Bí tịch chia từ Nhất Phẩm → Cửu Phẩm cùng bậc 10 Thập Tuyệt. Mỗi bí tịch có 10 cấp thuần thục (mốc EXP x5 mỗi cấp từ 100 → 40 Triệu EXP).")
                     ChronicleRuleLine("Công Pháp Bản Mệnh: Duy nhất Cửu Tiêu Thập Tuyệt Quyết, tiến hóa 10 bậc cực khó yêu cầu đồng thời Cảnh giới, Bí tịch Viên Mãn, Căn Cốt và Đan dược hiếm.")
-                    ChronicleRuleLine("Đài Tự Động Treo (10 Cấp): Cấp 1–3 mở 1 ô, Cấp 4–7 mở 2 ô, Cấp 8–10 mở 3 ô. Nạp ngân quỹ Đồng vào Đài để tự động tăng thuần thục; đạt Cấp 10 Viên Mãn sẽ tự tháo và khắc cốt vĩnh viễn.")
+                    ChronicleRuleLine("Đài Tự Động Treo (10 Cấp): Cấp 1–3 mở 1 ô, Cấp 4–7 mở 2 ô, Cấp 8–10 mở 3 ô. Nạp ngân quỹ Đồng vào Đài để tự động tăng thuần thục; đạt Cấp 10 Viên Mãn sẽ tự tháo và khắc cốt vĩnh viễn. Khi tháo bí tịch hoặc cạn quỹ dừng treo, hoàn 50% quỹ dư của chu kỳ.")
                 }
 
                 ChronicleSectionTitle("IV. Linh Điền 9 Ô, Sản Nghiệp 10 Cấp & Trang Bị 7 Ô")
@@ -551,11 +551,11 @@ fun MartialChronicleDialog(
 
                 ChronicleSectionTitle("V. Ngũ Đại Căn Cốt & Khóa Trần")
                 ChronicleCard {
-                    ChronicleRuleLine("Lực Đạo: Tăng uy lực ngoại công & lực công phá thực chiến.")
-                    ChronicleRuleLine("Thân Pháp: Tăng tốc độ hồi Thể Lực (+0.005/s mỗi điểm) & độ linh hoạt né tránh.")
-                    ChronicleRuleLine("Thể Phách: Tăng Sinh Mệnh tối đa (+6/điểm) & hồi Sinh Mệnh (+0.004/s mỗi điểm).")
-                    ChronicleRuleLine("Ngộ Tính: Tăng tốc lĩnh ngộ bí tịch (+1.5%/điểm) & hiệu suất tu luyện (+2.2%/điểm).")
-                    ChronicleRuleLine("Căn Cơ: Tăng hiệu suất vận kình chu thiên (+1.3%/điểm) & nền tảng võ đạo.")
+                    ChronicleRuleLine("Lực Đạo: Tăng tiền công Làm Thuê (+0.5% mỗi 1% trần), giảm yêu cầu Tu Vi đột phá (tối đa -20%) & tăng ngoại công.")
+                    ChronicleRuleLine("Thân Pháp: Rút ngắn thời gian 1 Chu Thiên (9.0s → tối thiểu 4.5s theo trần), tăng hồi Thể Lực (+0.005/s mỗi điểm) & né tránh.")
+                    ChronicleRuleLine("Thể Phách: Tăng MaxHP (+0.8% baseMaxHp mỗi 1% trần, +6/điểm), giảm tiêu hao Thể Lực Chu Thiên (tối đa -25%) & hồi Sinh Mệnh.")
+                    ChronicleRuleLine("Ngộ Tính: Khuếch đại sản lượng Tu Vi Chu Thiên (+2.2%/điểm) & tốc độ EXP Đài Treo.")
+                    ChronicleRuleLine("Căn Cơ: Khuếch đại sản lượng Tu Vi Chu Thiên (+1.3%/điểm) & nền tảng võ đạo.")
                 }
 
                 Surface(

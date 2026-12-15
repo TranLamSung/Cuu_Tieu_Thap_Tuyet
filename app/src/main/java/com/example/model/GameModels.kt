@@ -20,6 +20,7 @@ import com.example.ui.theme.TransformForceEnd
 import com.example.ui.theme.TransformForceStart
 import com.example.ui.theme.TrueQiEnd
 import com.example.ui.theme.TrueQiStart
+import kotlin.math.floor
 import kotlin.random.Random
 
 enum class BottomTab(val title: String, val testTag: String) {
@@ -404,7 +405,10 @@ data class EquipmentMaterialDef(
     val maxTier: Int,
     val isBlank: Boolean,
     val description: String
-)
+) {
+    val sellPriceCopper: Long
+        get() = floor(priceCopper * 0.5).toLong()
+}
 
 data class EquipmentEnhancePreview(
     val canEnhance: Boolean,
@@ -435,6 +439,16 @@ data class EquipmentFusePreview(
     val reason: String = ""
 )
 
+data class EquipmentDismantlePreview(
+    val canDismantle: Boolean,
+    val isUpgraded: Boolean,
+    val currentTier: Int,
+    val currentEnhance: Int,
+    val consumedMaterials: Map<String, Int>,
+    val refundedMaterials: Map<String, Int>,
+    val reason: String = ""
+)
+
 data class EquipmentDef(
     val id: String,
     val name: String,
@@ -452,7 +466,10 @@ data class EquipmentDef(
     val style: EquipmentSetStyle = EquipmentSetStyle.DEFAULT,
     val statPriority: List<RootStatType> = emptyList(),
     val isDefaultEvolving: Boolean = false
-)
+) {
+    val sellPriceCopper: Long
+        get() = if (isDefaultEvolving) 0L else floor(priceCopper * 0.5).toLong()
+}
 
 data class EquipmentSetTier(
     val requiredCount: Int,
@@ -522,7 +539,10 @@ data class CookingIngredientDef(
     val priceCopper: Long,
     val description: String,
     val linkedCropId: String? = null
-)
+) {
+    val sellPriceCopper: Long
+        get() = floor(priceCopper * 0.5).toLong()
+}
 
 data class CookingRecipeDef(
     val id: String,
@@ -551,7 +571,10 @@ data class FertilizerDef(
     val durationSec: Double,
     val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
     val description: String
-)
+) {
+    val sellPriceCopper: Long
+        get() = floor(priceCopper * 0.5).toLong()
+}
 
 data class LibraryFloorDef(
     val floor: Int,
@@ -631,7 +654,15 @@ data class PedestalTickResult(
     val gainedXpTotal: Double = 0.0,
     val newlyMasteredNames: List<String> = emptyList(),
     val newlyCompletedSetNames: List<String> = emptyList(),
-    val ranOutOfFund: Boolean = false
+    val ranOutOfFund: Boolean = false,
+    val refundedCopper: Long = 0L
+)
+
+data class PedestalUnmountResult(
+    val nextState: GameState,
+    val unmountedName: String = "",
+    val refundedCopper: Long = 0L,
+    val wasMounted: Boolean = false
 )
 
 data class RegenBreakdown(
@@ -664,7 +695,10 @@ data class ConsumableDef(
     val description: String,
     val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
     val isPreciousMeat: Boolean = false
-)
+) {
+    val sellPriceCopper: Long
+        get() = floor(priceCopper * 0.5).toLong()
+}
 
 data class SectRankDef(
     val rank: Int,
@@ -686,7 +720,10 @@ data class FoodDef(
     val minRealm: MajorRealm = MajorRealm.PHAM_TRAN,
     val qiBloodGain: Double = 0.0,
     val satietyRestore: Double = 0.0
-)
+) {
+    val sellPriceCopper: Long
+        get() = floor(priceCopper * 0.5).toLong()
+}
 
 data class SeedDef(
     val id: String,
@@ -879,14 +916,20 @@ data class ComputedStats(
     val estateLevel: Int = 1,
     val coreMartialTier: Int = 1,
     val pedestalMaxSlots: Int = 1,
-    val pedestalExpPerSec: Double = 25.0,
-    val pedestalCostPerSec: Double = 10.0,
+    val pedestalExpPerSec: Double = 15.0,
+    val pedestalCostPerSec: Double = 5.0,
     val permanentMasterySummary: PermanentMasterySummary = PermanentMasterySummary(),
     val hpRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_HP_REGEN_PER_SEC),
     val staminaRegenBreakdown: RegenBreakdown = RegenBreakdown(base = GameCatalog.BASE_STAMINA_REGEN_PER_SEC),
     val activeEquipmentSets: List<ActiveEquipmentSetInfo> = emptyList(),
     val equipmentStatCapBonus: StatBlock = StatBlock(),
     val martialSetTotalStatsBonusPct: Double = 0.0,
+    val chuThienDurationSec: Double = GameCatalog.CHU_THIEN_DURATION_SEC,
+    val effectiveBreakthroughReq: Double = GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN,
+    val breakthroughDiscountPct: Double = 0.0,
+    val cycleStaminaDiscountPct: Double = 0.0,
+    val jobWageBonusPct: Double = 0.0,
+    val thePhachMaxHpPercentBonus: Double = 0.0,
     val combatStats: CombatStats = CombatStats()
 )
 

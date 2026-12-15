@@ -85,7 +85,13 @@ object GameFormulas {
         return (realmPeakCap / 100.0) * safeLevel
     }
 
-    fun professionRewardCopper(job: VillageJobDef, tier: Int, level: Int): Long {
+    fun professionRewardCopper(
+        job: VillageJobDef,
+        tier: Int,
+        level: Int,
+        totalLucDao: Double = 0.0,
+        statCap: Double = 10.0
+    ): Long {
         val safeTier = tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER)
         val safeLevel = level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
         val tierBase = when (safeTier) {
@@ -110,7 +116,9 @@ object GameFormulas {
             else -> 30.0
         }
         val durationBonus = if (safeTier == 1 && safeLevel == 1) 1.0 else (job.durationSeconds / 5.0).coerceAtLeast(1.0)
-        return (job.rewardCopper.coerceAtLeast(1L) * tierBase * levelMult * durationBonus).roundToLong()
+        val lucDaoRatio = if (statCap > 0.0 && totalLucDao > 0.0) (totalLucDao / statCap).coerceIn(0.0, 1.0) else 0.0
+        val lucDaoWageMult = 1.0 + 0.50 * lucDaoRatio
+        return (job.rewardCopper.coerceAtLeast(1L) * tierBase * levelMult * durationBonus * lucDaoWageMult).roundToLong()
     }
 
     fun canEvolveProfession(progress: ProfessionProgress, majorRealm: MajorRealm): Boolean =
@@ -156,8 +164,15 @@ object GameFormulas {
         val safeTier = curProg.tier.coerceIn(1, GameCatalog.PROFESSION_MAX_TIER)
         val safeLevel = curProg.level.coerceIn(1, GameCatalog.PROFESSION_MAX_LEVEL)
 
-        val earnedCopper = professionRewardCopper(job, safeTier, safeLevel)
-        val statCap = statCapFor(state.majorRealm, state.subRealm)
+        val stats = computeStats(state)
+        val earnedCopper = professionRewardCopper(
+            job = job,
+            tier = safeTier,
+            level = safeLevel,
+            totalLucDao = stats.total.lucDao,
+            statCap = stats.statCap
+        )
+        val statCap = stats.statCap
         val rawGain = professionStatGain(safeTier, safeLevel)
 
         val (nextStats, addedStat) = when (job.statType) {
@@ -442,22 +457,21 @@ object GameFormulas {
         else breakthroughRequirement(major, sub)
 
     /**
-     * Mastery stage for an owned Bí Tịch (10 cấp thuần thục, mỗi cấp x10 từ 100 đến 100 Tỷ).
-     * 100_000_000_000.0 XP = Cấp 10 Viên Mãn -> permanently engraves full attributes & contributes to Set Bonus.
+     * Mastery stage for an owned Bí Tịch (10 cấp thuần thục, lũy tiến x5 từ 100 đến 40.000.000).
+     * 40_000_000.0 XP = Cấp 10 Viên Mãn -> permanently engraves full attributes & contributes to Set Bonus.
      */
     val MASTERY_STAGE_THRESHOLDS: DoubleArray = doubleArrayOf(
         100.0,
-        1_000.0,
-        10_000.0,
-        100_000.0,
-        1_000_000.0,
-        10_000_000.0,
-        100_000_000.0,
-        1_000_000_000.0,
-        10_000_000_000.0,
-        100_000_000_000.0
+        500.0,
+        2_500.0,
+        12_500.0,
+        62_500.0,
+        312_500.0,
+        1_562_500.0,
+        7_812_500.0,
+        40_000_000.0
     )
-    const val MASTERY_MAX_XP: Double = 100_000_000_000.0
+    const val MASTERY_MAX_XP: Double = 40_000_000.0
 
     fun isMartialMastered(xp: Double): Boolean = xp >= MASTERY_MAX_XP
 
@@ -508,8 +522,9 @@ object GameFormulas {
         val span = (nextThreshold - prevThreshold).coerceAtLeast(1.0)
         val progress = ((clamped - prevThreshold) / span).toFloat().coerceIn(0f, 1f)
         val levelIndex = tierIdx + 1
-        val nextStageLabel = if (levelIndex < 10) "Cấp ${levelIndex + 1}" else "Cấp 10 • Viên Mãn"
-        val pct = (tierIdx * 10 + floor(progress * 10f).toInt()).coerceIn(0, 99)
+        val nextStageLabel = if (levelIndex < 9) "Cấp ${levelIndex + 1}" else "Cấp 10 • Viên Mãn"
+        val tierCount = MASTERY_STAGE_THRESHOLDS.size.toFloat()
+        val pct = floor(((tierIdx + progress) / tierCount) * 100f).toInt().coerceIn(0, 99)
         return MasteryStage(
             label = "Cấp $levelIndex",
             levelIndex = levelIndex,
@@ -578,61 +593,124 @@ object GameFormulas {
         }
 
         val def = GameCatalog.pedestalLevelDef(state.pedestalLevel)
-        val costPerSecTotal = cleanHung.size * def.costPerSecCopper
-        if (state.pedestalFundCopper <= 0.0 && costPerSecTotal > 0.0) {
+        val initialCostPerSec = cleanHung.size * def.costPerSecCopper
+        if (state.pedestalFundCopper <= 0.0 && initialCostPerSec > 0.0) {
             val synced = if (cleanHung != state.pedestalHungManualIds) {
                 state.copy(pedestalHungManualIds = cleanHung)
             } else state
             return PedestalTickResult(nextState = synced, ranOutOfFund = false)
         }
 
-        val maxFundedSec = if (costPerSecTotal > 0.0) {
-            min(effectiveActivitySec, state.pedestalFundCopper / costPerSecTotal)
-        } else {
-            effectiveActivitySec
-        }
-        if (maxFundedSec <= 0.0) {
-            return PedestalTickResult(nextState = state)
-        }
-
         val beforePerm = computePermanentMastery(state)
         val updatedOwned = state.ownedMartialArts.toMutableMap()
         var nextCoreXp = state.coreMartialMasteryXp
         var gainedXpTotal = 0.0
+        var spentCopperTotal = 0.0
+        var remFund = state.pedestalFundCopper
+        var remActivity = effectiveActivitySec
+        val activeHung = cleanHung.toMutableList()
         val newlyMasteredIds = mutableListOf<String>()
         val newlyMasteredNames = mutableListOf<String>()
+        var ranOutOfFund = false
+        var guard = 0
 
-        cleanHung.forEach { artId ->
-            if (artId == GameCatalog.CORE_MARTIAL_ID) {
-                val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
-                val rate = pedestalExpPerSecForManual(state.pedestalLevel, coreDef.rarity, totalStats)
-                val prevXp = nextCoreXp
-                val newXp = min(MASTERY_MAX_XP, prevXp + rate * maxFundedSec)
-                gainedXpTotal += (newXp - prevXp).coerceAtLeast(0.0)
-                nextCoreXp = newXp
-                if (!isMartialMastered(prevXp) && isMartialMastered(newXp)) {
-                    newlyMasteredIds += artId
-                    newlyMasteredNames += coreDef.name
-                }
-            } else {
-                val existing = updatedOwned[artId] ?: return@forEach
-                val artDef = GameCatalog.martialArtById(artId) ?: return@forEach
-                val rate = pedestalExpPerSecForManual(state.pedestalLevel, artDef.rarity, totalStats)
-                val prevXp = existing.masteryXp
-                val newXp = min(MASTERY_MAX_XP, prevXp + rate * maxFundedSec)
-                gainedXpTotal += (newXp - prevXp).coerceAtLeast(0.0)
-                updatedOwned[artId] = existing.copy(masteryXp = newXp)
-                if (!isMartialMastered(prevXp) && isMartialMastered(newXp)) {
-                    newlyMasteredIds += artId
-                    newlyMasteredNames += artDef.name
+        while (remActivity > 1e-9 && activeHung.isNotEmpty() && guard < 12) {
+            guard++
+            val costPerSecTotal = activeHung.size * def.costPerSecCopper
+            if (costPerSecTotal > 0.0 && remFund <= 0.0) {
+                ranOutOfFund = true
+                break
+            }
+
+            // Tìm thời điểm bí tịch gần Viên Mãn nhất trong các ô đang treo
+            var earliestCompletionSec = remActivity
+            activeHung.forEach { artId ->
+                if (artId == GameCatalog.CORE_MARTIAL_ID) {
+                    val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
+                    val rate = pedestalExpPerSecForManual(state.pedestalLevel, coreDef.rarity, totalStats)
+                    if (rate > 0.0) {
+                        val needed = ((MASTERY_MAX_XP - nextCoreXp).coerceAtLeast(0.0)) / rate
+                        if (needed < earliestCompletionSec) earliestCompletionSec = needed
+                    }
+                } else {
+                    val existing = updatedOwned[artId] ?: return@forEach
+                    val artDef = GameCatalog.martialArtById(artId) ?: return@forEach
+                    val rate = pedestalExpPerSecForManual(state.pedestalLevel, artDef.rarity, totalStats)
+                    if (rate > 0.0) {
+                        val needed = ((MASTERY_MAX_XP - existing.masteryXp).coerceAtLeast(0.0)) / rate
+                        if (needed < earliestCompletionSec) earliestCompletionSec = needed
+                    }
                 }
             }
+
+            val windowSec = min(remActivity, earliestCompletionSec.coerceAtLeast(0.0))
+            val insufficientForWindow = costPerSecTotal > 0.0 &&
+                remFund + 1e-6 < costPerSecTotal * windowSec
+            val stepSec = when {
+                costPerSecTotal <= 0.0 -> windowSec
+                insufficientForWindow && remActivity >= 1.0 ->
+                    floor(remFund / costPerSecTotal).coerceAtMost(windowSec)
+                insufficientForWindow -> 0.0
+                else -> windowSec
+            }
+
+            if (stepSec > 0.0) {
+                val masteredThisStep = mutableSetOf<String>()
+                activeHung.forEach { artId ->
+                    if (artId == GameCatalog.CORE_MARTIAL_ID) {
+                        val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
+                        val rate = pedestalExpPerSecForManual(state.pedestalLevel, coreDef.rarity, totalStats)
+                        val prevXp = nextCoreXp
+                        val newXp = min(MASTERY_MAX_XP, prevXp + rate * stepSec)
+                        gainedXpTotal += (newXp - prevXp).coerceAtLeast(0.0)
+                        nextCoreXp = newXp
+                        if (!isMartialMastered(prevXp) && isMartialMastered(newXp)) {
+                            newlyMasteredIds += artId
+                            newlyMasteredNames += coreDef.name
+                            masteredThisStep += artId
+                        }
+                    } else {
+                        val existing = updatedOwned[artId] ?: return@forEach
+                        val artDef = GameCatalog.martialArtById(artId) ?: return@forEach
+                        val rate = pedestalExpPerSecForManual(state.pedestalLevel, artDef.rarity, totalStats)
+                        val prevXp = existing.masteryXp
+                        val newXp = min(MASTERY_MAX_XP, prevXp + rate * stepSec)
+                        gainedXpTotal += (newXp - prevXp).coerceAtLeast(0.0)
+                        updatedOwned[artId] = existing.copy(masteryXp = newXp)
+                        if (!isMartialMastered(prevXp) && isMartialMastered(newXp)) {
+                            newlyMasteredIds += artId
+                            newlyMasteredNames += artDef.name
+                            masteredThisStep += artId
+                        }
+                    }
+                }
+                val spent = costPerSecTotal * stepSec
+                spentCopperTotal += spent
+                remFund = (remFund - spent).let { if (it < 1e-6) 0.0 else it }
+                remActivity = (remActivity - stepSec).coerceAtLeast(0.0)
+                if (masteredThisStep.isNotEmpty()) {
+                    activeHung.removeAll(masteredThisStep)
+                }
+            }
+
+            if (insufficientForWindow || (costPerSecTotal > 0.0 && remFund <= 0.0 && activeHung.isNotEmpty())) {
+                ranOutOfFund = true
+                break
+            }
+            if (stepSec <= 0.0) break
         }
 
-        val spentCopper = costPerSecTotal * maxFundedSec
-        val remainingFund = (state.pedestalFundCopper - spentCopper).let { if (it < 1e-6) 0.0 else it }
-        val remainingHung = cleanHung.filterNot { it in newlyMasteredIds }
+        val refundedCopper = if (ranOutOfFund && remFund > 0.0) {
+            floor(remFund * 0.5).toLong()
+        } else 0L
+        val remainingFund = if (ranOutOfFund) 0.0 else remFund
+        val remainingHung = if (ranOutOfFund) {
+            emptyList()
+        } else {
+            activeHung.toList()
+        }
         val nextState = state.copy(
+            totalCopper = state.totalCopper + refundedCopper,
             ownedMartialArts = updatedOwned,
             coreMartialMasteryXp = nextCoreXp,
             pedestalFundCopper = remainingFund,
@@ -645,11 +723,43 @@ object GameFormulas {
 
         return PedestalTickResult(
             nextState = nextState,
-            spentCopper = spentCopper,
+            spentCopper = spentCopperTotal,
             gainedXpTotal = gainedXpTotal,
             newlyMasteredNames = newlyMasteredNames,
             newlyCompletedSetNames = newSets,
-            ranOutOfFund = state.pedestalFundCopper > 0.0 && remainingFund <= 0.0
+            ranOutOfFund = ranOutOfFund,
+            refundedCopper = refundedCopper
+        )
+    }
+
+    /**
+     * Tháo 1 bí tịch khỏi Đài Tự Động Treo và hoàn trả 50% phần quỹ Đồng chưa tiêu thụ của ô đó.
+     */
+    fun unmountPedestalManual(state: GameState, artId: String): PedestalUnmountResult {
+        val cleanHung = normalizedHungManualIds(state)
+        if (artId !in cleanHung) {
+            return PedestalUnmountResult(nextState = state, wasMounted = false)
+        }
+        val name = if (artId == GameCatalog.CORE_MARTIAL_ID) {
+            "Cửu Tiêu Thập Tuyệt Quyết"
+        } else {
+            GameCatalog.martialArtById(artId)?.name ?: "Bí tịch"
+        }
+        val slotShare = if (state.pedestalFundCopper > 0.0) {
+            state.pedestalFundCopper / cleanHung.size.toDouble()
+        } else 0.0
+        val refundedCopper = floor(slotShare * 0.5).toLong()
+        val remainingFund = (state.pedestalFundCopper - slotShare).let { if (it < 1e-6) 0.0 else it }
+        val nextState = state.copy(
+            totalCopper = state.totalCopper + refundedCopper,
+            pedestalFundCopper = remainingFund,
+            pedestalHungManualIds = cleanHung - artId
+        )
+        return PedestalUnmountResult(
+            nextState = nextState,
+            unmountedName = name,
+            refundedCopper = refundedCopper,
+            wasMounted = true
         )
     }
 
@@ -1070,6 +1180,77 @@ object GameFormulas {
         )
     }
 
+    fun resalePriceCopper(priceCopper: Long): Long = floor(priceCopper.coerceAtLeast(0L) * 0.5).toLong()
+
+    /**
+     * Phân Giải Trang Bị đã Cường Hóa / Dung Hợp: hoàn trả 60% tổng Khoáng Thạch và Phôi đã tiêu hao.
+     */
+    fun dismantleEquipmentPreview(state: GameState, eqId: String): EquipmentDismantlePreview {
+        val eq = GameCatalog.equipmentById(eqId) ?: return EquipmentDismantlePreview(
+            canDismantle = false,
+            isUpgraded = false,
+            currentTier = 1,
+            currentEnhance = 0,
+            consumedMaterials = emptyMap(),
+            refundedMaterials = emptyMap(),
+            reason = "Không tìm thấy trang bị."
+        )
+        val ownedEq = eqId in state.ownedEquipmentIds
+        val curTier = effectiveEquipmentTier(state, eq)
+        val curEnhance = effectiveEquipmentEnhance(state, eqId)
+        val isUpgraded = curTier > eq.rarity.tier || curEnhance > 0
+        if (!ownedEq || !isUpgraded) {
+            return EquipmentDismantlePreview(
+                canDismantle = false,
+                isUpgraded = false,
+                currentTier = curTier,
+                currentEnhance = curEnhance,
+                consumedMaterials = emptyMap(),
+                refundedMaterials = emptyMap(),
+                reason = if (!ownedEq) "Chưa sở hữu trang bị." else "Trang bị chưa cường hóa hoặc dung hợp."
+            )
+        }
+
+        val consumed = linkedMapOf<String, Int>()
+        for (targetTier in (eq.rarity.tier + 1)..curTier) {
+            val blank = GameCatalog.blankForTargetTier(targetTier)
+            val mineral = GameCatalog.mineralForTier(targetTier)
+            consumed[blank.id] = (consumed[blank.id] ?: 0) + 1
+            consumed[mineral.id] = (consumed[mineral.id] ?: 0) + (1 + targetTier / 3)
+        }
+        if (curEnhance > 0) {
+            val enhMineral = GameCatalog.mineralForTier(curTier)
+            var totalEnhMineral = 0
+            for (enh in 1..curEnhance) {
+                totalEnhMineral += 1 + (enh - 1) / 3
+            }
+            consumed[enhMineral.id] = (consumed[enhMineral.id] ?: 0) + totalEnhMineral
+        }
+
+        val refunded = linkedMapOf<String, Int>()
+        consumed.forEach { (matId, qty) ->
+            val back = floor(qty * 0.6).toInt()
+            if (back > 0) refunded[matId] = back
+        }
+
+        val canDismantle = refunded.isNotEmpty()
+        val reason = if (canDismantle) {
+            "Hoàn trả 60% Khoáng Thạch & Phôi đã tiêu hao."
+        } else {
+            "Cần tiêu hao tối thiểu 2 nguyên liệu cùng loại để hoàn 60% khi Phân Giải."
+        }
+
+        return EquipmentDismantlePreview(
+            canDismantle = canDismantle,
+            isUpgraded = true,
+            currentTier = curTier,
+            currentEnhance = curEnhance,
+            consumedMaterials = consumed,
+            refundedMaterials = refunded,
+            reason = reason
+        )
+    }
+
     fun computeStats(state: GameState): ComputedStats {
         val realmDef = RealmRegistry.fromMajorRealm(state.majorRealm)
         val cap = statCapFor(state.majorRealm, state.subRealm)
@@ -1213,9 +1394,27 @@ object GameFormulas {
             1.0 + state.subRealm.order * 0.08
         } else 1.0
 
+        val lucDaoCapRatio = if (cap > 0.0) (total.lucDao / cap).coerceIn(0.0, 1.0) else 0.0
+        val thanPhapCapRatio = if (cap > 0.0) (total.thanPhap / cap).coerceIn(0.0, 1.0) else 0.0
+        val thePhachCapRatio = if (cap > 0.0) (total.thePhach / cap).coerceIn(0.0, 1.0) else 0.0
+
+        val jobWageBonusPct = 50.0 * lucDaoCapRatio
+        val breakthroughDiscountPct = if (state.majorRealm == MajorRealm.PHAM_TRAN) 0.0 else 20.0 * lucDaoCapRatio
+        val baseBtReq = breakthroughRequirement(state.majorRealm, state.subRealm)
+        val effectiveBtReq = if (state.majorRealm == MajorRealm.PHAM_TRAN) {
+            GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN
+        } else {
+            max(1.0, baseBtReq * (1.0 - breakthroughDiscountPct / 100.0))
+        }
+
+        val thePhachMaxHpPct = 80.0 * thePhachCapRatio
+        val cycleStamDiscountPct = 25.0 * thePhachCapRatio
+        val chuThienDurationSec = (GameCatalog.CHU_THIEN_DURATION_SEC * (1.0 - 0.5 * thanPhapCapRatio))
+            .coerceAtLeast(GameCatalog.CHU_THIEN_DURATION_SEC * 0.5)
+
         val baseMaxHp = (realmDef.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.thePhach - 1.0).coerceAtLeast(0.0) * 6.0
         val thapTuyetHpScale = if (state.subRealm == SubRealm.TRONG_10) 1.20 else 1.0
-        val maxHp = baseMaxHp * (1.0 + permMastery.maxHpBonusPct / 100.0) * thapTuyetHpScale
+        val maxHp = baseMaxHp * (1.0 + (permMastery.maxHpBonusPct + thePhachMaxHpPct) / 100.0) * thapTuyetHpScale
         // Thể Lực (0..100) và Độ No (0..100) chuẩn hóa theo đặc tả 4 thanh chỉ số độc lập
         val maxStamina = GameCatalog.STAMINA_MAX
         val maxSatiety = GameCatalog.SATIETY_MAX
@@ -1245,7 +1444,7 @@ object GameFormulas {
         val staminaRegen = staminaRegenBreakdown.total
 
         val cycleYield = calculateCycleYield(state, total)
-        val cycleStamCost = when (state.majorRealm) {
+        val baseCycleStamCost = when (state.majorRealm) {
             MajorRealm.PHAM_TRAN -> if (state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT) 4.0 else 0.0
             MajorRealm.MINH_KINH -> 5.0
             MajorRealm.AM_KINH -> 7.0
@@ -1254,6 +1453,7 @@ object GameFormulas {
             MajorRealm.HAU_THIEN -> 15.0
             MajorRealm.TIEN_THIEN -> 18.0
         }
+        val cycleStamCost = baseCycleStamCost * (1.0 - cycleStamDiscountPct / 100.0)
 
         val passiveIncome = state.businessLevels.entries.sumOf { (bizId, level) ->
             val def = GameCatalog.businessById(bizId) ?: return@sumOf 0L
@@ -1297,9 +1497,20 @@ object GameFormulas {
             activeEquipmentSets = activeEquipmentSets,
             equipmentStatCapBonus = eqStatCapBonus,
             martialSetTotalStatsBonusPct = setTotalPct,
+            chuThienDurationSec = chuThienDurationSec,
+            effectiveBreakthroughReq = effectiveBtReq,
+            breakthroughDiscountPct = breakthroughDiscountPct,
+            cycleStaminaDiscountPct = cycleStamDiscountPct,
+            jobWageBonusPct = jobWageBonusPct,
+            thePhachMaxHpPercentBonus = thePhachMaxHpPct,
             combatStats = combatStats
         )
     }
+
+    fun effectiveBreakthroughRequirement(
+        state: GameState,
+        stats: ComputedStats = computeStats(state)
+    ): Double = stats.effectiveBreakthroughReq
 
     data class SatietyTickResult(
         val nextSatiety: Double,
@@ -1604,6 +1815,139 @@ object GameFormulas {
         return (seed.staminaRestore * 0.45).coerceIn(8.0, 80.0)
     }
 
+    data class AutoEatOutcome(
+        val consumed: Boolean,
+        val nextFoods: Map<String, Int>,
+        val nextCrops: Map<String, Int>,
+        val nextConsumables: Map<String, Int>,
+        val nextHp: Double,
+        val nextStamina: Double,
+        val nextSatiety: Double,
+        val nextCultivationProgress: Double,
+        val nextCompressedPeak: Double,
+        val itemName: String = ""
+    )
+
+    fun tryAutoEatCheapestFood(
+        foods: Map<String, Int>,
+        crops: Map<String, Int>,
+        consumables: Map<String, Int>,
+        hp: Double,
+        maxHp: Double,
+        stamina: Double,
+        maxStamina: Double,
+        satiety: Double,
+        maxSatiety: Double,
+        cultivationProgress: Double,
+        compressedQiBloodPeak: Double,
+        isQiBloodUnlocked: Boolean,
+        activeResourceType: RealmResourceType
+    ): AutoEatOutcome {
+        data class AutoFoodCandidate(
+            val kind: Int, // 0=food, 1=crop, 2=consumable
+            val id: String,
+            val name: String,
+            val price: Long,
+            val hpRestore: Double,
+            val staminaRestore: Double,
+            val satietyRestore: Double,
+            val qiGain: Double
+        )
+        val candidates = mutableListOf<AutoFoodCandidate>()
+        foods.forEach { (id, qty) ->
+            if (qty > 0) {
+                val f = GameCatalog.foodById(id)
+                if (f != null) {
+                    val satGain = effectiveFoodSatietyRestore(f)
+                    if (satGain > 0.0) {
+                        candidates += AutoFoodCandidate(0, id, f.name, f.priceCopper, f.hpRestore, f.staminaRestore, satGain, f.qiBloodGain)
+                    }
+                }
+            }
+        }
+        crops.forEach { (id, qty) ->
+            if (qty > 0) {
+                val s = GameCatalog.seedByCropId(id)
+                if (s != null && !s.isImmortalHerb) {
+                    val satGain = effectiveSeedSatietyRestore(s)
+                    if (satGain > 0.0) {
+                        candidates += AutoFoodCandidate(1, id, s.cropName, s.cropSellCopper, s.hpRestore, s.staminaRestore, satGain, s.qiBloodEatGain)
+                    }
+                }
+            }
+        }
+        consumables.forEach { (id, qty) ->
+            if (qty > 0) {
+                val c = GameCatalog.consumableById(id)
+                if (c != null && (c.satietyRestore > 0.0 || c.isPreciousMeat) &&
+                    c.statTemperAll <= 0.0 && c.statTemperCapPct <= 0.0 && c.boNguyenQiRestore <= 0.0
+                ) {
+                    val satGain = if (c.satietyRestore > 0.0) c.satietyRestore else 45.0
+                    candidates += AutoFoodCandidate(2, id, c.name, c.priceCopper, c.hpRestore, c.staminaRestore, satGain, if (c.isPreciousMeat) c.resourceGain else 0.0)
+                }
+            }
+        }
+        val best = candidates.minByOrNull { it.price } ?: return AutoEatOutcome(
+            consumed = false,
+            nextFoods = foods,
+            nextCrops = crops,
+            nextConsumables = consumables,
+            nextHp = hp,
+            nextStamina = stamina,
+            nextSatiety = satiety,
+            nextCultivationProgress = cultivationProgress,
+            nextCompressedPeak = compressedQiBloodPeak
+        )
+
+        var nextFoods = foods
+        var nextCrops = crops
+        var nextConsumables = consumables
+        when (best.kind) {
+            0 -> nextFoods = foods.toMutableMap().apply {
+                val rem = (this[best.id] ?: 0) - 1
+                if (rem <= 0) remove(best.id) else this[best.id] = rem
+            }
+            1 -> nextCrops = crops.toMutableMap().apply {
+                val rem = (this[best.id] ?: 0) - 1
+                if (rem <= 0) remove(best.id) else this[best.id] = rem
+            }
+            else -> nextConsumables = consumables.toMutableMap().apply {
+                val rem = (this[best.id] ?: 0) - 1
+                if (rem <= 0) remove(best.id) else this[best.id] = rem
+            }
+        }
+
+        val nextHp = min(maxHp, hp + best.hpRestore)
+        val nextStam = min(maxStamina, stamina + best.staminaRestore)
+        val nextSat = min(maxSatiety, satiety + best.satietyRestore)
+        var nextCult = cultivationProgress
+        var nextPeak = compressedQiBloodPeak
+        if (best.qiGain > 0.0 && isQiBloodUnlocked) {
+            when (activeResourceType) {
+                RealmResourceType.QI_BLOOD -> {
+                    nextCult = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, nextCult + best.qiGain)
+                    nextPeak = max(nextPeak, nextCult)
+                }
+                RealmResourceType.INTERNAL_FORCE -> nextCult += best.qiGain * 0.12
+                RealmResourceType.TRANSFORM_FORCE -> nextCult += best.qiGain * 0.06
+                RealmResourceType.TRUE_QI -> nextCult += best.qiGain * 0.04
+                RealmResourceType.LOCKED -> Unit
+            }
+        }
+        return AutoEatOutcome(
+            consumed = true,
+            nextFoods = nextFoods,
+            nextCrops = nextCrops,
+            nextConsumables = nextConsumables,
+            nextHp = nextHp,
+            nextStamina = nextStam,
+            nextSatiety = nextSat,
+            nextCultivationProgress = nextCult,
+            nextCompressedPeak = nextPeak,
+            itemName = best.name
+        )
+    }
+
     fun breakthroughPreview(state: GameState): BreakthroughPreview {
         if (state.isDeceased) {
             return BreakthroughPreview(
@@ -1702,7 +2046,11 @@ object GameFormulas {
             )
         }
 
-        val req = breakthroughRequirement(state.majorRealm, state.subRealm)
+        val statsNow = computeStats(state)
+        val req = statsNow.effectiveBreakthroughReq
+        val discountSuffix = if (statsNow.breakthroughDiscountPct >= 0.1) {
+            " (đã giảm ${formatDecimal(statsNow.breakthroughDiscountPct, 1)}% nhờ Lực Đạo)"
+        } else ""
         val cur = state.currentResourceAmount
         val nextSub = state.subRealm.next(includeHidden = false)
         val nextMajor = state.majorRealm.next()
@@ -1712,7 +2060,7 @@ object GameFormulas {
         val (nextTitle, conversionNote, statNote) = if (nextSub != null) {
             Triple(
                 "${state.majorRealm.displayName} ${nextSub.displayName}",
-                "Tiêu hao ${formatDecimal(req, 0)} ${state.activeResourceType.displayName} (giữ lại phần dư).",
+                "Tiêu hao ${formatDecimal(req, 0)} ${state.activeResourceType.displayName}$discountSuffix (giữ lại phần dư).",
                 "Mở trần căn cốt lên ${formatStatValue(statCapFor(state.majorRealm, nextSub))} • +8% Sinh Mệnh tối đa • +2.0 toàn bộ 5 căn cốt."
             )
         } else {
@@ -1792,7 +2140,8 @@ object GameFormulas {
             )
         }
 
-        val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.TRONG_9)
+        val statsNow = computeStats(state)
+        val reqCult = statsNow.effectiveBreakthroughReq
         val curCult = state.currentResourceAmount
         val minStat = state.baseStats.minStat()
         val permMasteredCount = computePermanentMastery(state).masteredArtIds.size
@@ -1862,7 +2211,7 @@ object GameFormulas {
             val ttPreview = thapTuyetBreakthroughPreview(state)
             if (!ttPreview.canBreakthrough) return null
             val reqDef = GameCatalog.thapTuyetRequirementFor(state.majorRealm) ?: return null
-            val reqCult = breakthroughRequirement(state.majorRealm, SubRealm.TRONG_9)
+            val reqCult = ttPreview.requiredAmount
             val newCap = statCapFor(state.majorRealm, SubRealm.TRONG_10)
             val updatedConsumables = state.consumables.toMutableMap().apply {
                 val left = (this[reqDef.requiredPillId] ?: 0) - reqDef.requiredPillCount
@@ -1878,13 +2227,13 @@ object GameFormulas {
             val nextState = state.copy(
                 subRealm = SubRealm.TRONG_10,
                 cultivationProgress = (state.cultivationProgress - reqCult).coerceAtLeast(0.0),
-                cultivationMax = cultivationMaxFor(state.majorRealm, SubRealm.TRONG_10),
                 baseStats = boostedStats,
                 consumables = updatedConsumables,
                 reputation = state.reputation + 150
             )
             val stats = computeStats(nextState)
             val finalized = nextState.copy(
+                cultivationMax = stats.effectiveBreakthroughReq,
                 maxHp = stats.maxHp,
                 hp = stats.maxHp,
                 stamina = stats.maxStamina
@@ -1905,7 +2254,6 @@ object GameFormulas {
                 majorRealm = MajorRealm.MINH_KINH,
                 subRealm = SubRealm.TRONG_1,
                 cultivationProgress = convertedInternal,
-                cultivationMax = cultivationMaxFor(MajorRealm.MINH_KINH, SubRealm.TRONG_1),
                 lockedQiBloodBonusPct = lockedPct,
                 compressedQiBloodPeak = peakCompressed,
                 nutritionEssence = 0.0,
@@ -1913,11 +2261,16 @@ object GameFormulas {
                 reputation = state.reputation + 50
             )
             val stats = computeStats(nextState)
-            val finalized = nextState.copy(maxHp = stats.maxHp, hp = stats.maxHp, stamina = stats.maxStamina)
+            val finalized = nextState.copy(
+                cultivationMax = stats.effectiveBreakthroughReq,
+                maxHp = stats.maxHp,
+                hp = stats.maxHp,
+                stamina = stats.maxStamina
+            )
             return finalized to "Thoát thai hoán cốt bước vào ${finalized.fullRealmTitle}!"
         }
 
-        val req = breakthroughRequirement(state.majorRealm, state.subRealm)
+        val req = preview.requiredAmount
         val nextSub = state.subRealm.next(includeHidden = false)
         if (nextSub != null) {
             val cap = statCapFor(state.majorRealm, nextSub)
@@ -1931,12 +2284,16 @@ object GameFormulas {
             val nextState = state.copy(
                 subRealm = nextSub,
                 cultivationProgress = (state.cultivationProgress - req).coerceAtLeast(0.0),
-                cultivationMax = cultivationMaxFor(state.majorRealm, nextSub),
                 baseStats = boosted,
                 reputation = state.reputation + 20
             )
             val stats = computeStats(nextState)
-            val finalized = nextState.copy(maxHp = stats.maxHp, hp = stats.maxHp, stamina = stats.maxStamina)
+            val finalized = nextState.copy(
+                cultivationMax = stats.effectiveBreakthroughReq,
+                maxHp = stats.maxHp,
+                hp = stats.maxHp,
+                stamina = stats.maxStamina
+            )
             return finalized to "Đột phá thành công ${finalized.fullRealmTitle}!"
         }
 
@@ -1960,14 +2317,18 @@ object GameFormulas {
             majorRealm = nextMajor,
             subRealm = SubRealm.TRONG_1,
             cultivationProgress = remainder,
-            cultivationMax = cultivationMaxFor(nextMajor, SubRealm.TRONG_1),
             baseStats = boosted,
             professions = evolvedProfs,
             reputation = state.reputation + if (state.subRealm == SubRealm.TRONG_10) 120 else 80,
             tuitionDebtMonths = if (nextMajor.order >= MajorRealm.HAU_THIEN.order) 0 else state.tuitionDebtMonths
         )
         val stats = computeStats(nextState)
-        val finalized = nextState.copy(maxHp = stats.maxHp, hp = stats.maxHp, stamina = stats.maxStamina)
+        val finalized = nextState.copy(
+            cultivationMax = stats.effectiveBreakthroughReq,
+            maxHp = stats.maxHp,
+            hp = stats.maxHp,
+            stamina = stats.maxStamina
+        )
         return finalized to "Phá cảnh thành công! Bước vào Đại Cảnh Giới ${finalized.fullRealmTitle}!"
     }
 
@@ -2594,7 +2955,7 @@ object GameFormulas {
         val passiveHpPerSec = stats.hpRegenPerSec.coerceAtLeast(0.0)
         val passiveStamPerSec = stats.staminaRegenPerSec.coerceAtLeast(0.0)
 
-        while (remSec > 0.0 && curExp != null && guard < 500) {
+        while (remSec > 0.0 && curExp != null && guard < 100_000) {
             guard++
             if (curActivity == CourtyardActivity.RESTING_ON_BED && curSuspended == "EXPEDITION:${area.id}") {
                 if (!state.autoSustainEnabled) {

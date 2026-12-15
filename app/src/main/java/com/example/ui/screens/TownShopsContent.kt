@@ -703,14 +703,24 @@ fun LazyListScope.alchemyShopItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = GameFormulas.formatCurrencyCompact(pill.priceCopper),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = jade.coinGold
-                )
+                Column {
+                    Text(
+                        text = GameFormulas.formatCurrencyCompact(pill.priceCopper),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = jade.coinGold
+                    )
+                    Text(
+                        text = "Bán: ${GameFormulas.formatCurrencyCompact(pill.sellPriceCopper)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = 9.5.sp
+                        ),
+                        color = jade.inkMuted
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TownBeveledActionButton(
                         text = "x5",
@@ -854,7 +864,7 @@ fun LazyListScope.equipmentShopItems(
             Spacer(Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    text = "Giá: ${GameFormulas.formatCurrencyCompact(eq.priceCopper)}",
+                    text = "Giá: ${GameFormulas.formatCurrencyCompact(eq.priceCopper)} • Bán: ${GameFormulas.formatCurrencyCompact(eq.sellPriceCopper)}",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = WuxiaMonoFamily,
                         fontWeight = FontWeight.Bold
@@ -965,15 +975,25 @@ fun LazyListScope.equipmentMaterialShopItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = GameFormulas.formatCurrencyCompact(mat.priceCopper) +
-                        if (!realmOk) " • Cần ${mat.minRealm.displayName}" else "",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = if (!realmOk) jade.cinnabar else jade.coinGold
-                )
+                Column {
+                    Text(
+                        text = GameFormulas.formatCurrencyCompact(mat.priceCopper) +
+                            if (!realmOk) " • Cần ${mat.minRealm.displayName}" else "",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (!realmOk) jade.cinnabar else jade.coinGold
+                    )
+                    Text(
+                        text = "Bán: ${GameFormulas.formatCurrencyCompact(mat.sellPriceCopper)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = 9.5.sp
+                        ),
+                        color = jade.inkMuted
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TownBeveledActionButton(
                         text = "x5",
@@ -1158,15 +1178,18 @@ fun JobDetailDialog(
     onDismiss: () -> Unit
 ) {
     val jade = JadeTheme.colors
+    val stats = remember(state) { GameFormulas.computeStats(state) }
     val prog = state.professions[job.id] ?: ProfessionProgress()
     val reqXp = GameFormulas.professionRequiredXp(prog.tier, prog.level)
     val xpGain = GameFormulas.professionXpGain(prog.tier, prog.level)
-    val wage = GameFormulas.professionRewardCopper(job, prog.tier, prog.level)
+    val wage = GameFormulas.professionRewardCopper(job, prog.tier, prog.level, stats.total.lucDao, stats.statCap)
     val statGain = GameFormulas.professionStatGain(prog.tier, prog.level)
     val tierRealmName = MajorRealm.entries.getOrNull(prog.tier - 1)?.displayName ?: MajorRealm.PHAM_TRAN.displayName
     val nextTierRealmName = MajorRealm.entries.getOrNull(prog.tier)?.displayName
     val hasNextLevel = prog.level < GameCatalog.PROFESSION_MAX_LEVEL
-    val nextLevelWage = if (hasNextLevel) GameFormulas.professionRewardCopper(job, prog.tier, prog.level + 1) else wage
+    val nextLevelWage = if (hasNextLevel) {
+        GameFormulas.professionRewardCopper(job, prog.tier, prog.level + 1, stats.total.lucDao, stats.statCap)
+    } else wage
     val nextLevelStat = if (hasNextLevel) GameFormulas.professionStatGain(prog.tier, prog.level + 1) else statGain
 
     Dialog(
@@ -1288,8 +1311,11 @@ fun JobDetailDialog(
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                val wageBonusTag = if (stats.jobWageBonusPct >= 0.1) {
+                                    " (+${GameFormulas.formatDecimal(stats.jobWageBonusPct, 1)}% Lực Đạo)"
+                                } else ""
                                 Text(
-                                    text = "• Ngân lượng: +${GameFormulas.formatCurrencyCompact(wage)}",
+                                    text = "• Ngân lượng: +${GameFormulas.formatCurrencyCompact(wage)}$wageBonusTag",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = WuxiaMonoFamily,
                                         fontWeight = FontWeight.Bold
@@ -1833,14 +1859,24 @@ fun LazyListScope.marketIngredientsItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = GameFormulas.formatCurrencyCompact(ing.priceCopper),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = jade.coinGold
-                )
+                Column {
+                    Text(
+                        text = GameFormulas.formatCurrencyCompact(ing.priceCopper),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = jade.coinGold
+                    )
+                    Text(
+                        text = "Bán: ${GameFormulas.formatCurrencyCompact(ing.sellPriceCopper)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = 9.5.sp
+                        ),
+                        color = jade.inkMuted
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TownBeveledActionButton(
                         text = "Mua x5",
@@ -1951,15 +1987,25 @@ fun LazyListScope.marketFertilizersItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = GameFormulas.formatCurrencyCompact(fert.priceCopper) +
-                        if (!realmOk) " • Cần ${fert.minRealm.displayName}" else "",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = if (!realmOk) jade.cinnabar else jade.coinGold
-                )
+                Column {
+                    Text(
+                        text = GameFormulas.formatCurrencyCompact(fert.priceCopper) +
+                            if (!realmOk) " • Cần ${fert.minRealm.displayName}" else "",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (!realmOk) jade.cinnabar else jade.coinGold
+                    )
+                    Text(
+                        text = "Bán: ${GameFormulas.formatCurrencyCompact(fert.sellPriceCopper)}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = 9.5.sp
+                        ),
+                        color = jade.inkMuted
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TownBeveledActionButton(
                         text = "x5",

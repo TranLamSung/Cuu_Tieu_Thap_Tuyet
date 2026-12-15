@@ -1174,7 +1174,7 @@ private fun PedestalHangingSlotCard(
     if (artId == null) {
         // Open Empty Slot — Dashed pine-jade border + centered medallion book-plus icon
         val dashColor = jade.accentText.copy(alpha = 0.72f)
-        val expMult = GameFormulas.formatDecimal((pedestalDef.expPerSec / 25.0).coerceAtLeast(1.0), 1)
+        val expMult = GameFormulas.formatDecimal((pedestalDef.expPerSec / 15.0).coerceAtLeast(1.0), 1)
         Box(
             modifier = modifier
                 .clip(slotShape)

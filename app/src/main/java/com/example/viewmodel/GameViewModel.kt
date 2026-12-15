@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.GameStateSerializer
+import com.example.data.OfflineCatchupReport
 import com.example.model.ActiveExpedition
 import com.example.model.ActiveJob
 import com.example.model.BottomTab
@@ -133,34 +134,79 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private var eventSeq = 0L
     private var autoSaveAccumulatorSec = 0.0
+    private var initialLoadCompleted = false
+    private var lastForegroundActiveEpochMs = System.currentTimeMillis()
+    private var loopLastRealtimeMs = SystemClock.elapsedRealtime()
 
     init {
         viewModelScope.launch {
-            val loaded = repository.loadGame(GameRepository.SLOT_AUTOSAVE, applyOfflineProgress = true)
-            if (loaded != null) {
-                val (restoredState, offlineSec) = loaded
-                _state.value = restoredState
-                if (offlineSec >= 15.0) {
-                    emitToast(
-                        "Đã tiếp tục tu luyện (${GameFormulas.formatDuration(offlineSec)} ngoại tuyến).",
-                        isPositive = true
-                    )
+            val report = repository.loadGameWithReport(GameRepository.SLOT_AUTOSAVE, applyOfflineProgress = true)
+            if (report != null) {
+                _state.value = report.state
+                lastForegroundActiveEpochMs = report.state.lastUpdatedEpochMs
+                if (report.elapsedSeconds >= 15.0) {
+                    emitToast(formatOfflineSummaryToast(report), isPositive = true)
                 }
             }
+            initialLoadCompleted = true
+            loopLastRealtimeMs = SystemClock.elapsedRealtime()
             startGameLoop()
+        }
+    }
+
+    private fun formatOfflineSummaryToast(report: OfflineCatchupReport): String {
+        val parts = mutableListOf<String>()
+        if (report.cultGain >= 0.5) parts += "+${GameFormulas.formatXpValue(report.cultGain)} Tu Vi"
+        val totalCopperGain = report.jobCopper + floor(report.bizCopper).toLong()
+        if (totalCopperGain > 0L) parts += "+${GameFormulas.formatCurrencyCompact(totalCopperGain)}"
+        if (report.pedestalXp >= 1.0) parts += "+${GameFormulas.formatXpValue(report.pedestalXp)} EXP Bí Tịch"
+        if (report.examsCompleted > 0) parts += "${report.examsCompleted}x Khảo Hạch"
+        if (report.battlesWon > 0) parts += "${report.battlesWon} trận Lịch Luyện"
+        if (report.autoAteCount > 0) parts += "Tự ăn ${report.autoAteCount} món"
+        val detail = if (parts.isNotEmpty()) " (${parts.joinToString(" • ")})" else ""
+        return "Đã tiếp tục tu luyện (${GameFormulas.formatDuration(report.elapsedSeconds)} ngoại tuyến)$detail."
+    }
+
+    fun onAppBackgrounded() {
+        val nowMs = System.currentTimeMillis()
+        lastForegroundActiveEpochMs = nowMs
+        _state.update { it.copy(lastUpdatedEpochMs = nowMs) }
+        triggerAutoSave()
+    }
+
+    fun catchUpOnResume() {
+        if (!initialLoadCompleted) return
+        val nowMs = System.currentTimeMillis()
+        val current = _state.value
+        val anchorMs = maxOf(current.lastUpdatedEpochMs, lastForegroundActiveEpochMs)
+        if (nowMs - anchorMs < 2_000L) {
+            lastForegroundActiveEpochMs = nowMs
+            loopLastRealtimeMs = SystemClock.elapsedRealtime()
+            return
+        }
+        val report = GameRepository.applyOfflineCatchupWithReport(
+            parsed = current.copy(lastUpdatedEpochMs = anchorMs),
+            nowEpochMs = nowMs
+        )
+        _state.value = report.state
+        lastForegroundActiveEpochMs = nowMs
+        loopLastRealtimeMs = SystemClock.elapsedRealtime()
+        if (report.elapsedSeconds >= 15.0) {
+            emitToast(formatOfflineSummaryToast(report), isPositive = true)
         }
     }
 
     private fun startGameLoop() {
         viewModelScope.launch {
-            var lastRealtime = SystemClock.elapsedRealtime()
+            loopLastRealtimeMs = SystemClock.elapsedRealtime()
             while (isActive) {
                 delay(100L)
                 val now = SystemClock.elapsedRealtime()
-                val dt = ((now - lastRealtime) / 1000.0).coerceIn(0.0, 1.0)
-                lastRealtime = now
+                val dt = ((now - loopLastRealtimeMs) / 1000.0).coerceIn(0.0, 1.0)
+                loopLastRealtimeMs = now
                 if (dt > 0.0) {
                     advanceTick(dt)
+                    lastForegroundActiveEpochMs = System.currentTimeMillis()
                     autoSaveAccumulatorSec += dt
                     if (autoSaveAccumulatorSec >= 15.0) {
                         autoSaveAccumulatorSec = 0.0
@@ -267,83 +313,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
             // 1b. Auto-Sustain: Tự động ăn món rẻ nhất trong túi khi Độ No < 30%
             if (current.autoSustainEnabled && satiety < GameCatalog.AUTO_SUSTAIN_SATIETY_THRESHOLD) {
-                data class AutoFoodCandidate(
-                    val kind: Int, // 0=food, 1=crop, 2=consumable
-                    val id: String,
-                    val price: Long,
-                    val hpRestore: Double,
-                    val staminaRestore: Double,
-                    val satietyRestore: Double,
-                    val qiGain: Double
+                val eat = GameFormulas.tryAutoEatCheapestFood(
+                    foods = foods,
+                    crops = crops,
+                    consumables = consumables,
+                    hp = hp,
+                    maxHp = stats.maxHp,
+                    stamina = stamina,
+                    maxStamina = stats.maxStamina,
+                    satiety = satiety,
+                    maxSatiety = stats.maxSatiety,
+                    cultivationProgress = cultProgress,
+                    compressedQiBloodPeak = compressedPeak,
+                    isQiBloodUnlocked = current.isQiBloodUnlocked,
+                    activeResourceType = current.activeResourceType
                 )
-                val candidates = mutableListOf<AutoFoodCandidate>()
-                foods.forEach { (id, qty) ->
-                    if (qty > 0) {
-                        val f = GameCatalog.foodById(id)
-                        if (f != null) {
-                            val satGain = GameFormulas.effectiveFoodSatietyRestore(f)
-                            if (satGain > 0.0) {
-                                candidates += AutoFoodCandidate(0, id, f.priceCopper, f.hpRestore, f.staminaRestore, satGain, f.qiBloodGain)
-                            }
-                        }
-                    }
-                }
-                crops.forEach { (id, qty) ->
-                    if (qty > 0) {
-                        val s = GameCatalog.seedByCropId(id)
-                        if (s != null && !s.isImmortalHerb) {
-                            val satGain = GameFormulas.effectiveSeedSatietyRestore(s)
-                            if (satGain > 0.0) {
-                                candidates += AutoFoodCandidate(1, id, s.cropSellCopper, s.hpRestore, s.staminaRestore, satGain, s.qiBloodEatGain)
-                            }
-                        }
-                    }
-                }
-                consumables.forEach { (id, qty) ->
-                    if (qty > 0) {
-                        val c = GameCatalog.consumableById(id)
-                        if (c != null && (c.satietyRestore > 0.0 || c.isPreciousMeat) &&
-                            c.statTemperAll <= 0.0 && c.statTemperCapPct <= 0.0 && c.boNguyenQiRestore <= 0.0
-                        ) {
-                            val satGain = if (c.satietyRestore > 0.0) c.satietyRestore else 45.0
-                            candidates += AutoFoodCandidate(2, id, c.priceCopper, c.hpRestore, c.staminaRestore, satGain, if (c.isPreciousMeat) c.resourceGain else 0.0)
-                        }
-                    }
-                }
-                val best = candidates.minByOrNull { it.price }
-                if (best != null) {
-                    when (best.kind) {
-                        0 -> foods = foods.toMutableMap().apply {
-                            val rem = (this[best.id] ?: 0) - 1
-                            if (rem <= 0) remove(best.id) else this[best.id] = rem
-                        }
-                        1 -> crops = crops.toMutableMap().apply {
-                            val rem = (this[best.id] ?: 0) - 1
-                            if (rem <= 0) remove(best.id) else this[best.id] = rem
-                        }
-                        else -> consumables = consumables.toMutableMap().apply {
-                            val rem = (this[best.id] ?: 0) - 1
-                            if (rem <= 0) remove(best.id) else this[best.id] = rem
-                        }
-                    }
-                    hp = min(stats.maxHp, hp + best.hpRestore)
-                    stamina = min(stats.maxStamina, stamina + best.staminaRestore)
-                    satiety = min(stats.maxSatiety, satiety + best.satietyRestore)
+                if (eat.consumed) {
+                    foods = eat.nextFoods
+                    crops = eat.nextCrops
+                    consumables = eat.nextConsumables
+                    hp = eat.nextHp
+                    stamina = eat.nextStamina
+                    satiety = eat.nextSatiety
+                    cultProgress = eat.nextCultivationProgress
+                    compressedPeak = eat.nextCompressedPeak
                     if (satiety > 0.0) {
                         starvingDays = 0
                         starvingElapsedSec = 0.0
-                    }
-                    if (best.qiGain > 0.0 && current.isQiBloodUnlocked) {
-                        when (current.activeResourceType) {
-                            RealmResourceType.QI_BLOOD -> {
-                                cultProgress = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, cultProgress + best.qiGain)
-                                compressedPeak = max(compressedPeak, cultProgress)
-                            }
-                            RealmResourceType.INTERNAL_FORCE -> cultProgress += best.qiGain * 0.12
-                            RealmResourceType.TRANSFORM_FORCE -> cultProgress += best.qiGain * 0.06
-                            RealmResourceType.TRUE_QI -> cultProgress += best.qiGain * 0.04
-                            RealmResourceType.LOCKED -> Unit
-                        }
                     }
                 }
             }
@@ -440,7 +436,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     val speedMult = GameFormulas.effectiveCultivationSpeedMultiplier(current, stats)
                     cycleElapsed += dt * speedMult
-                    if (cycleElapsed >= GameCatalog.CHU_THIEN_DURATION_SEC) {
+                    if (cycleElapsed >= stats.chuThienDurationSec) {
                         cycleElapsed = 0.0
                         val stamCost = stats.cycleStaminaCost
                         val hasEnoughStam = stamina >= stamCost
@@ -686,11 +682,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             courtyardActivity = CourtyardActivity.IDLE
                         }
                     }
-                    suspendedForRest?.startsWith("JOB:") == true -> {
-                        val resumeJobId = suspendedForRest?.removePrefix("JOB:")
+                    suspendedForRest.startsWith("JOB:") -> {
+                        val resumeJobId = suspendedForRest.removePrefix("JOB:")
                         suspendedForRest = null
                         courtyardActivity = CourtyardActivity.IDLE
-                        val jobDef = resumeJobId?.let { GameCatalog.jobById(it) }
+                        val jobDef = GameCatalog.jobById(resumeJobId)
                         if (jobDef != null && current.isAutoRepeatJob && activeJob == null && stamina >= jobDef.staminaCost) {
                             autoJobId = jobDef.id
                             stamina = (stamina - jobDef.staminaCost).coerceAtLeast(0.0)
@@ -735,12 +731,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             coreMasteryXp = pedestalTick.nextState.coreMartialMasteryXp
             val pedestalFundCopper = pedestalTick.nextState.pedestalFundCopper
             val pedestalHungManualIds = pedestalTick.nextState.pedestalHungManualIds
+            totalCopper += pedestalTick.refundedCopper
             if (pedestalTick.newlyCompletedSetNames.isNotEmpty()) {
                 pedestalToast = "Viên Mãn bí tịch! Kích hoạt Cộng Hưởng [${pedestalTick.newlyCompletedSetNames.first()}]!" to true
             } else if (pedestalTick.newlyMasteredNames.isNotEmpty()) {
                 pedestalToast = "${pedestalTick.newlyMasteredNames.first()} đạt Cấp 10 Viên Mãn! Đã tự tháo khỏi Đài." to true
             } else if (pedestalTick.ranOutOfFund) {
-                pedestalToast = "Quỹ Đài Tự Động Treo đã cạn Đồng!" to false
+                val refundPart = if (pedestalTick.refundedCopper > 0L) {
+                    " Hoàn trả 50% quỹ dư (+${GameFormulas.formatCurrencyCompact(pedestalTick.refundedCopper)})."
+                } else ""
+                pedestalToast = "Quỹ Đài Tự Động Treo đã cạn Đồng, tạm dừng treo!$refundPart" to false
             }
 
             // 6. Thu nhập thụ động Sản Nghiệp
@@ -815,7 +815,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 starvingElapsedSec = starvingElapsedSec,
                 totalCopper = totalCopper,
                 cultivationProgress = cultProgress,
-                cultivationMax = GameFormulas.cultivationMaxFor(current.majorRealm, current.subRealm),
+                cultivationMax = stats.effectiveBreakthroughReq,
                 nutritionEssence = nutritionEssence,
                 compressedQiBloodPeak = compressedPeak,
                 reputation = reputation,
@@ -1313,9 +1313,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val hint = if (current.majorRealm == MajorRealm.PHAM_TRAN && !current.hasCompletedKhaiMach) {
-            "Đang tọa thiền Bồ Đoàn: treo Bát Đoạn Cẩm lên Đài hướng tới Cấp 2 (1.000 EXP)!"
+            "Đang tọa thiền Bồ Đoàn: treo Bát Đoạn Cẩm lên Đài hướng tới 1.000 EXP Thuần Thục!"
         } else {
-            "Bắt đầu Hành Công trên Bồ Đoàn (9.0s/Chu Thiên)."
+            "Bắt đầu Hành Công trên Bồ Đoàn (${GameFormulas.formatDecimal(stats.chuThienDurationSec, 1)}s/Chu Thiên)."
         }
         emitToast(hint, isPositive = true)
         triggerAutoSave()
@@ -1587,15 +1587,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun unmountManualFromPedestal(artId: String) {
         val current = _state.value
-        val cleanHung = GameFormulas.normalizedHungManualIds(current)
-        if (artId !in cleanHung) return
-        val name = if (artId == GameCatalog.CORE_MARTIAL_ID) {
-            "Cửu Tiêu Thập Tuyệt Quyết"
-        } else {
-            GameCatalog.martialArtById(artId)?.name ?: "Bí tịch"
-        }
-        _state.update { it.copy(pedestalHungManualIds = cleanHung - artId) }
-        emitToast("Đã tháo $name khỏi Đài Treo.")
+        val result = GameFormulas.unmountPedestalManual(current, artId)
+        if (!result.wasMounted) return
+        _state.update { result.nextState }
+        val refundSuffix = if (result.refundedCopper > 0L) {
+            " (+hoàn 50% quỹ dư: ${GameFormulas.formatCurrencyCompact(result.refundedCopper)})"
+        } else ""
+        emitToast("Đã tháo ${result.unmountedName} khỏi Đài Treo$refundSuffix.")
         triggerAutoSave()
     }
 
@@ -1753,7 +1751,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (!GameFormulas.isStarterManualKhaiMachReady(current)) {
-            emitToast("Cần luyện Bát Đoạn Cẩm đạt Cấp 2 Thuần Thục (1.000 EXP) trước khi kích hoạt Khai Mạch.", isPositive = false)
+            emitToast("Cần luyện Bát Đoạn Cẩm đạt 1.000 EXP Thuần Thục trước khi kích hoạt Khai Mạch.", isPositive = false)
             return
         }
         if (!current.hasFullKhaiMachSet) {
@@ -1892,6 +1890,86 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         val nextRarity = ItemRarity.fromTier(preview.nextTier)
         emitToast("Dung hợp ${def.name} đạt ${nextRarity.displayName} (${preview.nextTier} Phẩm)!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun dismantleEquipment(equipmentId: String) {
+        val def = GameCatalog.equipmentById(equipmentId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        val preview = GameFormulas.dismantleEquipmentPreview(current, equipmentId)
+        if (!preview.canDismantle) {
+            emitToast(preview.reason, isPositive = false)
+            return
+        }
+        _state.update { s ->
+            val nextMats = s.equipmentMaterials.toMutableMap()
+            preview.refundedMaterials.forEach { (matId, qty) ->
+                nextMats[matId] = (nextMats[matId] ?: 0) + qty
+            }
+            val tempState = s.copy(
+                equipmentMaterials = nextMats,
+                equipmentEnhanceLevels = s.equipmentEnhanceLevels - equipmentId,
+                equipmentTiers = s.equipmentTiers - equipmentId
+            )
+            val stats = GameFormulas.computeStats(tempState)
+            tempState.copy(
+                maxHp = stats.maxHp,
+                hp = min(stats.maxHp, tempState.hp),
+                maxStamina = stats.maxStamina,
+                stamina = min(stats.maxStamina, tempState.stamina)
+            )
+        }
+        val refundedSummary = preview.refundedMaterials.entries.joinToString(", ") { (matId, qty) ->
+            val matName = GameCatalog.equipmentMaterialById(matId)?.name ?: matId
+            "+${qty}x $matName"
+        }
+        emitToast("Phân giải ${def.name}: hoàn $refundedSummary!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun sellEquipment(equipmentId: String) {
+        val def = GameCatalog.equipmentById(equipmentId) ?: return
+        val current = _state.value
+        if (current.isDeceased) {
+            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+            return
+        }
+        if (equipmentId !in current.ownedEquipmentIds) return
+        if (def.isDefaultEvolving) {
+            emitToast("Không thể bán trang bị bản mệnh mặc định!", isPositive = false)
+            return
+        }
+        val earnedCopper = def.sellPriceCopper
+        val dismantlePreview = GameFormulas.dismantleEquipmentPreview(current, equipmentId)
+        _state.update { s ->
+            val nextMats = s.equipmentMaterials.toMutableMap()
+            dismantlePreview.refundedMaterials.forEach { (matId, qty) ->
+                nextMats[matId] = (nextMats[matId] ?: 0) + qty
+            }
+            val tempState = s.copy(
+                totalCopper = s.totalCopper + earnedCopper,
+                ownedEquipmentIds = s.ownedEquipmentIds - equipmentId,
+                equippedBySlot = s.equippedBySlot.filterValues { it != equipmentId },
+                equipmentEnhanceLevels = s.equipmentEnhanceLevels - equipmentId,
+                equipmentTiers = s.equipmentTiers - equipmentId,
+                equipmentMaterials = nextMats
+            )
+            val stats = GameFormulas.computeStats(tempState)
+            tempState.copy(
+                maxHp = stats.maxHp,
+                hp = min(stats.maxHp, tempState.hp),
+                maxStamina = stats.maxStamina,
+                stamina = min(stats.maxStamina, tempState.stamina)
+            )
+        }
+        val extraMats = if (dismantlePreview.refundedMaterials.isNotEmpty()) {
+            " & hoàn ${dismantlePreview.refundedMaterials.values.sum()} NL cường hóa"
+        } else ""
+        emitToast("Đã bán ${def.name}: +${GameFormulas.formatCurrencyCompact(earnedCopper)}$extraMats.", isPositive = true)
         triggerAutoSave()
     }
 
@@ -3107,6 +3185,134 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitToast("Bán toàn bộ $totalCount nông sản: +${GameFormulas.formatCurrencyCompact(totalEarned)}!")
     }
 
+    fun sellEquipmentMaterial(materialId: String, qty: Int = 1) {
+        val mat = GameCatalog.equipmentMaterialById(materialId) ?: return
+        val owned = _state.value.equipmentMaterials[materialId] ?: 0
+        val actual = min(owned, qty.coerceAtLeast(1))
+        if (actual <= 0) return
+        val earned = mat.sellPriceCopper * actual
+        _state.update { s ->
+            val map = s.equipmentMaterials.toMutableMap()
+            val rem = owned - actual
+            if (rem <= 0) map.remove(materialId) else map[materialId] = rem
+            s.copy(totalCopper = s.totalCopper + earned, equipmentMaterials = map)
+        }
+        emitToast("Bán ${actual}x ${mat.name}: +${GameFormulas.formatCurrencyCompact(earned)}.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun sellAllEquipmentMaterials() {
+        val current = _state.value
+        if (current.equipmentMaterials.isEmpty()) return
+        var totalEarned = 0L
+        var totalCount = 0
+        current.equipmentMaterials.forEach { (matId, qty) ->
+            val mat = GameCatalog.equipmentMaterialById(matId)
+            if (mat != null && qty > 0) {
+                totalEarned += mat.sellPriceCopper * qty
+                totalCount += qty
+            }
+        }
+        if (totalCount == 0) return
+        _state.update { s ->
+            s.copy(totalCopper = s.totalCopper + totalEarned, equipmentMaterials = emptyMap())
+        }
+        emitToast("Bán toàn bộ $totalCount khoáng & phôi: +${GameFormulas.formatCurrencyCompact(totalEarned)}!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun sellConsumable(consumableId: String, qty: Int = 1) {
+        val cons = GameCatalog.consumableById(consumableId)
+        val fert = if (cons == null) GameCatalog.fertilizerById(consumableId) else null
+        val itemName = cons?.name ?: fert?.name ?: return
+        val unitSell = cons?.sellPriceCopper ?: fert?.sellPriceCopper ?: return
+        val owned = _state.value.consumables[consumableId] ?: 0
+        val actual = min(owned, qty.coerceAtLeast(1))
+        if (actual <= 0) return
+        val earned = unitSell * actual
+        _state.update { s ->
+            val map = s.consumables.toMutableMap()
+            val rem = owned - actual
+            if (rem <= 0) map.remove(consumableId) else map[consumableId] = rem
+            s.copy(totalCopper = s.totalCopper + earned, consumables = map)
+        }
+        emitToast("Bán ${actual}x $itemName: +${GameFormulas.formatCurrencyCompact(earned)}.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun sellAllFertilizers() {
+        val current = _state.value
+        var totalEarned = 0L
+        var totalCount = 0
+        val remaining = current.consumables.toMutableMap()
+        current.consumables.forEach { (id, qty) ->
+            val fert = GameCatalog.fertilizerById(id)
+            if (fert != null && qty > 0) {
+                totalEarned += fert.sellPriceCopper * qty
+                totalCount += qty
+                remaining.remove(id)
+            }
+        }
+        if (totalCount == 0) return
+        _state.update { s ->
+            s.copy(totalCopper = s.totalCopper + totalEarned, consumables = remaining)
+        }
+        emitToast("Bán toàn bộ $totalCount phân bón: +${GameFormulas.formatCurrencyCompact(totalEarned)}!", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun sellFood(foodId: String, qty: Int = 1) {
+        val food = GameCatalog.foodById(foodId) ?: return
+        val owned = _state.value.foods[foodId] ?: 0
+        val actual = min(owned, qty.coerceAtLeast(1))
+        if (actual <= 0) return
+        val earned = food.sellPriceCopper * actual
+        _state.update { s ->
+            val map = s.foods.toMutableMap()
+            val rem = owned - actual
+            if (rem <= 0) map.remove(foodId) else map[foodId] = rem
+            s.copy(totalCopper = s.totalCopper + earned, foods = map)
+        }
+        emitToast("Bán ${actual}x ${food.name}: +${GameFormulas.formatCurrencyCompact(earned)}.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun sellCookingIngredient(ingId: String, qty: Int = 1) {
+        val ing = GameCatalog.cookingIngredientById(ingId) ?: return
+        val owned = _state.value.rawIngredients[ingId] ?: 0
+        val actual = min(owned, qty.coerceAtLeast(1))
+        if (actual <= 0) return
+        val earned = ing.sellPriceCopper * actual
+        _state.update { s ->
+            val map = s.rawIngredients.toMutableMap()
+            val rem = owned - actual
+            if (rem <= 0) map.remove(ingId) else map[ingId] = rem
+            s.copy(totalCopper = s.totalCopper + earned, rawIngredients = map)
+        }
+        emitToast("Bán ${actual}x ${ing.name}: +${GameFormulas.formatCurrencyCompact(earned)}.", isPositive = true)
+        triggerAutoSave()
+    }
+
+    fun sellAllCookingIngredients() {
+        val current = _state.value
+        if (current.rawIngredients.isEmpty()) return
+        var totalEarned = 0L
+        var totalCount = 0
+        current.rawIngredients.forEach { (ingId, qty) ->
+            val ing = GameCatalog.cookingIngredientById(ingId)
+            if (ing != null && qty > 0) {
+                totalEarned += ing.sellPriceCopper * qty
+                totalCount += qty
+            }
+        }
+        if (totalCount == 0) return
+        _state.update { s ->
+            s.copy(totalCopper = s.totalCopper + totalEarned, rawIngredients = emptyMap())
+        }
+        emitToast("Bán toàn bộ $totalCount nguyên liệu bếp: +${GameFormulas.formatCurrencyCompact(totalEarned)}!", isPositive = true)
+        triggerAutoSave()
+    }
+
     // ==================== SAVE / LOAD (LOCAL STORAGE VIA ROOM) ====================
     fun triggerAutoSave() {
         viewModelScope.launch {
@@ -3294,8 +3500,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 if (s.majorRealm.order <= maxSupported.order) {
                     val speedMult = 1.0 + (effectiveCultSpeedPct / 100.0)
                     val totalCycleTime = cycleElapsed + effectiveEfficiencySec * speedMult
-                    val possibleCycles = floor(totalCycleTime / GameCatalog.CHU_THIEN_DURATION_SEC).toInt()
-                    val remCycleTime = totalCycleTime - possibleCycles * GameCatalog.CHU_THIEN_DURATION_SEC
+                    val cycleSec = stats.chuThienDurationSec
+                    val possibleCycles = floor(totalCycleTime / cycleSec).toInt()
+                    val remCycleTime = totalCycleTime - possibleCycles * cycleSec
                     if (possibleCycles > 0) {
                         val stamCost = stats.cycleStaminaCost
                         val maxByStam = if (stamCost > 0.0) floor(newStam / stamCost).toInt() else possibleCycles
@@ -3531,6 +3738,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             coreMasteryXp = pedestalTick.nextState.coreMartialMasteryXp
             val nextPedestalFund = pedestalTick.nextState.pedestalFundCopper
             val nextPedestalHung = pedestalTick.nextState.pedestalHungManualIds
+            nextCopper += pedestalTick.refundedCopper
 
             // 10. Lịch Luyện & Thí Luyện trong thời gian tua nhanh
             var finalHpDebug = newHp

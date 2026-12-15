@@ -31,8 +31,8 @@
 | **Sinh Lực (`hp` / `maxHp`)** | `100.0 / 100.0` | `maxHp` (tính động theo Cảnh Giới + Thể Phách + Trang Bị + Bộ Võ Học + Thập Trọng) | Nền: `0.09 HP/s` + nguồn cộng thêm (xem Mục 1.4). Nếu `Độ No == 0` (chỉ khi Online): rút HP theo ngày game. |
 | **Thể Lực (`stamina` / `maxStamina`)** | `100.0 / 100.0` | `STAMINA_MAX = 100.0` (cố định) | Nền: `0.09 TL/s` + nguồn cộng thêm (xem Mục 1.4). Nhân `bedRestStaminaMultiplier` khi nằm Giường. |
 | **Độ No (`satiety` / `maxSatiety`)** | `100.0 / 100.0` | `SATIETY_MAX = 100.0` (cố định) | **Tự động giảm** theo ngày game tùy Đại Cảnh Giới và cấp Tiểu Viện (xem Mục 1.4). Hỗ trợ **Auto-Sustain** tự ăn khi `< 30.0`. |
-| **Tu Vi (`cultivationProgress` / `cultivationMax`)** | `0.0 / 999.0` (Khóa cho tới khi Khai Mạch) | Phàm Trần: trần nén `999.0` (đột phá tối thiểu `100.0`). Cảnh giới trên: không khóa trần cứng (`cultivationMax = breakthroughRequirement`). | Tăng khi **Hành Công trên Bồ Đoàn** (`CHU_THIEN_DURATION_SEC = 9.0s/vòng`), hoặc ăn đan/dược/thức ăn/món Bếp Lửa cao cấp. |
-| **Tinh Chất Dinh Dưỡng (`nutritionEssence`)** | `0.0` | Tự quy đổi ngay khi `>= 99.0`; đặt về `0.0` khi chạm `999 Khí Huyết` | Chặng 2 Phàm Trần: mỗi Chu Thiên 9s cộng `49.5 + voQuanTrainingBuff * 20.0`; quy đổi **`99.0 Tinh Chất = 1 Khí Huyết`**. |
+| **Tu Vi (`cultivationProgress` / `cultivationMax`)** | `0.0 / 999.0` (Khóa cho tới khi Khai Mạch) | Phàm Trần: trần nén `999.0` (đột phá tối thiểu `100.0`). Cảnh giới trên: không khóa trần cứng (`cultivationMax = effectiveBreakthroughReq`). | Tăng khi **Hành Công trên Bồ Đoàn** (`chuThienDurationSec = 9.0s -> 4.5s/vòng` theo Thân Pháp), hoặc ăn đan/dược/thức ăn/món Bếp Lửa cao cấp. |
+| **Tinh Chất Dinh Dưỡng (`nutritionEssence`)** | `0.0` | Tự quy đổi ngay khi `>= 99.0`; đặt về `0.0` khi chạm `999 Khí Huyết` | Chặng 2 Phàm Trần: mỗi Chu Thiên cộng `49.5 + voQuanTrainingBuff * 20.0`; quy đổi **`99.0 Tinh Chất = 1 Khí Huyết`**. |
 | **Quỹ Đài Tự Động Treo (`pedestalFundCopper`)** | `0.0` | Không trần | Tự động **trừ** `số_bí_tịch_treo * pedestalDef.costPerSecCopper` mỗi giây hiệu lực để đổi lấy EXP Thuần Thục. |
 | **Cống Hiến Võ Quán (`sectContribution`)** | `0.0` | Không trần | Không tự tăng; `+10.0` mỗi lần hoàn tất Khảo Hạch (`10s`, tốn `9 Bạc` + `30 TL`), có thể bật lặp tự động `isAutoRepeatExam`. |
 | **Danh Vọng (`reputation`)** | `0` | Không trần | Tăng qua Đột Phá (`+20` tiểu cảnh, `+50` Phàm->Minh Kình, `+80` đại cảnh, `+120` từ Trọng 10 lên đại cảnh mới, `+150` Thập Tuyệt) và qua **Lịch Luyện & Thí Luyện** (`+2` đến `+90`/trận). |
@@ -47,10 +47,10 @@
 ### 1.3. Ngũ Đại Căn Cốt (`StatBlock`) & Công Thức Tổng Hợp
 
 5 chỉ số gốc của nhân vật gồm:
-1. **`lucDao` (Lực Đạo)** — quyết định chính **Công Kích (ATK)** trong Lịch Luyện & Thí Luyện.
-2. **`thanPhap` (Thân Pháp)** — đóng góp thêm vào hồi Thể Lực, **Tốc Độ & Né Tránh** trong Lịch Luyện.
-3. **`thePhach` (Thể Phách)** — đóng góp trực tiếp vào Sinh Lực tối đa, hồi Sinh Lực và **Phòng Thủ (DEF)**.
-4. **`ngoTinh` (Ngộ Tính)** — khuếch đại tốc độ lĩnh ngộ EXP Đài Tự Động Treo, sản lượng Chu Thiên, **Bạo Kích** & bổ trợ **ATK**.
+1. **`lucDao` (Lực Đạo)** — quyết định chính **Công Kích (ATK)** trong Lịch Luyện, tăng **`+0.5%` tiền công Làm Thuê mỗi `1%` trần cảnh giới** (tối đa `+50%` khi chạm `statCap`), và **giảm yêu cầu Tu Vi đột phá tối đa `-20%`** (từ Minh Kình trở lên).
+2. **`thanPhap` (Thân Pháp)** — rút ngắn thời gian 1 Chu Thiên từ **`9.0s` xuống tối thiểu `4.5s`** theo tỷ lệ đạt trần, đóng góp vào hồi **Thể Lực**, **Tốc Độ (SPD) & Né Tránh** trong Lịch Luyện.
+3. **`thePhach` (Thể Phách)** — tăng **`+0.8% baseMaxHp` mỗi `1%` trần cảnh giới** (tối đa `+80%`), **giảm tiêu hao Thể Lực mỗi Chu Thiên tối đa `-25%`**, đồng thời tăng hồi **Sinh Lực** và **Phòng Thủ (DEF)**.
+4. **`ngoTinh` (Ngộ Tính)** — khuếch đại tốc độ lĩnh ngộ EXP Đài Tự Động Treo (`+25% * ln(1 + ngoTinh)`), sản lượng Chu Thiên, **Bạo Kích** & bổ trợ **ATK**.
 5. **`canCo` (Căn Cơ)** — khuếch đại sản lượng Chu Thiên, **Kháng Bạo** & bổ trợ **DEF**.
 
 #### A. Giá trị khởi đầu & Trần chỉ số cơ bản
@@ -72,7 +72,7 @@
 2. flatBonus =
      Σ EquipmentEquipped.effectiveStatBonus(tier, enhanceLevel)      // 7 ô trang bị (phần phẳng)
    + Σ EquipmentSetTier.statBonus (với các mốc 2 / 4 / 6 / 7 món đủ) // Bộ trang bị (phần phẳng)
-   + Σ PermanentMastery.statBonus                                    // Bí tịch đã đạt Cấp 10 Viên Mãn (100 Tỷ XP) + Bộ Võ Học hoàn thành
+   + Σ PermanentMastery.statBonus                                    // Bí tịch đã đạt Cấp 10 Viên Mãn (40,000,000 EXP) + Bộ Võ Học hoàn thành
    + Σ HungManualsOnPedestal(chưa Viên Mãn).statBonus * (0.8 + 0.2 * masteryStage(xp).multiplier)
    + CoreBanMenh(nếu đã kích hoạt & chưa Viên Mãn).statBonus * (0.8 + 0.2 * masteryStage(coreXp).multiplier)
 
@@ -101,13 +101,16 @@
 #### A. Sinh Lực Tối Đa (`maxHp`)
 ```text
 subRealmBonusScale = if (realmDef.hasSubRealms) 1.0 + subRealm.order * 0.08 else 1.0
+thePhachCapRatio = clamp(total.thePhach / statCap, 0.0, 1.0)
+thePhachMaxHpPct = 80.0 * thePhachCapRatio   // +0.8% mỗi 1% trần cảnh giới (tối đa +80%)
+
 baseMaxHp = (realmDef.baseMaxHp * subRealmBonusScale)
           + Σ(eqMaxHpBonus) + Σ(eqSetMaxHpBonus)
           + max(0.0, total.thePhach - 1.0) * 6.0
 
 thapTuyetHpScale = if (subRealm == SubRealm.TRONG_10) 1.20 else 1.0
 
-maxHp = baseMaxHp * (1.0 + permanentMastery.maxHpBonusPct / 100.0) * thapTuyetHpScale
+maxHp = baseMaxHp * (1.0 + (permanentMastery.maxHpBonusPct + thePhachMaxHpPct) / 100.0) * thapTuyetHpScale
 ```
 
 #### B. Tốc Độ Hồi Phục (`hpRegenPerSec`, `staminaRegenPerSec`)
@@ -169,8 +172,10 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
 
 ---
 
-### 1.5. Công Thức Sản Lượng Tu Luyện Chu Thiên 9 Giây (`calculateCycleYield`)
-- **Thời gian chuẩn 1 Chu Thiên:** `CHU_THIEN_DURATION_SEC = 9.0` giây.
+### 1.5. Công Thức Sản Lượng Tu Luyện Chu Thiên (`calculateCycleYield`)
+- **Thời gian 1 Chu Thiên (`chuThienDurationSec`, co giãn theo Thân Pháp):**
+  - Chuẩn nền `CHU_THIEN_DURATION_SEC = 9.0` giây, rút ngắn tuyến tính theo tỷ lệ đạt trần của `total.thanPhap`:
+  - `chuThienDurationSec = max(4.5, 9.0 * (1.0 - 0.5 * clamp(total.thanPhap / statCap, 0.0, 1.0)))` *(tối thiểu `4.5s`/vòng khi Thân Pháp chạm trần)*.
 - **Hệ số tốc độ Chu Thiên:**
   ```text
   effectiveCultivationSpeedMultiplier =
@@ -179,7 +184,8 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
   ```
   *(Trong đó `activeCookingSpeedBuffPct` nhận được khi dùng các món ăn Ngũ Phẩm -> Cửu Phẩm của Bếp Lửa, duy trì `300s`.)*
 - **Thể Lực tiêu hao mỗi Chu Thiên (`cycleStaminaCost`):**
-  - Phàm Trần (Bồ Đoàn): `4.0` (ngoài Bồ Đoàn: `0.0`) | Minh Kình: `5.0` | Ám Kình: `7.0` | Tông Sư: `9.0` | Đại Tông Sư: `12.0` | Hậu Thiên: `15.0` | Tiên Thiên: `18.0`.
+  - Gốc theo Đại Cảnh Giới: Phàm Trần (Bồ Đoàn): `4.0` (ngoài Bồ Đoàn: `0.0`) | Minh Kình: `5.0` | Ám Kình: `7.0` | Tông Sư: `9.0` | Đại Tông Sư: `12.0` | Hậu Thiên: `15.0` | Tiên Thiên: `18.0`.
+  - Giảm theo tỷ lệ đạt trần Thể Phách: `cycleStaminaDiscountPct = 25.0 * clamp(total.thePhach / statCap, 0.0, 1.0)` -> **`cycleStaminaCost = baseCost * (1.0 - cycleStaminaDiscountPct / 100.0)`** (giảm tối đa `-25%`).
 - **Sản lượng mỗi Chu Thiên (`calculateCycleYield`):**
   1. **Khi chưa Khai Mạch:** `0.0`.
   2. **Khi đang ở Phàm Trần (đã Khai Mạch):**
@@ -247,10 +253,10 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
      - Nếu đột phá sớm, vẫn có thể cứu vãn ở cảnh giới sau thông qua cơ chế **Bổ Nguyên Tái Tạo** (Mục 2.2.6).
    - Quy đổi: Chốt `lockedQiBloodBonusPct = (floor(qiBlood) - 100) * 0.1%` (tối đa `+89.9%` tại `999`) và `compressedQiBloodPeak = max(compressedQiBloodPeak, floor(qiBlood))`, quy đổi `Nội Kình khởi đầu = qiBlood / 999.0` (tối đa `1.000 Nội Kình`), `+50 Danh Vọng`, hồi đầy HP/TL, tự động tiến hóa các Nghề đủ điều kiện.
 3. **Đột phá Tiểu Cảnh Giới (`Trọng 1 -> Trọng 9` cùng Đại Cảnh Giới):**
-   - Điều kiện: `Tu Vi >= req` + Phẩm cấp bí tịch hỗ trợ Đại Cảnh Giới hiện tại.
-   - Kết quả: Trừ `req` Tu Vi (giữ phần dư), `+2.0` cả 5 chỉ số gốc (chặn trần mới), `+20 Danh Vọng`, hồi đầy HP/TL.
+   - Điều kiện: `Tu Vi >= effectiveBreakthroughReq` *(được giảm tối đa `-20%` nhờ Lực Đạo: `req * (1.0 - 0.20 * clamp(total.lucDao / statCap, 0.0, 1.0))`)* + Phẩm cấp bí tịch hỗ trợ Đại Cảnh Giới hiện tại.
+   - Kết quả: Trừ `effectiveBreakthroughReq` Tu Vi (giữ phần dư), `+2.0` cả 5 chỉ số gốc (chặn trần mới), `+20 Danh Vọng`, hồi đầy HP/TL.
 4. **Đột phá Đại Cảnh Giới Chuẩn (từ `Trọng 9` hoặc `Trọng 10` sang `Đại Cảnh Giới kế Trọng 1`):**
-   - Điều kiện: `Tu Vi >= req` + Bí tịch đạt phẩm cấp hỗ trợ Đại Cảnh Giới mục tiêu (`NHAT_PHAM->Phàm Trần`, `NHI/TAM->Minh Kình`, `TU->Ám Kình`, `NGU->Tông Sư`, `LUC->Đại Tông Sư`, `THAT/BAT->Hậu Thiên`, `CUU/THAP->Tiên Thiên`).
+   - Điều kiện: `Tu Vi >= effectiveBreakthroughReq` + Bí tịch đạt phẩm cấp hỗ trợ Đại Cảnh Giới mục tiêu (`NHAT_PHAM->Phàm Trần`, `NHI/TAM->Minh Kình`, `TU->Ám Kình`, `NGU->Tông Sư`, `LUC->Đại Tông Sư`, `THAT/BAT->Hậu Thiên`, `CUU/THAP->Tiên Thiên`).
    - Quy đổi Tu Vi:
      - Cùng loại tài nguyên (`Minh Kình -> Ám Kình`, `Tông Sư -> Đại Tông Sư`, `Hậu Thiên -> Tiên Thiên`): `cultivationProgress - req`.
      - Chuyển tầng tài nguyên (`Ám Kình -> Tông Sư`, `Đại Tông Sư -> Hậu Thiên`): `cultivationProgress / 100.0`.
@@ -285,37 +291,39 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
 
 ### 2.3. Hệ Thống Võ Học: Thuần Thục Bí Tịch, Đài Tự Động Treo & Bản Mệnh
 
-#### A. 10 Cấp Thuần Thục Bí Tịch (`MASTERY_STAGE_THRESHOLDS` — lũy tiến x10)
-- Công thức ngưỡng cấp `N` (`1..10`): `Threshold(N) = 10^(N + 1)` (từ `100` đến `100,000,000,000`).
+#### A. 10 Cấp Thuần Thục Bí Tịch (`MASTERY_STAGE_THRESHOLDS` — Lũy tiến x5)
+- Ngưỡng cấp `N` (`2..9`): `100 * 5^(N - 2)` (`100 -> 7,812,500 EXP`), riêng Cấp 10 Viên Mãn là **`40,000,000 EXP`** (`MASTERY_MAX_XP`).
 - Hệ số sức mạnh khi ở cấp `N`: `multiplier = 1.0 + (N - 1) * 0.15` (Cấp 1 = `1.0x`, Cấp 10 Viên Mãn = `2.50x`).
-- Khi đạt `100 Tỷ EXP` (Cấp 10 Viên Mãn): tự tháo khỏi Đài, **khắc vĩnh viễn 100% chỉ số** lên nhân vật dù không treo, và mở điều kiện kích hoạt **Bộ Võ Học** (thưởng thêm **`+5% .. +35%` tổng chỉ số**).
+- Khi đạt `40,000,000 EXP` (Cấp 10 Viên Mãn): tự tháo riêng bí tịch vừa Viên Mãn khỏi Đài (trên Đài đa ô, các ô còn lại tiếp tục chạy bình thường), **khắc vĩnh viễn 100% chỉ số** lên nhân vật dù không treo, và mở điều kiện kích hoạt **Bộ Võ Học** (thưởng thêm **`+5% .. +35%` tổng chỉ số**).
 
 | Cấp Thuần Thục | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 (Viên Mãn) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Mốc EXP đạt cấp** | `< 100` | `100`..`1K` | `1K`..`10K` | `10K`..`100K` | `100K`..`1Tr` | `1Tr`..`10Tr` | `10Tr`..`100Tr` | `100Tr`..`1 Tỷ` | `1 Tỷ`..`10 Tỷ` | **`100 Tỷ`** |
+| **Mốc EXP đạt cấp** | `< 100` | `100` | `500` | `2,500` | `12,500` | `62,500` | `312,500` | `1,562,500` | `7,812,500` | **`40,000,000`** |
 | **Hệ số `multiplier`** | `1.00x` | `1.15x` | `1.30x` | `1.45x` | `1.60x` | `1.75x` | `1.90x` | `2.05x` | `2.20x` | **`2.50x`** |
 
-#### B. Đài Tự Động Treo 10 Cấp (`pedestalLevels`)
+#### B. Đài Tự Động Treo 10 Cấp (`pedestalLevels`) & Hoàn Quỹ 50%
 - **Công thức EXP/giây nhận được cho mỗi bí tịch trên Đài:**
   ```text
   mindFactor = 1.0 + ln(1.0 + max(0.0, totalStats.ngoTinh)) * 0.25
   expPerSec = (pedestalDef.expPerSec * mindFactor) / manual.rarity.masteryXpScale
   ```
-  *(Trong đó `masteryXpScale` từ 1->10 Phẩm lần lượt là: `1.0, 1.15, 1.35, 1.55, 1.8, 2.1, 2.5, 2.9, 3.5, 4.2`.)*
-- **Chi phí Đồng mỗi giây:** `số_ô_đang_treo * pedestalDef.costPerSecCopper` (trừ dần từ `pedestalFundCopper`).
+  *(Trong đó `masteryXpScale` từ 1->10 Phẩm lần lượt là: `1.0, 1.15, 1.35, 1.55, 1.8, 2.1, 2.5, 2.9, 3.5, 4.2` — giúp một cuốn bí tịch mất từ ~5 phút ở sơ cấp đến ~2–4 giờ ở Thập Tuyệt để đạt Viên Mãn).*
+- **Chi phí Đồng mỗi giây & Cơ chế Hoàn Quỹ `50%`:**
+  - Chi phí mỗi giây: `số_ô_đang_treo * pedestalDef.costPerSecCopper` (trừ dần từ `pedestalFundCopper`).
+  - **Hoàn Quỹ 50% (`refundedCopper = floor(pedestalFundCopper * 0.5)`):** Khi người chơi tự tháo toàn bộ bí tịch (không còn môn nào treo trên Đài) hoặc khi hết quỹ tự động dừng treo (còn phần dư lẻ `< 1 giây`), hệ thống hoàn trả **`50%` số quỹ Đồng chưa tiêu thụ hết** của chu kỳ hiện tại vào `totalCopper`.
 
 | Cấp | Tên Đài | Số Ô | EXP Nền / giây | Hao Đồng / s / ô | Phí Nâng Cấp (từ cấp trước) | Yêu Cầu Cảnh Giới |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1** | Đài Treo Mộc Đàn | `1` | `25` | `10 Đồng` | `0 Đồng` | Phàm Trần |
-| **2** | Đài Treo Thanh Thạch | `1` | `250` | `50 Đồng` | `8 Bạc` (`8,000`) | Phàm Trần |
-| **3** | Đài Treo Minh Kình Trận | `1` | `2,500` | `250 Đồng` | `35 Bạc` (`35,000`) | Minh Kình |
-| **4** | Đài Treo Song Mạch | `2` | `25,000` | `1 Bạc 500 Đồng` | `120 Bạc` (`120,000`) | Minh Kình |
-| **5** | Đài Treo Ám Kình Đàn | `2` | `250,000` | `10 Bạc` | `450 Bạc` (`450,000`) | Ám Kình |
-| **6** | Đài Treo Tông Sư Các | `2` | `2,500,000` | `60 Bạc` | `1 Vàng 500 Bạc` | Tông Sư |
-| **7** | Đài Treo Huyền Ngọc Đài | `2` | `25,000,000` | `350 Bạc` | `4 Vàng 500 Bạc` | Đại Tông Sư |
-| **8** | Đài Treo Tam Tài Đạo Đàn | `3` | `250,000,000` | `2 Vàng` | `12 Vàng` | Hậu Thiên |
-| **9** | Đài Treo Cửu Tiêu Trận | `3` | `2,000,000,000` | `12 Vàng` | `25 Vàng` | Hậu Thiên |
-| **10** | Đài Treo Thập Tuyệt Tiên Đàn | `3` | `10,000,000,000` | `60 Vàng` | `50 Vàng` | Tiên Thiên |
+| **1** | Đài Treo Mộc Đàn | `1` | `15` | `5 Đồng` | `0 Đồng` | Phàm Trần |
+| **2** | Đài Treo Thanh Thạch | `1` | `60` | `25 Đồng` | `8 Bạc` (`8,000`) | Phàm Trần |
+| **3** | Đài Treo Minh Kình Trận | `1` | `250` | `120 Đồng` | `35 Bạc` (`35,000`) | Minh Kình |
+| **4** | Đài Treo Song Mạch | `2` | `1,000` | `600 Đồng` | `120 Bạc` (`120,000`) | Minh Kình |
+| **5** | Đài Treo Ám Kình Đàn | `2` | `4,500` | `3 Bạc` (`3,000`) | `450 Bạc` (`450,000`) | Ám Kình |
+| **6** | Đài Treo Tông Sư Các | `2` | `20,000` | `15 Bạc` (`15,000`) | `1 Vàng 500 Bạc` | Tông Sư |
+| **7** | Đài Treo Huyền Ngọc Đài | `2` | `85,000` | `80 Bạc` (`80,000`) | `4 Vàng 500 Bạc` | Đại Tông Sư |
+| **8** | Đài Treo Tam Tài Đạo Đàn | `3` | `350,000` | `400 Bạc` (`400,000`) | `12 Vàng` | Hậu Thiên |
+| **9** | Đài Treo Cửu Tiêu Trận | `3` | `1,000,000` | `2 Vàng` (`2,000,000`) | `25 Vàng` | Hậu Thiên |
+| **10** | Đài Treo Thập Tuyệt Tiên Đàn | `3` | `2,500,000` | `10 Vàng` (`10,000,000`) | `50 Vàng` | Tiên Thiên |
 
 #### C. Tiến Hóa Công Pháp Bản Mệnh: `Cửu Tiêu Thập Tuyệt Quyết` (`coreMartialDefForTier`, Bậc 1..10)
 - **Công thức chỉ số theo Bậc `T` (`1..10`):**
@@ -448,6 +456,10 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
 | **9 Phẩm** | Tiên Thiên | `Hậu Thiên Tiên Phôi` | `4x Tử Kim Khoáng` | `414 Bạc` | `3` | `23` *(+17, +13)* (`+1.75% / +1.26% / +0.96% statCap`) |
 | **10 Phẩm** | Tiên Thiên | `Thập Tuyệt Nguyên Phôi` | `4x Thập Tuyệt Thần Thạch` | `2 Vàng 340 Bạc` | `5` *(4 cho đồ khác)* | `32` *(+23, +18, +13, +11)* (`+2.00%..+0.70% statCap`) |
 
+#### D. Phân Giải Trang Bị Đã Cường Hóa / Dung Hợp (`dismantleEquipmentPreview`)
+- Áp dụng cho mọi trang bị thuộc sở hữu đã nâng vượt phẩm gốc (`curTier > eq.rarity.tier`) hoặc đã cường hóa (`curEnhance > 0`).
+- Hệ thống cộng dồn toàn bộ **Phôi Rèn** (`1` cái/bậc dung hợp) và **Khoáng Thạch** (cả phần dung hợp các bậc lẫn phần cường hóa `+1..+curEnhance` tại `curTier`) đã tiêu hao, sau đó hoàn trả **`60%` (`floor(qty * 0.6)`)** mỗi loại nguyên liệu vào túi đồ (yêu cầu tổng hoàn `>= 1` vật liệu).
+
 ---
 
 ### 2.7. Linh Điền 9 Ô, Nâng Cấp Đất 1..10 & Cửu Điền Quy Nhất
@@ -480,10 +492,11 @@ Mỗi nghề gắn 1-1 với 1 chỉ số Căn Cốt (`PROFESSION_MAX_TIER = 7`,
   - `xpGain(tier, level) = level * 10^(tier - 1)`
   - `requiredXp(tier, level) = 5 * level * (level + 1) * 10^(tier - 1)` *(Cấp 1->2 cần 10 lượt làm, Cấp 2->3 cần 15 lượt, ..., Cấp 9->10 cần 50 lượt; tổng từ Cấp 1 lên 10 = **270 lượt làm** mỗi Bậc)*.
   - `statGain(tier, level) = (statCapFor(MajorRealm[tier - 1], TRONG_10) / 100.0) * level`.
-  - `rewardCopper(job, tier, level) = round(job.rewardCopper * tierBase[tier] * levelMult[level] * durationBonus)`:
+  - `rewardCopper(job, tier, level) = round(job.rewardCopper * tierBase[tier] * levelMult[level] * durationBonus * lucDaoWageMult)`:
     - `tierBase` *(tập trung vai trò cày Căn Cốt, tránh lấn át Sản Nghiệp ở trung-hậu kỳ)*: Bậc 1=`1`, Bậc 2=`35`, Bậc 3=`1,200`, **Bậc 4=`25,000`**, **Bậc 5=`300,000`**, **Bậc 6=`4,000,000`**, **Bậc 7=`50,000,000`**.
     - `levelMult`: Cấp 1=`1`, Cấp 2=`2`, Cấp 3=`4`, Cấp 4=`6`, Cấp 5=`9`, Cấp 6=`12`, Cấp 7=`16`, Cấp 8=`20`, Cấp 9=`25`, Cấp 10=`30`.
     - `durationBonus`: Nếu `tier == 1 && level == 1` thì `1.0`, ngược lại `max(1.0, job.durationSeconds / 5.0)` *(Đốn Củi / Truyền Tin = `1.0x`, Gánh Nước / Chép Kinh = `1.2x`, Thủ Lò = `1.4x`)*.
+    - `lucDaoWageMult`: `1.0 + 0.50 * clamp(total.lucDao / statCap, 0.0, 1.0)` *(tối đa `+50%` tiền công khi Lực Đạo chạm trần cảnh giới)*.
 
 | Cấp / Bậc Ví Dụ (Nghề Đốn Củi, 5.0s) | Cấp 1 | Cấp 2 | Cấp 3 | Cấp 4 | Cấp 5 | Cấp 6 | Cấp 7 | Cấp 8 | Cấp 9 | Cấp 10 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -673,63 +686,63 @@ Mỗi nghề gắn 1-1 với 1 chỉ số Căn Cốt (`PROFESSION_MAX_TIER = 7`,
 | `eq_default_giay` — **Thảo Biên Lý** | Giày / Nhất Phẩm *(Bộ Mặc Định)* | `+2 Thân Pháp`; `+12 MaxTL`; Hồi TL `+0.02/s` *(+`% statCap` khi lên 3P+)* | Sở hữu sẵn / Không bán | Khởi đầu • Dung Hợp 1–10P |
 | `eq_default_gang_tay` — **Ma Bố Hộ Uyển** | Găng Tay / Nhất Phẩm *(Bộ Mặc Định)* | `+2 Lực Đạo`; Hồi TL `+0.02/s` *(+`% statCap` khi lên 3P+)* | Sở hữu sẵn / Không bán | Khởi đầu • Dung Hợp 1–10P |
 | `eq_default_phu_kien` — **Thanh Ngọc Tín Vật** | Phụ Kiện / Nhất Phẩm *(Bộ Mặc Định)* | `+2 Căn Cơ`; Hồi HP `+0.01/s`, TL `+0.02/s` *(+`% statCap` khi lên 3P+)* | Sở hữu sẵn / Không bán | Khởi đầu • Dung Hợp 1–10P |
-| `eq_wp_bamboo` — **Thanh Trúc Kiếm** | Vũ Khí / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Lực Đạo` | Mua: `1,500 Đ` / Không bán | Phàm Trần • Dung Hợp & Cường Hóa |
-| `eq_hm_cloth` — **Thanh Phong Quan Mão** | Mũ / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Ngộ Tính`; `+15 MaxHP` | Mua: `1,100 Đ` / Không bán | Phàm Trần |
-| `eq_ar_cloth` — **Võ Phục Vải Thô** | Áo / Nhất Phẩm *(Bộ Thanh Phong)* | `+2 Thể Phách`; `+25 MaxHP`; Hồi HP `+0.02/s` | Mua: `1,200 Đ` / Không bán | Phàm Trần |
-| `eq_pt_cloth` — **Thanh Phong Hạ Y** | Quần / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Thân Pháp`; `+15 MaxTL` | Mua: `1,450 Đ` / Không bán | Phàm Trần |
-| `eq_bt_straw` — **Thanh Sơn Thảo Lý** | Giày / Nhất Phẩm *(Bộ Thanh Phong)* | `+2 Thân Pháp`; `+15 MaxTL`; Hồi TL `+0.02/s` | Mua: `1,300 Đ` / Không bán | Phàm Trần |
-| `eq_gt_thanh_phong` — **Thanh Phong Hộ Uyển** | Găng Tay / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Lực Đạo`; Hồi TL `+0.02/s` | Mua: `1,250 Đ` / Không bán | Phàm Trần |
-| `eq_ac_wood` — **Trầm Hương Mộc Bội** | Phụ Kiện / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Căn Cơ`; Hồi TL `+0.03/s` | Mua: `3,400 Đ` / Không bán | Phàm Trần |
-| `eq_wp_iron` — **Hàn Thiết Trường Đao** | Vũ Khí / Nhị Phẩm *(Bộ Hàn Thiết)* | `+9 Lực Đạo` | Mua: `14,000 Đ` / Không bán | Minh Kình |
-| `eq_hm_iron` — **Hàn Thiết Khôi Mão** | Mũ / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Căn Cơ`; `+65 MaxHP`; Hồi HP `+0.03/s` | Mua: `13,500 Đ` / Không bán | Minh Kình |
-| `eq_ar_silk` — **Thanh Lam Tằm Giáp** | Áo / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Thể Phách`; `+95 MaxHP`; Hồi HP `+0.06/s` | Mua: `16,000 Đ` / Không bán | Minh Kình |
-| `eq_pt_iron` — **Huyền Thiết Hộ Thoái** | Quần / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Thể Phách`; `+55 MaxHP`; `+45 MaxTL`; Hồi TL `+0.04/s` | Mua: `13,000 Đ` / Không bán | Minh Kình |
-| `eq_bt_wind` — **Truy Phong Hài** | Giày / Nhị Phẩm *(Bộ Hàn Thiết)* | `+9 Thân Pháp`; `+50 MaxTL`; Hồi TL `+0.07/s` | Mua: `12,000 Đ` / Không bán | Minh Kình |
-| `eq_gt_han_thiet` — **Hàn Thiết Quyền Sáo** | Găng Tay / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Lực Đạo`; `+40 MaxTL`; Hồi TL `+0.05/s` | Mua: `13,800 Đ` / Không bán | Minh Kình |
-| `eq_ac_han_thiet` — **Hàn Thiết Hộ Tâm Ngọc** | Phụ Kiện / Nhị Phẩm *(Bộ Hàn Thiết)* | `+9 Căn Cơ`; Hồi HP `+0.05/s`, TL `+0.06/s` | Mua: `15,500 Đ` / Không bán | Minh Kình |
-| `eq_wp_liet_hoa` — **Liệt Hỏa Trọng Kiếm** | Vũ Khí / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Lực Đạo`, **`+0.25% statCap` LĐ** | Mua: `32,000 Đ` / Không bán | Minh Kình |
-| `eq_hm_liet_hoa` — **Xích Viêm Khôi Quán** | Mũ / Tam Phẩm *(Bộ Liệt Hỏa)* | `+13 Ngộ Tính`, **`+0.25% statCap` NT**; `+95 MaxHP`; Hồi HP `+0.05/s` | Mua: `28,000 Đ` / Không bán | Minh Kình |
-| `eq_ar_liet_hoa` — **Liệt Hỏa Lân Giáp** | Áo / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Thể Phách`, **`+0.25% statCap` TPh**; `+140 MaxHP`; Hồi HP `+0.09/s` | Mua: `36,000 Đ` / Không bán | Minh Kình |
-| `eq_pt_liet_hoa` — **Xích Đồng Hộ Thoái** | Quần / Tam Phẩm *(Bộ Liệt Hỏa)* | `+13 Thể Phách`, **`+0.25% statCap` TPh**; `+90 MaxHP`; `+65 MaxTL`; Hồi TL `+0.06/s` | Mua: `30,000 Đ` / Không bán | Minh Kình |
-| `eq_bt_liet_hoa` — **Viêm Long Chiến Ngoa** | Giày / Tam Phẩm *(Bộ Liệt Hỏa)* | `+13 Thân Pháp`, **`+0.25% statCap` TP**; `+70 MaxTL`; Hồi TL `+0.08/s` | Mua: `29,000 Đ` / Không bán | Minh Kình |
-| `eq_gt_liet_hoa` — **Liệt Hỏa Thiết Thủ** | Găng Tay / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Lực Đạo`, **`+0.25% statCap` LĐ**; `+60 MaxTL`; Hồi TL `+0.07/s` | Mua: `31,000 Đ` / Không bán | Minh Kình |
-| `eq_ac_liet_hoa` — **Xích Dương Ngọc Bội** | Phụ Kiện / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Căn Cơ`, **`+0.25% statCap` CC**; Hồi HP `+0.07/s`, TL `+0.08/s` | Mua: `38,000 Đ` / Không bán | Minh Kình |
-| `eq_ac_skyjade` — **Thiên Thanh Ngọc Bội** | Phụ Kiện / Tam Phẩm *(Đơn lẻ)* | `+16 Căn Cơ`, **`+0.25% statCap` CC**; Hồi HP `+0.09/s`, TL `+0.11/s` | Mua: `52,000 Đ` / Không bán | Ám Kình |
-| `eq_wp_am_kinh` — **Thanh Sương Đoản Kiếm** | Vũ Khí / Tứ Phẩm *(Bộ Huyền Âm)* | `+14 Lực Đạo`, `+11 Thân Pháp` + **`+0.50%/+0.36% statCap`** | Mua: `42,000 Đ` / Không bán | Ám Kình |
-| `eq_hm_am_kinh` — **Huyền Âm Nguyệt Quán** | Mũ / Tứ Phẩm *(Bộ Huyền Âm)* | `+12 Căn Cơ`, `+10 Ngộ Tính` + **`+0.50%/+0.36% statCap`**; `+130 MaxHP`; Hồi HP `+0.08/s` | Mua: `38,000 Đ` / Không bán | Ám Kình |
-| `eq_ar_am_kinh` — **Huyền Âm Kình Y** | Áo / Tứ Phẩm *(Bộ Huyền Âm)* | `+15 Thể Phách`, `+10 Thân Pháp` + **`+0.50%/+0.36% statCap`**; `+190 MaxHP`; Hồi HP `+0.12/s` | Mua: `48,000 Đ` / Không bán | Ám Kình |
-| `eq_pt_am_kinh` — **Huyền Âm Tật Bộ Hạ Y** | Quần / Tứ Phẩm *(Bộ Huyền Âm)* | `+12 Thân Pháp`, `+9 Thể Phách` + **`+0.50%/+0.36% statCap`**; `+85 MaxTL`; Hồi TL `+0.09/s` | Mua: `46,000 Đ` / Không bán | Ám Kình |
+| `eq_wp_bamboo` — **Thanh Trúc Kiếm** | Vũ Khí / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Lực Đạo` | Mua: `1,500 Đ` / Bán: `750 Đ` | Phàm Trần • Dung Hợp & Cường Hóa |
+| `eq_hm_cloth` — **Thanh Phong Quan Mão** | Mũ / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Ngộ Tính`; `+15 MaxHP` | Mua: `1,100 Đ` / Bán: `550 Đ` | Phàm Trần |
+| `eq_ar_cloth` — **Võ Phục Vải Thô** | Áo / Nhất Phẩm *(Bộ Thanh Phong)* | `+2 Thể Phách`; `+25 MaxHP`; Hồi HP `+0.02/s` | Mua: `1,200 Đ` / Bán: `600 Đ` | Phàm Trần |
+| `eq_pt_cloth` — **Thanh Phong Hạ Y** | Quần / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Thân Pháp`; `+15 MaxTL` | Mua: `1,450 Đ` / Bán: `725 Đ` | Phàm Trần |
+| `eq_bt_straw` — **Thanh Sơn Thảo Lý** | Giày / Nhất Phẩm *(Bộ Thanh Phong)* | `+2 Thân Pháp`; `+15 MaxTL`; Hồi TL `+0.02/s` | Mua: `1,300 Đ` / Bán: `650 Đ` | Phàm Trần |
+| `eq_gt_thanh_phong` — **Thanh Phong Hộ Uyển** | Găng Tay / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Lực Đạo`; Hồi TL `+0.02/s` | Mua: `1,250 Đ` / Bán: `625 Đ` | Phàm Trần |
+| `eq_ac_wood` — **Trầm Hương Mộc Bội** | Phụ Kiện / Nhất Phẩm *(Bộ Thanh Phong)* | `+3 Căn Cơ`; Hồi TL `+0.03/s` | Mua: `3,400 Đ` / Bán: `1,700 Đ` | Phàm Trần |
+| `eq_wp_iron` — **Hàn Thiết Trường Đao** | Vũ Khí / Nhị Phẩm *(Bộ Hàn Thiết)* | `+9 Lực Đạo` | Mua: `14,000 Đ` / Bán: `7,000 Đ` | Minh Kình |
+| `eq_hm_iron` — **Hàn Thiết Khôi Mão** | Mũ / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Căn Cơ`; `+65 MaxHP`; Hồi HP `+0.03/s` | Mua: `13,500 Đ` / Bán: `6,750 Đ` | Minh Kình |
+| `eq_ar_silk` — **Thanh Lam Tằm Giáp** | Áo / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Thể Phách`; `+95 MaxHP`; Hồi HP `+0.06/s` | Mua: `16,000 Đ` / Bán: `8,000 Đ` | Minh Kình |
+| `eq_pt_iron` — **Huyền Thiết Hộ Thoái** | Quần / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Thể Phách`; `+55 MaxHP`; `+45 MaxTL`; Hồi TL `+0.04/s` | Mua: `13,000 Đ` / Bán: `6,500 Đ` | Minh Kình |
+| `eq_bt_wind` — **Truy Phong Hài** | Giày / Nhị Phẩm *(Bộ Hàn Thiết)* | `+9 Thân Pháp`; `+50 MaxTL`; Hồi TL `+0.07/s` | Mua: `12,000 Đ` / Bán: `6,000 Đ` | Minh Kình |
+| `eq_gt_han_thiet` — **Hàn Thiết Quyền Sáo** | Găng Tay / Nhị Phẩm *(Bộ Hàn Thiết)* | `+8 Lực Đạo`; `+40 MaxTL`; Hồi TL `+0.05/s` | Mua: `13,800 Đ` / Bán: `6,900 Đ` | Minh Kình |
+| `eq_ac_han_thiet` — **Hàn Thiết Hộ Tâm Ngọc** | Phụ Kiện / Nhị Phẩm *(Bộ Hàn Thiết)* | `+9 Căn Cơ`; Hồi HP `+0.05/s`, TL `+0.06/s` | Mua: `15,500 Đ` / Bán: `7,750 Đ` | Minh Kình |
+| `eq_wp_liet_hoa` — **Liệt Hỏa Trọng Kiếm** | Vũ Khí / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Lực Đạo`, **`+0.25% statCap` LĐ** | Mua: `32,000 Đ` / Bán: `16,000 Đ` | Minh Kình |
+| `eq_hm_liet_hoa` — **Xích Viêm Khôi Quán** | Mũ / Tam Phẩm *(Bộ Liệt Hỏa)* | `+13 Ngộ Tính`, **`+0.25% statCap` NT**; `+95 MaxHP`; Hồi HP `+0.05/s` | Mua: `28,000 Đ` / Bán: `14,000 Đ` | Minh Kình |
+| `eq_ar_liet_hoa` — **Liệt Hỏa Lân Giáp** | Áo / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Thể Phách`, **`+0.25% statCap` TPh**; `+140 MaxHP`; Hồi HP `+0.09/s` | Mua: `36,000 Đ` / Bán: `18,000 Đ` | Minh Kình |
+| `eq_pt_liet_hoa` — **Xích Đồng Hộ Thoái** | Quần / Tam Phẩm *(Bộ Liệt Hỏa)* | `+13 Thể Phách`, **`+0.25% statCap` TPh**; `+90 MaxHP`; `+65 MaxTL`; Hồi TL `+0.06/s` | Mua: `30,000 Đ` / Bán: `15,000 Đ` | Minh Kình |
+| `eq_bt_liet_hoa` — **Viêm Long Chiến Ngoa** | Giày / Tam Phẩm *(Bộ Liệt Hỏa)* | `+13 Thân Pháp`, **`+0.25% statCap` TP**; `+70 MaxTL`; Hồi TL `+0.08/s` | Mua: `29,000 Đ` / Bán: `14,500 Đ` | Minh Kình |
+| `eq_gt_liet_hoa` — **Liệt Hỏa Thiết Thủ** | Găng Tay / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Lực Đạo`, **`+0.25% statCap` LĐ**; `+60 MaxTL`; Hồi TL `+0.07/s` | Mua: `31,000 Đ` / Bán: `15,500 Đ` | Minh Kình |
+| `eq_ac_liet_hoa` — **Xích Dương Ngọc Bội** | Phụ Kiện / Tam Phẩm *(Bộ Liệt Hỏa)* | `+14 Căn Cơ`, **`+0.25% statCap` CC**; Hồi HP `+0.07/s`, TL `+0.08/s` | Mua: `38,000 Đ` / Bán: `19,000 Đ` | Minh Kình |
+| `eq_ac_skyjade` — **Thiên Thanh Ngọc Bội** | Phụ Kiện / Tam Phẩm *(Đơn lẻ)* | `+16 Căn Cơ`, **`+0.25% statCap` CC**; Hồi HP `+0.09/s`, TL `+0.11/s` | Mua: `52,000 Đ` / Bán: `26,000 Đ` | Ám Kình |
+| `eq_wp_am_kinh` — **Thanh Sương Đoản Kiếm** | Vũ Khí / Tứ Phẩm *(Bộ Huyền Âm)* | `+14 Lực Đạo`, `+11 Thân Pháp` + **`+0.50%/+0.36% statCap`** | Mua: `42,000 Đ` / Bán: `21,000 Đ` | Ám Kình |
+| `eq_hm_am_kinh` — **Huyền Âm Nguyệt Quán** | Mũ / Tứ Phẩm *(Bộ Huyền Âm)* | `+12 Căn Cơ`, `+10 Ngộ Tính` + **`+0.50%/+0.36% statCap`**; `+130 MaxHP`; Hồi HP `+0.08/s` | Mua: `38,000 Đ` / Bán: `19,000 Đ` | Ám Kình |
+| `eq_ar_am_kinh` — **Huyền Âm Kình Y** | Áo / Tứ Phẩm *(Bộ Huyền Âm)* | `+15 Thể Phách`, `+10 Thân Pháp` + **`+0.50%/+0.36% statCap`**; `+190 MaxHP`; Hồi HP `+0.12/s` | Mua: `48,000 Đ` / Bán: `24,000 Đ` | Ám Kình |
+| `eq_pt_am_kinh` — **Huyền Âm Tật Bộ Hạ Y** | Quần / Tứ Phẩm *(Bộ Huyền Âm)* | `+12 Thân Pháp`, `+9 Thể Phách` + **`+0.50%/+0.36% statCap`**; `+85 MaxTL`; Hồi TL `+0.09/s` | Mua: `46,000 Đ` / Bán: `23,000 Đ` | Ám Kình |
 | `eq_bt_am_kinh` — **Vô Ảnh Vân Lý** | Giày / Tứ Phẩm *(Bộ Huyền Âm)* | `+14 Thân Pháp`, `+6 Ngộ Tính` + **`+0.50%/+0.36% statCap`**; `+90 MaxTL`; Hồi TL `+0.11/s` | Mua: `44,000 Đ` / Không bán | Ám Kình |
-| `eq_gt_huyen_am` — **Huyền Âm Tơ Thủ Sáo** | Găng Tay / Tứ Phẩm *(Bộ Huyền Âm)* | `+12 Lực Đạo`, `+10 Thân Pháp` + **`+0.50%/+0.36% statCap`**; `+75 MaxTL`; Hồi TL `+0.10/s` | Mua: `45,000 Đ` / Không bán | Ám Kình |
-| `eq_ac_am_kinh` — **Huyền Âm Lệnh Bài** | Phụ Kiện / Tứ Phẩm *(Bộ Huyền Âm)* | `+14 Căn Cơ`, `+13 Ngộ Tính` + **`+0.50%/+0.36% statCap`**; Hồi HP/TL `+0.10/s` | Mua: `55,000 Đ` / Không bán | Ám Kình |
-| `eq_wp_jade` — **Bích Tiêu Ngọc Kiếm** | Vũ Khí / Ngũ Phẩm *(Bộ Lưu Vân)* | `+22 Lực Đạo`, `+14 Căn Cơ` + **`+0.75%/+0.54% statCap`** | Mua: `78,000 Đ` / Không bán | Tông Sư |
-| `eq_hm_luu_van` — **Lưu Vân Thanh Ngọc Quán** | Mũ / Ngũ Phẩm *(Bộ Lưu Vân)* | `+19 Căn Cơ`, `+17 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; `+240 MaxHP`; Hồi HP `+0.13/s` | Mua: `70,000 Đ` / Không bán | Tông Sư |
-| `eq_ar_luu_van` — **Lưu Vân Bạch Lân Giáp** | Áo / Ngũ Phẩm *(Bộ Lưu Vân)* | `+22 Thể Phách`, `+16 Căn Cơ` + **`+0.75%/+0.54% statCap`**; `+340 MaxHP`; Hồi HP `+0.18/s` | Mua: `88,000 Đ` / Không bán | Tông Sư |
-| `eq_pt_cloud` — **Lưu Vân Hộ Tĩnh Quần** | Quần / Ngũ Phẩm *(Bộ Lưu Vân)* | `+19 Thân Pháp`, `+15 Thể Phách` + **`+0.75%/+0.54% statCap`**; `+220 MaxHP`; `+110 MaxTL`; Hồi TL `+0.14/s` | Mua: `72,000 Đ` / Không bán | Tông Sư |
-| `eq_bt_mist` — **Đạp Vụ Ngọc Hài** | Giày / Ngũ Phẩm *(Bộ Lưu Vân)* | `+20 Thân Pháp`, `+8 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; `+120 MaxTL`; Hồi TL `+0.16/s` | Mua: `68,000 Đ` / Không bán | Tông Sư |
-| `eq_gt_luu_van` — **Lưu Vân Linh Thủ** | Găng Tay / Ngũ Phẩm *(Bộ Lưu Vân)* | `+19 Lực Đạo`, `+15 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; `+180 MaxHP`; Hồi TL `+0.15/s` | Mua: `74,000 Đ` / Không bán | Tông Sư |
-| `eq_ac_luu_van` — **Lưu Vân Tông Sư Ngọc** | Phụ Kiện / Ngũ Phẩm *(Bộ Lưu Vân)* | `+21 Căn Cơ`, `+20 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; Hồi HP `+0.15/s`, TL `+0.16/s` | Mua: `95,000 Đ` / Không bán | Tông Sư |
-| `eq_wp_dai_tong_su` — **Long Tuyền Hóa Kình Thương** | Vũ Khí / Lục Phẩm *(Bộ Long Tuyền)* | `+34 Lực Đạo`, `+24 Thể Phách` + **`+1.00%/+0.72% statCap`**; Hồi HP `+0.18/s` | Mua: `260,000 Đ` / Không bán | Đại Tông Sư |
-| `eq_hm_cloud` — **Lưu Vân Tử Kim Quán** | Mũ / Lục Phẩm *(Bộ Long Tuyền)* | `+26 Căn Cơ`, `+22 Ngộ Tính` + **`+1.00%/+0.72% statCap`**; `+360 MaxHP`; Hồi HP `+0.16/s` | Mua: `195,000 Đ` / Không bán | Đại Tông Sư |
-| `eq_ar_cloud` — **Lưu Vân Huyền Bào** | Áo / Lục Phẩm *(Bộ Long Tuyền)* | `+30 Thể Phách`, `+22 Lực Đạo` + **`+1.00%/+0.72% statCap`**; `+520 MaxHP`; Hồi HP `+0.25/s` | Mua: `240,000 Đ` / Không bán | Đại Tông Sư |
-| `eq_pt_dai_tong_su` — **Long Tuyền Hộ Tĩnh Quần** | Quần / Lục Phẩm *(Bộ Long Tuyền)* | `+28 Thân Pháp`, `+26 Thể Phách` + **`+1.00%/+0.72% statCap`**; `+400 MaxHP`; `+180 MaxTL`; Hồi TL `+0.22/s` | Mua: `210,000 Đ` / Không bán | Đại Tông Sư |
-| `eq_bt_dai_tong_su` — **Long Tuyền Đạp Vân Ngoa** | Giày / Lục Phẩm *(Bộ Long Tuyền)* | `+28 Thân Pháp`, `+14 Ngộ Tính` + **`+1.00%/+0.72% statCap`**; `+200 MaxTL`; Hồi TL `+0.26/s` | Mua: `198,000 Đ` / Không bán | Đại Tông Sư |
-| `eq_gt_dai_tong_su` — **Long Tuyền Kim Ti Thủ Sáo** | Găng Tay / Lục Phẩm *(Bộ Long Tuyền)* | `+30 Lực Đạo`, `+24 Thể Phách` + **`+1.00%/+0.72% statCap`**; `+340 MaxHP`; Hồi TL `+0.24/s` | Mua: `225,000 Đ` / Không bán | Đại Tông Sư |
-| `eq_ac_dai_tong_su` — **Long Tuyền Phá Cảnh Ấn** | Phụ Kiện / Lục Phẩm *(Bộ Long Tuyền)* | `+30 Căn Cơ`, `+28 Ngộ Tính` + **`+1.00%/+0.72% statCap`**; Hồi HP `+0.22/s`, TL `+0.24/s` | Mua: `285,000 Đ` / Không bán | Đại Tông Sư |
-| `eq_wp_hau_thien` — **Thái Hư Chân Khí Kiếm** | Vũ Khí / Thất Phẩm *(Bộ Thái Hư)* | `+42 Lực Đạo`, `+32 Thân Pháp`, `+28 Căn Cơ` + **`+1.25%/+0.90%/+0.69% statCap`**; Hồi HP `+0.28/s` | Mua: `520,000 Đ` / Không bán | Hậu Thiên |
-| `eq_hm_hau_thien` — **Thái Hư Linh Ngọc Quán** | Mũ / Thất Phẩm *(Bộ Thái Hư)* | `+34 Căn Cơ`, `+30 Ngộ Tính`, `+20 Thể Phách` + **`+1.25%/+0.90%/+0.69% statCap`**; `+750 MaxHP`; Hồi HP `+0.30/s` | Mua: `460,000 Đ` / Không bán | Hậu Thiên |
-| `eq_ar_hau_thien` — **Hậu Thiên Hỗn Nguyên Giáp** | Áo / Thất Phẩm *(Bộ Thái Hư)* | `+38 Thể Phách`, `+28 Căn Cơ`, `+18 Lực Đạo` + **`+1.25%/+0.90%/+0.69% statCap`**; `+1,100 MaxHP`; Hồi HP `+0.42/s` | Mua: `580,000 Đ` / Không bán | Hậu Thiên |
-| `eq_pt_hau_thien` — **Thái Hư Ngự Khí Quần** | Quần / Thất Phẩm *(Bộ Thái Hư)* | `+32 Thân Pháp`, `+28 Thể Phách`, `+20 Lực Đạo` + **`+1.25%/+0.90%/+0.69% statCap`**; `+720 MaxHP`; `+290 MaxTL`; Hồi TL `+0.34/s` | Mua: `480,000 Đ` / Không bán | Hậu Thiên |
-| `eq_bt_hau_thien` — **Thái Hư Bộ Hư Hài** | Giày / Thất Phẩm *(Bộ Thái Hư)* | `+36 Thân Pháp`, `+22 Ngộ Tính`, `+18 Căn Cơ` + **`+1.25%/+0.90%/+0.69% statCap`**; `+320 MaxTL`; Hồi TL `+0.38/s` | Mua: `450,000 Đ` / Không bán | Hậu Thiên |
-| `eq_gt_hau_thien` — **Thái Hư Hỗn Nguyên Thủ Sáo** | Găng Tay / Bát Phẩm *(Bộ Thái Hư)* | `+36 Lực Đạo`, `+28 Thể Phách`, `+24 Căn Cơ` + **`+1.50%/+1.08%/+0.83% statCap`**; `+680 MaxHP`; Hồi HP `+0.32/s`, TL `+0.36/s` | Mua: `540,000 Đ` / Không bán | Hậu Thiên |
-| `eq_ac_nineheavens` — **Cửu Tiêu Linh Ấn** | Phụ Kiện / Bát Phẩm *(Bộ Thái Hư)* | `+40 Căn Cơ`, `+38 Ngộ Tính`, `+26 Thể Phách` + **`+1.50%/+1.08%/+0.83% statCap`**; `+800 MaxHP`; `+240 MaxTL`; Hồi HP/TL `+0.45/s` | Mua: `880,000 Đ` / Không bán | Hậu Thiên |
-| `eq_wp_tien_thien` — **Cửu Tiêu Phá Kiếp Thần Kiếm** | Vũ Khí / Thập Tuyệt *(Bộ Thần Trang)* | `+54 LĐ`, `+44 TP`, `+40 CC`, `+34 NT` + **`+2.00%/+1.44%/+1.10%/+0.84% statCap`**; `+1,200 MaxHP`; Hồi HP `+0.65/s` | Mua: `1,450,000 Đ` / Không bán | Tiên Thiên |
-| `eq_hm_tien_thien` — **Cửu Tiêu Đế Ngọc Quán** | Mũ / Cửu Phẩm *(Bộ Thần Trang)* | `+48 Căn Cơ`, `+42 Ngộ Tính`, `+26 Thể Phách` + **`+1.75%/+1.26%/+0.96% statCap`**; `+1,400 MaxHP`; Hồi HP `+0.55/s` | Mua: `1,150,000 Đ` / Không bán | Tiên Thiên |
-| `eq_ar_tien_thien` — **Thập Tuyệt Tiên Thiên Thần Bào** | Áo / Cửu Phẩm *(Bộ Thần Trang)* | `+56 Thể Phách`, `+44 Căn Cơ`, `+32 Lực Đạo` + **`+1.75%/+1.26%/+0.96% statCap`**; `+2,200 MaxHP`; Hồi HP `+0.90/s` | Mua: `1,580,000 Đ` / Không bán | Tiên Thiên |
-| `eq_pt_tien_thien` — **Tiên Thiên Tinh Vân Hộ Thoái** | Quần / Cửu Phẩm *(Bộ Thần Trang)* | `+44 Thân Pháp`, `+36 Thể Phách`, `+28 Lực Đạo` + **`+1.75%/+1.26%/+0.96% statCap`**; `+1,200 MaxHP`; `+460 MaxTL`; Hồi TL `+0.58/s` | Mua: `1,050,000 Đ` / Không bán | Tiên Thiên |
-| `eq_bt_tien_thien` — **Lăng Tiêu Ngự Phong Hài** | Giày / Cửu Phẩm *(Bộ Thần Trang)* | `+50 Thân Pháp`, `+30 Ngộ Tính`, `+26 Căn Cơ` + **`+1.75%/+1.26%/+0.96% statCap`**; `+520 MaxTL`; Hồi TL `+0.65/s` | Mua: `980,000 Đ` / Không bán | Tiên Thiên |
-| `eq_gt_tien_thien` — **Cửu Tiêu Lôi Đình Hộ Uyển** | Găng Tay / Cửu Phẩm *(Bộ Thần Trang)* | `+48 Lực Đạo`, `+40 Thân Pháp`, `+36 Ngộ Tính` + **`+1.75%/+1.26%/+0.96% statCap`**; `+1,350 MaxHP`; `+440 MaxTL`; Hồi HP `+0.60/s`, TL `+0.65/s` | Mua: `1,280,000 Đ` / Không bán | Tiên Thiên |
-| `eq_ac_tien_thien` — **Thập Tuyệt Tạo Hóa Ngọc Bội** | Phụ Kiện / Thập Tuyệt *(Bộ Thần Trang)* | `+36 LĐ, TPh, TP`, `+52 CC, NT` + **`+2.00%..+0.70% statCap`** (5 dòng); `+1,800 MaxHP`; `+600 MaxTL`; Hồi HP/TL `+0.85/s` | Mua: `1,650,000 Đ` / Không bán | Tiên Thiên |
+| `eq_gt_huyen_am` — **Huyền Âm Tơ Thủ Sáo** | Găng Tay / Tứ Phẩm *(Bộ Huyền Âm)* | `+12 Lực Đạo`, `+10 Thân Pháp` + **`+0.50%/+0.36% statCap`**; `+75 MaxTL`; Hồi TL `+0.10/s` | Mua: `45,000 Đ` / Bán: `22,500 Đ` | Ám Kình |
+| `eq_ac_am_kinh` — **Huyền Âm Lệnh Bài** | Phụ Kiện / Tứ Phẩm *(Bộ Huyền Âm)* | `+14 Căn Cơ`, `+13 Ngộ Tính` + **`+0.50%/+0.36% statCap`**; Hồi HP/TL `+0.10/s` | Mua: `55,000 Đ` / Bán: `27,500 Đ` | Ám Kình |
+| `eq_wp_jade` — **Bích Tiêu Ngọc Kiếm** | Vũ Khí / Ngũ Phẩm *(Bộ Lưu Vân)* | `+22 Lực Đạo`, `+14 Căn Cơ` + **`+0.75%/+0.54% statCap`** | Mua: `78,000 Đ` / Bán: `39,000 Đ` | Tông Sư |
+| `eq_hm_luu_van` — **Lưu Vân Thanh Ngọc Quán** | Mũ / Ngũ Phẩm *(Bộ Lưu Vân)* | `+19 Căn Cơ`, `+17 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; `+240 MaxHP`; Hồi HP `+0.13/s` | Mua: `70,000 Đ` / Bán: `35,000 Đ` | Tông Sư |
+| `eq_ar_luu_van` — **Lưu Vân Bạch Lân Giáp** | Áo / Ngũ Phẩm *(Bộ Lưu Vân)* | `+22 Thể Phách`, `+16 Căn Cơ` + **`+0.75%/+0.54% statCap`**; `+340 MaxHP`; Hồi HP `+0.18/s` | Mua: `88,000 Đ` / Bán: `44,000 Đ` | Tông Sư |
+| `eq_pt_cloud` — **Lưu Vân Hộ Tĩnh Quần** | Quần / Ngũ Phẩm *(Bộ Lưu Vân)* | `+19 Thân Pháp`, `+15 Thể Phách` + **`+0.75%/+0.54% statCap`**; `+220 MaxHP`; `+110 MaxTL`; Hồi TL `+0.14/s` | Mua: `72,000 Đ` / Bán: `36,000 Đ` | Tông Sư |
+| `eq_bt_mist` — **Đạp Vụ Ngọc Hài** | Giày / Ngũ Phẩm *(Bộ Lưu Vân)* | `+20 Thân Pháp`, `+8 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; `+120 MaxTL`; Hồi TL `+0.16/s` | Mua: `68,000 Đ` / Bán: `34,000 Đ` | Tông Sư |
+| `eq_gt_luu_van` — **Lưu Vân Linh Thủ** | Găng Tay / Ngũ Phẩm *(Bộ Lưu Vân)* | `+19 Lực Đạo`, `+15 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; `+180 MaxHP`; Hồi TL `+0.15/s` | Mua: `74,000 Đ` / Bán: `37,000 Đ` | Tông Sư |
+| `eq_ac_luu_van` — **Lưu Vân Tông Sư Ngọc** | Phụ Kiện / Ngũ Phẩm *(Bộ Lưu Vân)* | `+21 Căn Cơ`, `+20 Ngộ Tính` + **`+0.75%/+0.54% statCap`**; Hồi HP `+0.15/s`, TL `+0.16/s` | Mua: `95,000 Đ` / Bán: `47,500 Đ` | Tông Sư |
+| `eq_wp_dai_tong_su` — **Long Tuyền Hóa Kình Thương** | Vũ Khí / Lục Phẩm *(Bộ Long Tuyền)* | `+34 Lực Đạo`, `+24 Thể Phách` + **`+1.00%/+0.72% statCap`**; Hồi HP `+0.18/s` | Mua: `260,000 Đ` / Bán: `130,000 Đ` | Đại Tông Sư |
+| `eq_hm_cloud` — **Lưu Vân Tử Kim Quán** | Mũ / Lục Phẩm *(Bộ Long Tuyền)* | `+26 Căn Cơ`, `+22 Ngộ Tính` + **`+1.00%/+0.72% statCap`**; `+360 MaxHP`; Hồi HP `+0.16/s` | Mua: `195,000 Đ` / Bán: `97,500 Đ` | Đại Tông Sư |
+| `eq_ar_cloud` — **Lưu Vân Huyền Bào** | Áo / Lục Phẩm *(Bộ Long Tuyền)* | `+30 Thể Phách`, `+22 Lực Đạo` + **`+1.00%/+0.72% statCap`**; `+520 MaxHP`; Hồi HP `+0.25/s` | Mua: `240,000 Đ` / Bán: `120,000 Đ` | Đại Tông Sư |
+| `eq_pt_dai_tong_su` — **Long Tuyền Hộ Tĩnh Quần** | Quần / Lục Phẩm *(Bộ Long Tuyền)* | `+28 Thân Pháp`, `+26 Thể Phách` + **`+1.00%/+0.72% statCap`**; `+400 MaxHP`; `+180 MaxTL`; Hồi TL `+0.22/s` | Mua: `210,000 Đ` / Bán: `105,000 Đ` | Đại Tông Sư |
+| `eq_bt_dai_tong_su` — **Long Tuyền Đạp Vân Ngoa** | Giày / Lục Phẩm *(Bộ Long Tuyền)* | `+28 Thân Pháp`, `+14 Ngộ Tính` + **`+1.00%/+0.72% statCap`**; `+200 MaxTL`; Hồi TL `+0.26/s` | Mua: `198,000 Đ` / Bán: `99,000 Đ` | Đại Tông Sư |
+| `eq_gt_dai_tong_su` — **Long Tuyền Kim Ti Thủ Sáo** | Găng Tay / Lục Phẩm *(Bộ Long Tuyền)* | `+30 Lực Đạo`, `+24 Thể Phách` + **`+1.00%/+0.72% statCap`**; `+340 MaxHP`; Hồi TL `+0.24/s` | Mua: `225,000 Đ` / Bán: `112,500 Đ` | Đại Tông Sư |
+| `eq_ac_dai_tong_su` — **Long Tuyền Phá Cảnh Ấn** | Phụ Kiện / Lục Phẩm *(Bộ Long Tuyền)* | `+30 Căn Cơ`, `+28 Ngộ Tính` + **`+1.00%/+0.72% statCap`**; Hồi HP `+0.22/s`, TL `+0.24/s` | Mua: `285,000 Đ` / Bán: `142,500 Đ` | Đại Tông Sư |
+| `eq_wp_hau_thien` — **Thái Hư Chân Khí Kiếm** | Vũ Khí / Thất Phẩm *(Bộ Thái Hư)* | `+42 Lực Đạo`, `+32 Thân Pháp`, `+28 Căn Cơ` + **`+1.25%/+0.90%/+0.69% statCap`**; Hồi HP `+0.28/s` | Mua: `520,000 Đ` / Bán: `260,000 Đ` | Hậu Thiên |
+| `eq_hm_hau_thien` — **Thái Hư Linh Ngọc Quán** | Mũ / Thất Phẩm *(Bộ Thái Hư)* | `+34 Căn Cơ`, `+30 Ngộ Tính`, `+20 Thể Phách` + **`+1.25%/+0.90%/+0.69% statCap`**; `+750 MaxHP`; Hồi HP `+0.30/s` | Mua: `460,000 Đ` / Bán: `230,000 Đ` | Hậu Thiên |
+| `eq_ar_hau_thien` — **Hậu Thiên Hỗn Nguyên Giáp** | Áo / Thất Phẩm *(Bộ Thái Hư)* | `+38 Thể Phách`, `+28 Căn Cơ`, `+18 Lực Đạo` + **`+1.25%/+0.90%/+0.69% statCap`**; `+1,100 MaxHP`; Hồi HP `+0.42/s` | Mua: `580,000 Đ` / Bán: `290,000 Đ` | Hậu Thiên |
+| `eq_pt_hau_thien` — **Thái Hư Ngự Khí Quần** | Quần / Thất Phẩm *(Bộ Thái Hư)* | `+32 Thân Pháp`, `+28 Thể Phách`, `+20 Lực Đạo` + **`+1.25%/+0.90%/+0.69% statCap`**; `+720 MaxHP`; `+290 MaxTL`; Hồi TL `+0.34/s` | Mua: `480,000 Đ` / Bán: `240,000 Đ` | Hậu Thiên |
+| `eq_bt_hau_thien` — **Thái Hư Bộ Hư Hài** | Giày / Thất Phẩm *(Bộ Thái Hư)* | `+36 Thân Pháp`, `+22 Ngộ Tính`, `+18 Căn Cơ` + **`+1.25%/+0.90%/+0.69% statCap`**; `+320 MaxTL`; Hồi TL `+0.38/s` | Mua: `450,000 Đ` / Bán: `225,000 Đ` | Hậu Thiên |
+| `eq_gt_hau_thien` — **Thái Hư Hỗn Nguyên Thủ Sáo** | Găng Tay / Bát Phẩm *(Bộ Thái Hư)* | `+36 Lực Đạo`, `+28 Thể Phách`, `+24 Căn Cơ` + **`+1.50%/+1.08%/+0.83% statCap`**; `+680 MaxHP`; Hồi HP `+0.32/s`, TL `+0.36/s` | Mua: `540,000 Đ` / Bán: `270,000 Đ` | Hậu Thiên |
+| `eq_ac_nineheavens` — **Cửu Tiêu Linh Ấn** | Phụ Kiện / Bát Phẩm *(Bộ Thái Hư)* | `+40 Căn Cơ`, `+38 Ngộ Tính`, `+26 Thể Phách` + **`+1.50%/+1.08%/+0.83% statCap`**; `+800 MaxHP`; `+240 MaxTL`; Hồi HP/TL `+0.45/s` | Mua: `880,000 Đ` / Bán: `440,000 Đ` | Hậu Thiên |
+| `eq_wp_tien_thien` — **Cửu Tiêu Phá Kiếp Thần Kiếm** | Vũ Khí / Thập Tuyệt *(Bộ Thần Trang)* | `+54 LĐ`, `+44 TP`, `+40 CC`, `+34 NT` + **`+2.00%/+1.44%/+1.10%/+0.84% statCap`**; `+1,200 MaxHP`; Hồi HP `+0.65/s` | Mua: `1,450,000 Đ` / Bán: `725,000 Đ` | Tiên Thiên |
+| `eq_hm_tien_thien` — **Cửu Tiêu Đế Ngọc Quán** | Mũ / Cửu Phẩm *(Bộ Thần Trang)* | `+48 Căn Cơ`, `+42 Ngộ Tính`, `+26 Thể Phách` + **`+1.75%/+1.26%/+0.96% statCap`**; `+1,400 MaxHP`; Hồi HP `+0.55/s` | Mua: `1,150,000 Đ` / Bán: `575,000 Đ` | Tiên Thiên |
+| `eq_ar_tien_thien` — **Thập Tuyệt Tiên Thiên Thần Bào** | Áo / Cửu Phẩm *(Bộ Thần Trang)* | `+56 Thể Phách`, `+44 Căn Cơ`, `+32 Lực Đạo` + **`+1.75%/+1.26%/+0.96% statCap`**; `+2,200 MaxHP`; Hồi HP `+0.90/s` | Mua: `1,580,000 Đ` / Bán: `790,000 Đ` | Tiên Thiên |
+| `eq_pt_tien_thien` — **Tiên Thiên Tinh Vân Hộ Thoái** | Quần / Cửu Phẩm *(Bộ Thần Trang)* | `+44 Thân Pháp`, `+36 Thể Phách`, `+28 Lực Đạo` + **`+1.75%/+1.26%/+0.96% statCap`**; `+1,200 MaxHP`; `+460 MaxTL`; Hồi TL `+0.58/s` | Mua: `1,050,000 Đ` / Bán: `525,000 Đ` | Tiên Thiên |
+| `eq_bt_tien_thien` — **Lăng Tiêu Ngự Phong Hài** | Giày / Cửu Phẩm *(Bộ Thần Trang)* | `+50 Thân Pháp`, `+30 Ngộ Tính`, `+26 Căn Cơ` + **`+1.75%/+1.26%/+0.96% statCap`**; `+520 MaxTL`; Hồi TL `+0.65/s` | Mua: `980,000 Đ` / Bán: `490,000 Đ` | Tiên Thiên |
+| `eq_gt_tien_thien` — **Cửu Tiêu Lôi Đình Hộ Uyển** | Găng Tay / Cửu Phẩm *(Bộ Thần Trang)* | `+48 Lực Đạo`, `+40 Thân Pháp`, `+36 Ngộ Tính` + **`+1.75%/+1.26%/+0.96% statCap`**; `+1,350 MaxHP`; `+440 MaxTL`; Hồi HP `+0.60/s`, TL `+0.65/s` | Mua: `1,280,000 Đ` / Bán: `640,000 Đ` | Tiên Thiên |
+| `eq_ac_tien_thien` — **Thập Tuyệt Tạo Hóa Ngọc Bội** | Phụ Kiện / Thập Tuyệt *(Bộ Thần Trang)* | `+36 LĐ, TPh, TP`, `+52 CC, NT` + **`+2.00%..+0.70% statCap`** (5 dòng); `+1,800 MaxHP`; `+600 MaxTL`; Hồi HP/TL `+0.85/s` | Mua: `1,650,000 Đ` / Bán: `825,000 Đ` | Tiên Thiên |
 
 #### B. Hiệu ứng Bộ Trang Bị (`equipmentSets` — Cộng dồn các mốc 2 / 4 / 6 / 7 món đang mặc)
 
@@ -755,46 +768,46 @@ Mỗi nghề gắn 1-1 với 1 chỉ số Căn Cốt (`PROFESSION_MAX_TIER = 7`,
 
 | ID / Tên | Phân loại / Phẩm chất | Chỉ số cộng thêm / Tác dụng | Giá mua / Giá bán | Điều kiện sở hữu / Nâng cấp |
 | :--- | :--- | :--- | :--- | :--- |
-| `mat_khoang_tho` — **Huyền Thiết Khoáng Thô** | Khoáng Thạch / Nhất Phẩm | Cường hóa & Dung hợp trang bị Phẩm `1–3` | Mua: `400 Đ` / Không bán | Phàm Trần *(Rơi tại Thanh Khê, Hắc Phong)* |
-| `mat_tinh_thiet_khoang` — **Bách Luyện Tinh Thiết Khoáng** | Khoáng Thạch / Tứ Phẩm | Cường hóa & Dung hợp trang bị Phẩm `4–6` | Mua: `3,500 Đ` / Không bán | Ám Kình *(Rơi tại U Minh, Vạn Kiếm, Huyền Băng)* |
-| `mat_tu_kim_khoang` — **Tử Kim Linh Khoáng** | Khoáng Thạch / Thất Phẩm | Cường hóa & Dung hợp trang bị Phẩm `7–9` | Mua: `28,000 Đ` / Không bán | Hậu Thiên *(Rơi tại Thái Hư)* |
-| `mat_thap_tuyet_than_thach` — **Thập Tuyệt Thần Thạch** | Khoáng Thạch / Thập Tuyệt | Cường hóa & Dung hợp trang bị Phẩm `10` | Mua: `180,000 Đ` / Không bán | Tiên Thiên *(Rơi tại Cửu Tiêu Thần Khư)* |
-| `mat_phoi_pham` — **Phàm Thiết Phôi** | Phôi / Nhị Phẩm | Dung hợp thăng phẩm trang bị lên Phẩm `2–4` | Mua: `1,800 Đ` / Không bán | Phàm Trần *(Rơi tại Thanh Khê, Hắc Phong, U Minh)* |
-| `mat_linh_phoi` — **Tông Sư Linh Phôi** | Phôi / Ngũ Phẩm | Dung hợp thăng phẩm trang bị lên Phẩm `5–7` | Mua: `16,000 Đ` / Không bán | Tông Sư *(Rơi tại Vạn Kiếm, Huyền Băng)* |
-| `mat_tien_phoi` — **Hậu Thiên Tiên Phôi** | Phôi / Bát Phẩm | Dung hợp thăng phẩm trang bị lên Phẩm `8–9` | Mua: `95,000 Đ` / Không bán | Hậu Thiên *(Rơi tại Thái Hư)* |
-| `mat_thap_tuyet_phoi` — **Thập Tuyệt Nguyên Phôi** | Phôi / Thập Tuyệt | Dung hợp thăng phẩm trang bị lên Phẩm `10` | Mua: `450,000 Đ` / Không bán | Tiên Thiên *(Rơi tại Cửu Tiêu Thần Khư)* |
+| `mat_khoang_tho` — **Huyền Thiết Khoáng Thô** | Khoáng Thạch / Nhất Phẩm | Cường hóa & Dung hợp trang bị Phẩm `1–3` | Mua: `400 Đ` / Bán: `200 Đ` | Phàm Trần *(Rơi tại Thanh Khê, Hắc Phong)* |
+| `mat_tinh_thiet_khoang` — **Bách Luyện Tinh Thiết Khoáng** | Khoáng Thạch / Tứ Phẩm | Cường hóa & Dung hợp trang bị Phẩm `4–6` | Mua: `3,500 Đ` / Bán: `1,750 Đ` | Ám Kình *(Rơi tại U Minh, Vạn Kiếm, Huyền Băng)* |
+| `mat_tu_kim_khoang` — **Tử Kim Linh Khoáng** | Khoáng Thạch / Thất Phẩm | Cường hóa & Dung hợp trang bị Phẩm `7–9` | Mua: `28,000 Đ` / Bán: `14,000 Đ` | Hậu Thiên *(Rơi tại Thái Hư)* |
+| `mat_thap_tuyet_than_thach` — **Thập Tuyệt Thần Thạch** | Khoáng Thạch / Thập Tuyệt | Cường hóa & Dung hợp trang bị Phẩm `10` | Mua: `180,000 Đ` / Bán: `90,000 Đ` | Tiên Thiên *(Rơi tại Cửu Tiêu Thần Khư)* |
+| `mat_phoi_pham` — **Phàm Thiết Phôi** | Phôi / Nhị Phẩm | Dung hợp thăng phẩm trang bị lên Phẩm `2–4` | Mua: `1,800 Đ` / Bán: `900 Đ` | Phàm Trần *(Rơi tại Thanh Khê, Hắc Phong, U Minh)* |
+| `mat_linh_phoi` — **Tông Sư Linh Phôi** | Phôi / Ngũ Phẩm | Dung hợp thăng phẩm trang bị lên Phẩm `5–7` | Mua: `16,000 Đ` / Bán: `8,000 Đ` | Tông Sư *(Rơi tại Vạn Kiếm, Huyền Băng)* |
+| `mat_tien_phoi` — **Hậu Thiên Tiên Phôi** | Phôi / Bát Phẩm | Dung hợp thăng phẩm trang bị lên Phẩm `8–9` | Mua: `95,000 Đ` / Bán: `47,500 Đ` | Hậu Thiên *(Rơi tại Thái Hư)* |
+| `mat_thap_tuyet_phoi` — **Thập Tuyệt Nguyên Phôi** | Phôi / Thập Tuyệt | Dung hợp thăng phẩm trang bị lên Phẩm `10` | Mua: `450,000 Đ` / Bán: `225,000 Đ` | Tiên Thiên *(Rơi tại Cửu Tiêu Thần Khư)* |
 
 ---
 
 ### 3.6. Đan Dược, Thuốc & Thịt Thú Quý (`consumables`)
 
-> *Tiện ích QoL (`Use x10 / Use Max`):* Toàn bộ Đan Dược và Thịt Thú Quý hỗ trợ dùng **`x1`**, **`x10`** và **`Tối Đa (Use Max)`** (tự dừng đúng mức chạm trần `statCap`, `maxHp`, `maxStamina` hoặc `999 KH`). Đan Tẩy Tủy chuyển từ cộng số phẳng sang cộng **`%` của `statCap` cảnh giới hiện tại** (tối thiểu `0.5` ở Phàm Trần).
+> *Tiện ích QoL (`Use x10 / Use Max`):* Toàn bộ Đan Dược và Thịt Thú Quý hỗ trợ dùng **`x1`**, **`x10`**, **`Tối Đa (Use Max)`** (tự dừng đúng mức chạm trần `statCap`, `maxHp`, `maxStamina` hoặc `999 KH`), và **bán lại 50% giá gốc** (`floor(priceCopper * 0.5)`). Đan Tẩy Tủy chuyển từ cộng số phẳng sang cộng **`%` của `statCap` cảnh giới hiện tại** (tối thiểu `0.5` ở Phàm Trần).
 
 | ID / Tên | Phân loại / Phẩm chất | Chỉ số cộng thêm / Tác dụng | Giá mua / Giá bán | Điều kiện sở hữu / Nâng cấp |
 | :--- | :--- | :--- | :--- | :--- |
-| `pill_kim_sang` — **Kim Sang Dược** | Trị Thương / Nhất Phẩm | Hồi `+55 HP` | Mua: `320 Đ` / Không bán | Phàm Trần *(Dùng x1/x10/Max)* |
-| `pill_hoi_luc` — **Hồi Lực Hoàn** | Hồi Thể Lực / Nhất Phẩm | Hồi `+60 TL` | Mua: `380 Đ` / Không bán | Phàm Trần *(Dùng x1/x10/Max)* |
-| `pill_tieu_hoan_dan` — **Tiểu Hoàn Đan** | Trị Thương / Nhị Phẩm | Hồi `+240 HP`, `+140 TL` | Mua: `2,100 Đ` / Không bán | Minh Kình *(Dùng x1/x10/Max)* |
-| `pill_dai_hoan_dan` — **Đại Hoàn Đan** | Trị Thương / Ngũ Phẩm | Hồi `+850 HP`, `+320 TL` | Mua: `12,500 Đ` / Không bán | Tông Sư *(Dùng x1/x10/Max)* |
-| `pill_sinh_sinh_tao_hoa` — **Sinh Sinh Tạo Hóa Đan** | Trị Thương / Thất Phẩm | Hồi `+2,800 HP`, `+800 TL` | Mua: `68,000 Đ` / Không bán | Hậu Thiên *(Dùng x1/x10/Max)* |
-| `pill_khi_huyet_so` — **Tráng Cốt Khí Huyết Đan** | Đan Tu Vi / Nhất Phẩm | `+12 Khí Huyết` (chỉ dùng khi đang ở Phàm Trần đã Khai Mạch) | Mua: `1,800 Đ` / Không bán | Phàm Trần (cũng phát qua bổng lộc Võ Quán) |
-| `pill_long_huyet` — **Xích Huyết Ngưng Tủy Đan** | Đan Tu Vi / Nhị Phẩm | `+35 Khí Huyết`, `+60 HP` | Mua: `7,200 Đ` / Không bán | Phàm Trần (nguyên liệu tiến hóa Bản Mệnh Bậc 2) |
-| `pill_pha_minh_dan` — **Trúc Cơ Phá Kình Đan** | Đan Tu Vi / Tam Phẩm | `+80 Khí Huyết`, `+100 HP`, `+80 TL` | Mua: `14,000 Đ` / Không bán | Phàm Trần |
-| `pill_tu_kinh` — **Tụ Kình Đan** | Đan Tu Vi / Nhị Phẩm | `+10 Nội Kình` (chỉ dùng khi đang tích `Nội Kình`) | Mua: `6,500 Đ` / Không bán | Minh Kình |
-| `pill_ngung_am_pha_canh` — **Ngưng Ám Phá Cảnh Đan** | Phá Cảnh / Tứ Phẩm | `+45 Nội Kình`, `+250 HP`, `+150 TL` | Mua: `22,000 Đ` / Không bán | Ám Kình (hộ tâm Minh Kình Thập Tuyệt & Bản Mệnh Bậc 4) |
-| `pill_hoa_kinh` — **Ngọc Lộ Hóa Kình Đan** | Đan Tu Vi / Tứ Phẩm | `+45 Hóa Kình` | Mua: `35,000 Đ` / Không bán | Tông Sư |
-| `pill_tong_su_pha_canh` — **Long Hổ Phá Cảnh Đan** | Phá Cảnh / Lục Phẩm | `+140 Hóa Kình`, `+600 HP`, `+250 TL` | Mua: `95,000 Đ` / Không bán | Đại Tông Sư (hộ tâm Tông Sư Thập Tuyệt & Bản Mệnh Bậc 6) |
-| `pill_chan_khi` — **Cửu Chuyển Chân Khí Đan** | Đan Tu Vi / Thất Phẩm | `+120 Chân Khí`, `+800 HP`, `+300 TL` | Mua: `160,000 Đ` / Không bán | Hậu Thiên |
-| `pill_thai_at_chan_khi` — **Thái Ất Quy Chân Đan** | Phá Cảnh / Cửu Phẩm | `+400 Chân Khí`, `+2,200 HP`, `+650 TL` | Mua: `420,000 Đ` / Không bán | Tiên Thiên (hộ tâm Tiên Thiên Thập Tuyệt & Bản Mệnh Bậc 10) |
-| `pill_tay_tuy` — **Dịch Cân Tẩy Tủy Tán** | Tẩy Tủy / Nhị Phẩm | **`+1.5% statCap`** vĩnh viễn cả 5 chỉ số gốc (chặn theo trần) | Mua: `3,200 Đ` / Không bán | Phàm Trần *(Dùng x1/x10/Max)* |
-| `pill_tay_tuy_kim` — **Tẩy Tủy Kim Đan** | Tẩy Tủy / Ngũ Phẩm | **`+3.0% statCap`** vĩnh viễn cả 5 chỉ số gốc; `+200 HP` *(hỗ trợ Bổ Nguyên Tái Tạo +30 KH bù)* | Mua: `18,000 Đ` / Không bán | Ám Kình (hộ tâm Ám Kình Thập Tuyệt & Bản Mệnh Bậc 5) |
-| `pill_thien_dia_tay_tuy` — **Thiên Địa Tạo Hóa Tẩy Tủy Đan** | Tẩy Tủy / Lục Phẩm | **`+5.0% statCap`** vĩnh viễn cả 5 chỉ số gốc; `+600 HP`, `+250 TL` *(Bổ Nguyên Tái Tạo +60 KH bù)* | Mua: `75,000 Đ` / Không bán | Đại Tông Sư (hộ tâm Đại Tông Sư Thập Tuyệt & Bản Mệnh Bậc 7) |
-| `pill_cuu_tieu_can_cot` — **Cửu Tiêu Căn Cốt Thần Đan** | Tẩy Tủy / Cửu Phẩm | **`+8.0% statCap`** vĩnh viễn cả 5 chỉ số gốc; `+1,500 HP`, `+500 TL` *(Bổ Nguyên Tái Tạo +120 KH bù)* | Mua: `240,000 Đ` / Không bán | Hậu Thiên (hộ tâm Hậu Thiên Thập Tuyệt & Bản Mệnh Bậc 8–9) |
-| `pill_ngo_dao` — **Thanh Tâm Ngộ Võ Trà** | Ngộ Đạo / Tứ Phẩm | `+1,000 EXP` cho tất cả bí tịch đang treo & Bản Mệnh; `+40 TL` | Mua: `9,000 Đ` / Không bán | Minh Kình (cần có bí tịch treo hoặc Bản Mệnh chưa Viên Mãn) |
-| `pill_hon_nguyen_ngo_dao` — **Hỗn Nguyên Ngộ Đạo Đan** | Ngộ Đạo / Bát Phẩm | `+5,000,000 EXP` cho bí tịch đang treo & Bản Mệnh; `+200 TL` | Mua: `85,000 Đ` / Không bán | Tông Sư |
-| `meat_ho_cot` — **Thịt Hổ Cốt Quý** | Thịt Thú Quý / Tam Phẩm | `+320 HP`, `+180 TL`, `+45 Độ No`; `+48 KH` (`x0.30 NK`, `x0.25 HK`, `x0.20 CK`) | Mua: `9,500 Đ` / Không bán | Phàm Trần *(cũng làm nguyên liệu Bếp Lửa 5P)* |
-| `meat_huyen_giao` — **Thịt Huyền Giao Long** | Thịt Thú Quý / Tứ Phẩm | `+950 HP`, `+380 TL`, `+45 Độ No`; `+145 KH` (`x0.30 NK`, `x0.25 HK`, `x0.20 CK`) | Mua: `38,000 Đ` / Không bán | Minh Kình *(cũng làm nguyên liệu Bếp Lửa 6–8P)* |
-| `meat_ky_lan` — **Thịt Kỳ Lân Thượng Cổ** | Thịt Thú Quý / Lục Phẩm | `+2,600 HP`, `+820 TL`, `+45 Độ No`; `+420 KH` (`x0.30 NK`, `x0.25 HK`, `x0.20 CK`) | Mua: `140,000 Đ` / Không bán | Tông Sư *(cũng làm nguyên liệu Bếp Lửa 9P)* |
+| `pill_kim_sang` — **Kim Sang Dược** | Trị Thương / Nhất Phẩm | Hồi `+55 HP` | Mua: `320 Đ` / Bán: `160 Đ` | Phàm Trần *(Dùng x1/x10/Max)* |
+| `pill_hoi_luc` — **Hồi Lực Hoàn** | Hồi Thể Lực / Nhất Phẩm | Hồi `+60 TL` | Mua: `380 Đ` / Bán: `190 Đ` | Phàm Trần *(Dùng x1/x10/Max)* |
+| `pill_tieu_hoan_dan` — **Tiểu Hoàn Đan** | Trị Thương / Nhị Phẩm | Hồi `+240 HP`, `+140 TL` | Mua: `2,100 Đ` / Bán: `1,050 Đ` | Minh Kình *(Dùng x1/x10/Max)* |
+| `pill_dai_hoan_dan` — **Đại Hoàn Đan** | Trị Thương / Ngũ Phẩm | Hồi `+850 HP`, `+320 TL` | Mua: `12,500 Đ` / Bán: `6,250 Đ` | Tông Sư *(Dùng x1/x10/Max)* |
+| `pill_sinh_sinh_tao_hoa` — **Sinh Sinh Tạo Hóa Đan** | Trị Thương / Thất Phẩm | Hồi `+2,800 HP`, `+800 TL` | Mua: `68,000 Đ` / Bán: `34,000 Đ` | Hậu Thiên *(Dùng x1/x10/Max)* |
+| `pill_khi_huyet_so` — **Tráng Cốt Khí Huyết Đan** | Đan Tu Vi / Nhất Phẩm | `+12 Khí Huyết` (chỉ dùng khi đang ở Phàm Trần đã Khai Mạch) | Mua: `1,800 Đ` / Bán: `900 Đ` | Phàm Trần (cũng phát qua bổng lộc Võ Quán) |
+| `pill_long_huyet` — **Xích Huyết Ngưng Tủy Đan** | Đan Tu Vi / Nhị Phẩm | `+35 Khí Huyết`, `+60 HP` | Mua: `7,200 Đ` / Bán: `3,600 Đ` | Phàm Trần (nguyên liệu tiến hóa Bản Mệnh Bậc 2) |
+| `pill_pha_minh_dan` — **Trúc Cơ Phá Kình Đan** | Đan Tu Vi / Tam Phẩm | `+80 Khí Huyết`, `+100 HP`, `+80 TL` | Mua: `14,000 Đ` / Bán: `7,000 Đ` | Phàm Trần |
+| `pill_tu_kinh` — **Tụ Kình Đan** | Đan Tu Vi / Nhị Phẩm | `+10 Nội Kình` (chỉ dùng khi đang tích `Nội Kình`) | Mua: `6,500 Đ` / Bán: `3,250 Đ` | Minh Kình |
+| `pill_ngung_am_pha_canh` — **Ngưng Ám Phá Cảnh Đan** | Phá Cảnh / Tứ Phẩm | `+45 Nội Kình`, `+250 HP`, `+150 TL` | Mua: `22,000 Đ` / Bán: `11,000 Đ` | Ám Kình (hộ tâm Minh Kình Thập Tuyệt & Bản Mệnh Bậc 4) |
+| `pill_hoa_kinh` — **Ngọc Lộ Hóa Kình Đan** | Đan Tu Vi / Tứ Phẩm | `+45 Hóa Kình` | Mua: `35,000 Đ` / Bán: `17,500 Đ` | Tông Sư |
+| `pill_tong_su_pha_canh` — **Long Hổ Phá Cảnh Đan** | Phá Cảnh / Lục Phẩm | `+140 Hóa Kình`, `+600 HP`, `+250 TL` | Mua: `95,000 Đ` / Bán: `47,500 Đ` | Đại Tông Sư (hộ tâm Tông Sư Thập Tuyệt & Bản Mệnh Bậc 6) |
+| `pill_chan_khi` — **Cửu Chuyển Chân Khí Đan** | Đan Tu Vi / Thất Phẩm | `+120 Chân Khí`, `+800 HP`, `+300 TL` | Mua: `160,000 Đ` / Bán: `80,000 Đ` | Hậu Thiên |
+| `pill_thai_at_chan_khi` — **Thái Ất Quy Chân Đan** | Phá Cảnh / Cửu Phẩm | `+400 Chân Khí`, `+2,200 HP`, `+650 TL` | Mua: `420,000 Đ` / Bán: `210,000 Đ` | Tiên Thiên (hộ tâm Tiên Thiên Thập Tuyệt & Bản Mệnh Bậc 10) |
+| `pill_tay_tuy` — **Dịch Cân Tẩy Tủy Tán** | Tẩy Tủy / Nhị Phẩm | **`+1.5% statCap`** vĩnh viễn cả 5 chỉ số gốc (chặn theo trần) | Mua: `3,200 Đ` / Bán: `1,600 Đ` | Phàm Trần *(Dùng x1/x10/Max)* |
+| `pill_tay_tuy_kim` — **Tẩy Tủy Kim Đan** | Tẩy Tủy / Ngũ Phẩm | **`+3.0% statCap`** vĩnh viễn cả 5 chỉ số gốc; `+200 HP` *(hỗ trợ Bổ Nguyên Tái Tạo +30 KH bù)* | Mua: `18,000 Đ` / Bán: `9,000 Đ` | Ám Kình (hộ tâm Ám Kình Thập Tuyệt & Bản Mệnh Bậc 5) |
+| `pill_thien_dia_tay_tuy` — **Thiên Địa Tạo Hóa Tẩy Tủy Đan** | Tẩy Tủy / Lục Phẩm | **`+5.0% statCap`** vĩnh viễn cả 5 chỉ số gốc; `+600 HP`, `+250 TL` *(Bổ Nguyên Tái Tạo +60 KH bù)* | Mua: `75,000 Đ` / Bán: `37,500 Đ` | Đại Tông Sư (hộ tâm Đại Tông Sư Thập Tuyệt & Bản Mệnh Bậc 7) |
+| `pill_cuu_tieu_can_cot` — **Cửu Tiêu Căn Cốt Thần Đan** | Tẩy Tủy / Cửu Phẩm | **`+8.0% statCap`** vĩnh viễn cả 5 chỉ số gốc; `+1,500 HP`, `+500 TL` *(Bổ Nguyên Tái Tạo +120 KH bù)* | Mua: `240,000 Đ` / Bán: `120,000 Đ` | Hậu Thiên (hộ tâm Hậu Thiên Thập Tuyệt & Bản Mệnh Bậc 8–9) |
+| `pill_ngo_dao` — **Thanh Tâm Ngộ Võ Trà** | Ngộ Đạo / Tứ Phẩm | `+1,000 EXP` cho tất cả bí tịch đang treo & Bản Mệnh; `+40 TL` | Mua: `9,000 Đ` / Bán: `4,500 Đ` | Minh Kình (cần có bí tịch treo hoặc Bản Mệnh chưa Viên Mãn) |
+| `pill_hon_nguyen_ngo_dao` — **Hỗn Nguyên Ngộ Đạo Đan** | Ngộ Đạo / Bát Phẩm | `+5,000,000 EXP` cho bí tịch đang treo & Bản Mệnh; `+200 TL` | Mua: `85,000 Đ` / Bán: `42,500 Đ` | Tông Sư |
+| `meat_ho_cot` — **Thịt Hổ Cốt Quý** | Thịt Thú Quý / Tam Phẩm | `+320 HP`, `+180 TL`, `+45 Độ No`; `+48 KH` (`x0.30 NK`, `x0.25 HK`, `x0.20 CK`) | Mua: `9,500 Đ` / Bán: `4,750 Đ` | Phàm Trần *(cũng làm nguyên liệu Bếp Lửa 5P)* |
+| `meat_huyen_giao` — **Thịt Huyền Giao Long** | Thịt Thú Quý / Tứ Phẩm | `+950 HP`, `+380 TL`, `+45 Độ No`; `+145 KH` (`x0.30 NK`, `x0.25 HK`, `x0.20 CK`) | Mua: `38,000 Đ` / Bán: `19,000 Đ` | Minh Kình *(cũng làm nguyên liệu Bếp Lửa 6–8P)* |
+| `meat_ky_lan` — **Thịt Kỳ Lân Thượng Cổ** | Thịt Thú Quý / Lục Phẩm | `+2,600 HP`, `+820 TL`, `+45 Độ No`; `+420 KH` (`x0.30 NK`, `x0.25 HK`, `x0.20 CK`) | Mua: `140,000 Đ` / Bán: `70,000 Đ` | Tông Sư *(cũng làm nguyên liệu Bếp Lửa 9P)* |
 
 ---
 
@@ -804,43 +817,43 @@ Mỗi nghề gắn 1-1 với 1 chỉ số Căn Cốt (`PROFESSION_MAX_TIER = 7`,
 > *Quy đổi `qiBloodGain` khi dùng ở tầng cao:* Khí Huyết `x1.0` | Nội Kình `x0.10` | Hóa Kình `x0.06` | Chân Khí `x0.04`.  
 > *Tiện ích QoL (`Use x10 / Use Max`):* Hỗ trợ ăn nhanh `x1 / x10 / Tối Đa` trong túi đồ và tự ưu tiên món rẻ nhất trong `Auto-Sustain`.
 
-| ID / Tên | Phân loại | Hồi HP / TL / Độ No | Cộng Tu Vi (`qiBloodGain`) | Giá mua | Cảnh giới tối thiểu |
+| ID / Tên | Phân loại | Hồi HP / TL / Độ No | Cộng Tu Vi (`qiBloodGain`) | Giá mua / Giá bán | Cảnh giới tối thiểu |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `food_tea` — **Thanh Khê Lục Trà** | Tửu Quán | `+8 HP`, `+22 TL`, `+15 Độ No` | `0` | `40 Đ` | Phàm Trần |
-| `food_mantou` — **Bạch Ngọc Màn Thầu** | Tửu Quán | `+18 HP`, `+42 TL`, `+23.1 Độ No` | `0` | `95 Đ` | Phàm Trần |
-| `food_noodle` — **Dương Xuân Miến Phủ Thành** | Tửu Quán | `+45 HP`, `+75 TL`, `+41.25 Độ No` | `+2.0` | `220 Đ` | Phàm Trần |
-| `food_rice_wine` — **Thanh Khê Mễ Tửu** | Tửu Quán | `+60 HP`, `+95 TL`, `+52.25 Độ No` | `+5.0` | `420 Đ` | Phàm Trần |
-| `food_chicken` — **Kỷ Tử Tần Kê Thang** | Tửu Quán | `+120 HP`, `+140 TL`, `+77 Độ No` | `+10.0` | `640 Đ` | Minh Kình |
-| `food_boar_stew` — **Sơn Trư Khương Chưng Nhục** | Tửu Quán | `+175 HP`, `+170 TL`, `+93.5 Độ No` | `+14.0` | `980 Đ` | Minh Kình |
-| `food_tiger_wine` — **Hổ Cốt Tráng Kình Tửu** | Tửu Quán | `+210 HP`, `+200 TL`, `+100 Độ No` | `+18.0` | `1,450 Đ` | Minh Kình |
-| `food_deer` — **Lộc Nhung Dược Thiện Đỉnh** | Tửu Quán | `+450 HP`, `+320 TL`, `+100 Độ No` | `+28.0` | `2,250 Đ` | Ám Kình |
-| `food_snake_soup` — **Bạch Xà Linh Chi Thang** | Tửu Quán | `+540 HP`, `+360 TL`, `+100 Độ No` | `+34.0` | `3,150 Đ` | Ám Kình |
-| `food_orchid_wine` — **Túy Nguyệt Ngọc Lộ Tửu** | Tửu Quán | `+620 HP`, `+420 TL`, `+100 Độ No` | `+42.0` | `4,200 Đ` | Ám Kình |
-| `food_feast` — **Ngọc Lộ Tiên Yến** | Tửu Quán | `+1,100 HP`, `+560 TL`, `+100 Độ No` | `+70.0` | `8,200 Đ` | Tông Sư |
-| `food_sturgeon` — **Nhân Sâm Chưng Ngư Yến** | Tửu Quán | `+1,280 HP`, `+640 TL`, `+100 Độ No` | `+88.0` | `10,800 Đ` | Tông Sư |
-| `food_bamboo_wine` — **Trúc Diệp Thanh Bách Niên** | Tửu Quán | `+1,450 HP`, `+720 TL`, `+100 Độ No` | `+105.0` | `13,500 Đ` | Tông Sư |
-| `food_bear_paw` — **Bát Trân Linh Thảo Yến** | Tửu Quán | `+2,200 HP`, `+880 TL`, `+100 Độ No` | `+160.0` | `26,000 Đ` | Đại Tông Sư |
-| `food_phoenix_soup` — **Thượng Cổ Dược Thiện Thang** | Tửu Quán | `+2,650 HP`, `+960 TL`, `+100 Độ No` | `+195.0` | `35,000 Đ` | Đại Tông Sư |
-| `food_snow_wine` — **Thiên Sơn Băng Liên Tửu** | Tửu Quán | `+3,000 HP`, `+1,050 TL`, `+100 Độ No` | `+220.0` | `44,000 Đ` | Đại Tông Sư |
-| `food_dragon_broth` — **Long Tủy Ngọc Dịch Thang** | Tửu Quán | `+3,600 HP`, `+1,150 TL`, `+100 Độ No` | `+250.0` | `62,000 Đ` | Hậu Thiên |
-| `food_spirit_banquet` — **Hậu Thiên Linh Quả Yến** | Tửu Quán | `+4,200 HP`, `+1,280 TL`, `+100 Độ No` | `+310.0` | `82,000 Đ` | Hậu Thiên |
-| `food_amber_wine` — **Hổ Phách Chân Khí Tửu** | Tửu Quán | `+4,700 HP`, `+1,360 TL`, `+100 Độ No` | `+360.0` | `98,000 Đ` | Hậu Thiên |
-| `food_immortal_feast` — **Tiên Thiên Tạo Hóa Ngự Thiện** | Tửu Quán | `+5,400 HP`, `+1,440 TL`, `+100 Độ No` | `+390.0` | `120,000 Đ` | Tiên Thiên |
-| `food_immortal_wine` — **Cửu Tiêu Quỳnh Tương Tửu** | Tửu Quán | `+6,000 HP`, `+1,500 TL`, `+100 Độ No` | `+420.0` | `145,000 Đ` | Tiên Thiên |
+| `food_tea` — **Thanh Khê Lục Trà** | Tửu Quán | `+8 HP`, `+22 TL`, `+15 Độ No` | `0` | Mua: `40 Đ` / Bán: `20 Đ` | Phàm Trần |
+| `food_mantou` — **Bạch Ngọc Màn Thầu** | Tửu Quán | `+18 HP`, `+42 TL`, `+23.1 Độ No` | `0` | Mua: `95 Đ` / Bán: `47 Đ` | Phàm Trần |
+| `food_noodle` — **Dương Xuân Miến Phủ Thành** | Tửu Quán | `+45 HP`, `+75 TL`, `+41.25 Độ No` | `+2.0` | Mua: `220 Đ` / Bán: `110 Đ` | Phàm Trần |
+| `food_rice_wine` — **Thanh Khê Mễ Tửu** | Tửu Quán | `+60 HP`, `+95 TL`, `+52.25 Độ No` | `+5.0` | Mua: `420 Đ` / Bán: `210 Đ` | Phàm Trần |
+| `food_chicken` — **Kỷ Tử Tần Kê Thang** | Tửu Quán | `+120 HP`, `+140 TL`, `+77 Độ No` | `+10.0` | Mua: `640 Đ` / Bán: `320 Đ` | Minh Kình |
+| `food_boar_stew` — **Sơn Trư Khương Chưng Nhục** | Tửu Quán | `+175 HP`, `+170 TL`, `+93.5 Độ No` | `+14.0` | Mua: `980 Đ` / Bán: `490 Đ` | Minh Kình |
+| `food_tiger_wine` — **Hổ Cốt Tráng Kình Tửu** | Tửu Quán | `+210 HP`, `+200 TL`, `+100 Độ No` | `+18.0` | Mua: `1,450 Đ` / Bán: `725 Đ` | Minh Kình |
+| `food_deer` — **Lộc Nhung Dược Thiện Đỉnh** | Tửu Quán | `+450 HP`, `+320 TL`, `+100 Độ No` | `+28.0` | Mua: `2,250 Đ` / Bán: `1,125 Đ` | Ám Kình |
+| `food_snake_soup` — **Bạch Xà Linh Chi Thang** | Tửu Quán | `+540 HP`, `+360 TL`, `+100 Độ No` | `+34.0` | Mua: `3,150 Đ` / Bán: `1,575 Đ` | Ám Kình |
+| `food_orchid_wine` — **Túy Nguyệt Ngọc Lộ Tửu** | Tửu Quán | `+620 HP`, `+420 TL`, `+100 Độ No` | `+42.0` | Mua: `4,200 Đ` / Bán: `2,100 Đ` | Ám Kình |
+| `food_feast` — **Ngọc Lộ Tiên Yến** | Tửu Quán | `+1,100 HP`, `+560 TL`, `+100 Độ No` | `+70.0` | Mua: `8,200 Đ` / Bán: `4,100 Đ` | Tông Sư |
+| `food_sturgeon` — **Nhân Sâm Chưng Ngư Yến** | Tửu Quán | `+1,280 HP`, `+640 TL`, `+100 Độ No` | `+88.0` | Mua: `10,800 Đ` / Bán: `5,400 Đ` | Tông Sư |
+| `food_bamboo_wine` — **Trúc Diệp Thanh Bách Niên** | Tửu Quán | `+1,450 HP`, `+720 TL`, `+100 Độ No` | `+105.0` | Mua: `13,500 Đ` / Bán: `6,750 Đ` | Tông Sư |
+| `food_bear_paw` — **Bát Trân Linh Thảo Yến** | Tửu Quán | `+2,200 HP`, `+880 TL`, `+100 Độ No` | `+160.0` | Mua: `26,000 Đ` / Bán: `13,000 Đ` | Đại Tông Sư |
+| `food_phoenix_soup` — **Thượng Cổ Dược Thiện Thang** | Tửu Quán | `+2,650 HP`, `+960 TL`, `+100 Độ No` | `+195.0` | Mua: `35,000 Đ` / Bán: `17,500 Đ` | Đại Tông Sư |
+| `food_snow_wine` — **Thiên Sơn Băng Liên Tửu** | Tửu Quán | `+3,000 HP`, `+1,050 TL`, `+100 Độ No` | `+220.0` | Mua: `44,000 Đ` / Bán: `22,000 Đ` | Đại Tông Sư |
+| `food_dragon_broth` — **Long Tủy Ngọc Dịch Thang** | Tửu Quán | `+3,600 HP`, `+1,150 TL`, `+100 Độ No` | `+250.0` | Mua: `62,000 Đ` / Bán: `31,000 Đ` | Hậu Thiên |
+| `food_spirit_banquet` — **Hậu Thiên Linh Quả Yến** | Tửu Quán | `+4,200 HP`, `+1,280 TL`, `+100 Độ No` | `+310.0` | Mua: `82,000 Đ` / Bán: `41,000 Đ` | Hậu Thiên |
+| `food_amber_wine` — **Hổ Phách Chân Khí Tửu** | Tửu Quán | `+4,700 HP`, `+1,360 TL`, `+100 Độ No` | `+360.0` | Mua: `98,000 Đ` / Bán: `49,000 Đ` | Hậu Thiên |
+| `food_immortal_feast` — **Tiên Thiên Tạo Hóa Ngự Thiện** | Tửu Quán | `+5,400 HP`, `+1,440 TL`, `+100 Độ No` | `+390.0` | Mua: `120,000 Đ` / Bán: `60,000 Đ` | Tiên Thiên |
+| `food_immortal_wine` — **Cửu Tiêu Quỳnh Tương Tửu** | Tửu Quán | `+6,000 HP`, `+1,500 TL`, `+100 Độ No` | `+420.0` | Mua: `145,000 Đ` / Bán: `72,500 Đ` | Tiên Thiên |
 
 ---
 
 ### 3.8. Nguyên Liệu & Công Thức Bếp Lửa (`cookingIngredients` & `cookingRecipes`)
 
-> *Nâng cấp Bếp Lửa & Linh Điền:* Bổ sung **4 công thức cao cấp (Ngũ Phẩm -> Cửu Phẩm)** sử dụng trực tiếp nông sản thu hoạch từ Linh Điền (`Nhân Sâm`, `Linh Chi`, `Chu Quả`, `Tuyết Liên`, `Cửu Tiêu Linh Quả`) và Thịt Thú Quý, cho **Tu Vi trực tiếp** cùng **Buff `+15%..+50%` tốc độ tu luyện trong `300s`**.
+> *Nâng cấp Bếp Lửa & Linh Điền:* Bổ sung **4 công thức cao cấp (Ngũ Phẩm -> Cửu Phẩm)** sử dụng trực tiếp nông sản thu hoạch từ Linh Điền (`Nhân Sâm`, `Linh Chi`, `Chu Quả`, `Tuyết Liên`, `Cửu Tiêu Linh Quả`) và Thịt Thú Quý, cho **Tu Vi trực tiếp** cùng **Buff `+15%..+50%` tốc độ tu luyện trong `300s`**. Nguyên liệu bếp bán lại `50%` giá gốc (`floor(priceCopper * 0.5)`).
 
-| ID / Tên | Phân loại / Phẩm chất | Chỉ số cộng thêm / Tác dụng | Giá mua / Nguyên liệu nấu | Điều kiện sở hữu / Nâng cấp |
+| ID / Tên | Phân loại / Phẩm chất | Chỉ số cộng thêm / Tác dụng | Giá mua / Giá bán / Nguyên liệu nấu | Điều kiện sở hữu / Nâng cấp |
 | :--- | :--- | :--- | :--- | :--- |
-| `ing_lua_gao` — **Lúa Gạo Thơm** | Nguyên liệu / Nhất Phẩm | Nguyên liệu nấu bếp *(liên kết `crop_barley`)* | Mua: `25 Đ` / Không bán | Khởi đầu `4` cái • Mua tại Thương Thị |
-| `ing_rau_cu` — **Rau Củ Xanh** | Nguyên liệu / Nhất Phẩm | Nguyên liệu nấu bếp *(liên kết `crop_barley`)* | Mua: `20 Đ` / Không bán | Khởi đầu `3` cái • Mua tại Thương Thị |
-| `ing_thit_thu` — **Thịt Thú Rừng** | Nguyên liệu / Nhị Phẩm | Nguyên liệu nấu bếp | Mua: `85 Đ` / Không bán | Khởi đầu `1` cái • Mua tại Thương Thị |
-| `ing_linh_moc_nhi` — **Linh Mộc Nhĩ** | Nguyên liệu / Tam Phẩm | Nguyên liệu nấu bếp *(liên kết `crop_thanh_tam`)* | Mua: `240 Đ` / Không bán | Mua tại Thương Thị |
-| `ing_thit_linh_thu` — **Thịt Linh Thú** | Nguyên liệu / Tứ Phẩm | Nguyên liệu nấu bếp | Mua: `650 Đ` / Không bán | Mua tại Thương Thị |
+| `ing_lua_gao` — **Lúa Gạo Thơm** | Nguyên liệu / Nhất Phẩm | Nguyên liệu nấu bếp *(liên kết `crop_barley`)* | Mua: `25 Đ` / Bán: `12 Đ` | Khởi đầu `4` cái • Mua tại Thương Thị |
+| `ing_rau_cu` — **Rau Củ Xanh** | Nguyên liệu / Nhất Phẩm | Nguyên liệu nấu bếp *(liên kết `crop_barley`)* | Mua: `20 Đ` / Bán: `10 Đ` | Khởi đầu `3` cái • Mua tại Thương Thị |
+| `ing_thit_thu` — **Thịt Thú Rừng** | Nguyên liệu / Nhị Phẩm | Nguyên liệu nấu bếp | Mua: `85 Đ` / Bán: `42 Đ` | Khởi đầu `1` cái • Mua tại Thương Thị |
+| `ing_linh_moc_nhi` — **Linh Mộc Nhĩ** | Nguyên liệu / Tam Phẩm | Nguyên liệu nấu bếp *(liên kết `crop_thanh_tam`)* | Mua: `240 Đ` / Bán: `120 Đ` | Mua tại Thương Thị |
+| `ing_thit_linh_thu` — **Thịt Linh Thú** | Nguyên liệu / Tứ Phẩm | Nguyên liệu nấu bếp | Mua: `650 Đ` / Bán: `325 Đ` | Mua tại Thương Thị |
 | `recipe_com_thao_moc` — **Cơm Nắm Thảo Mộc** | Công thức / Nhất Phẩm | `+32 Độ No`, `+18 HP`, `+24 TL`, `+45 Tinh Chất` | `2x Gạo` + `1x Rau Củ` | Tiểu Viện Cấp `1` |
 | `recipe_chao_duong_huyet` — **Cháo Gạo Thịt Bồi Bổ** | Công thức / Nhị Phẩm | `+48 Độ No`, `+42 HP`, `+38 TL`, `+99 Tinh Chất` (`1 KH`) | `2x Gạo` + `1x Thịt Thú` | Tiểu Viện Cấp `1` |
 | `recipe_canh_rau_thit_linh` — **Canh Thảo Dược Hầm Thú** | Công thức / Tam Phẩm | `+65 Độ No`, `+95 HP`, `+60 TL`, `+198 Tinh Chất` (`2 KH`) | `2x Rau` + `1x Thịt` + `1x Mộc Nhĩ` | Tiểu Viện Cấp `2` |
@@ -871,10 +884,10 @@ Mỗi nghề gắn 1-1 với 1 chỉ số Căn Cốt (`PROFESSION_MAX_TIER = 7`,
 | `seed_sky_fruit` — **Hạt Cửu Tiêu Linh Quả** -> `Cửu Tiêu Linh Quả` | Hạt & Thảo dược / Cửu Phẩm | `130s` • Thu `2–4` • Ăn: `+340 HP, +140 TL, +45 Độ No, +300 KH, +1 TP & NT` *(nấu 9P)* | Mua: `52,000 Đ` / Bán hạt `26,000 Đ`, Nông sản `140,000 Đ` | Đất Cấp `9+` |
 | `seed_tu_kim_lien` — **Hạt Tử Kim Đạo Liên** -> `Tử Kim Đạo Liên` | Hạt & Thảo dược / Thập Tuyệt | `170s` • Thu `2–4` • Ăn: Hồi đầy HP/TL/Độ No, `+520 KH, +2 cả 5 chỉ số` *(Bổ Nguyên +150 KH)* | Mua: `150,000 Đ` / Bán hạt `75,000 Đ`, Nông sản `420,000 Đ` | Đất Cấp `10` |
 | `seed_tien_thao_tu_tien` — **Hạt Tiên Thảo Tu Tiên** -> `Tiên Thảo Tu Tiên` | Tiên Thảo / Thập Tuyệt | `180s` • Thu `2–4` • Ăn: Hồi đầy HP/TL/Độ No, `+1,500 KH, +5 cả 5 chỉ số` *(Bổ Nguyên +300 KH)* | Mua: `850,000 Đ` / Bán hạt `425,000 Đ`, Nông sản `2,400,000 Đ` | **Chỉ trồng trên Đại Linh Nhãn** (sau Cửu Điền Quy Nhất) |
-| `fert_tro_thao_moc` — **Phân Tro Thảo Mộc** | Phân Bón / Nhất Phẩm | `+30%` tốc độ, `+1` sản lượng trong `120s` | Mua: `90 Đ` / Không bán | Phàm Trần |
-| `fert_linh_dam_tu_nhien` — **Phân Linh Đạm Tự Nhiên** | Phân Bón / Tam Phẩm | `+55%` tốc độ, `+2` sản lượng trong `240s` | Mua: `450 Đ` / Không bán | Minh Kình |
-| `fert_linh_nhuong_cao_cap` — **Linh Nhưỡng Tinh Hoa** | Phân Bón / Ngũ Phẩm | `+85%` tốc độ, `+3` sản lượng trong `360s` | Mua: `2,400 Đ` / Không bán | Tông Sư |
-| `fert_tien_thien_linh_dich` — **Tiên Thiên Linh Tuyền Dịch** | Phân Bón / Bát Phẩm | `+130%` tốc độ, `+5` sản lượng trong `600s` | Mua: `15,000 Đ` / Không bán | Hậu Thiên |
+| `fert_tro_thao_moc` — **Phân Tro Thảo Mộc** | Phân Bón / Nhất Phẩm | `+30%` tốc độ, `+1` sản lượng trong `120s` | Mua: `90 Đ` / Bán: `45 Đ` | Phàm Trần |
+| `fert_linh_dam_tu_nhien` — **Phân Linh Đạm Tự Nhiên** | Phân Bón / Tam Phẩm | `+55%` tốc độ, `+2` sản lượng trong `240s` | Mua: `450 Đ` / Bán: `225 Đ` | Minh Kình |
+| `fert_linh_nhuong_cao_cap` — **Linh Nhưỡng Tinh Hoa** | Phân Bón / Ngũ Phẩm | `+85%` tốc độ, `+3` sản lượng trong `360s` | Mua: `2,400 Đ` / Bán: `1,200 Đ` | Tông Sư |
+| `fert_tien_thien_linh_dich` — **Tiên Thiên Linh Tuyền Dịch** | Phân Bón / Bát Phẩm | `+130%` tốc độ, `+5` sản lượng trong `600s` | Mua: `15,000 Đ` / Bán: `7,500 Đ` | Hậu Thiên |
 
 ---
 
@@ -911,13 +924,13 @@ Mỗi nghề gắn 1-1 với 1 chỉ số Căn Cốt (`PROFESSION_MAX_TIER = 7`,
   2. **Cập nhật Lịch, Buff & Sinh Tồn (`Auto-Sustain`):**
      - Cộng `dt / 24.0` vào `inGameElapsedDays`; giảm `cookingSpeedBuffRemainingSec` theo `dt` (đặt `cookingSpeedBuffPct = 0.0` khi hết giờ).
      - Tính `advanceSatietyAndStarvation` (tụt Độ No theo mức mới, trừ HP nếu `satiety == 0`).
-     - Nếu `autoSustainEnabled == true` và `satiety < 30.0`: tự động dùng vật phẩm hồi Độ No rẻ nhất hiện có trong túi (`foods` / `crops` / `consumables`).
+     - Nếu `autoSustainEnabled == true` và `satiety < 30.0`: tự động gọi `GameFormulas.tryAutoEatCheapestFood(...)` dùng vật phẩm hồi Độ No rẻ nhất hiện có trong túi (`foods` / `crops` non-immortal / `consumables` không phải đan tẩy tủy).
      - Cộng `effHpRegen * dt` và `effStamRegen * dt`. Nếu đang `RESTING_ON_BED` vì `suspendedActivityForRest != null` và `stamina >= 90.0` (và `hp >= maxHp * 0.8` nếu là Lịch Luyện): tự động quay lại tác vụ trước đó.
   3. **Kỳ Võ Quán (`90s/lần`):**
      - Nếu `majorRealm >= HAU_THIEN`: phát bổng lộc `Giáo Đầu` / `Khách Khanh` mỗi `90s` và đại lễ năm mỗi `360 ngày game`.
      - Nếu `sectRank in 7..9`: phát bổng lộc & đan dược mỗi `90s`.
      - Nếu `sectRank in 1..6`: khấu trừ học phí; nếu thiếu tiền sẽ tăng `tuitionDebtMonths` (quá `3` tháng khi Online bị trục xuất về Chưa Nhập Môn).
-  4. **Hành Công Bồ Đoàn (`9.0s/Chu Thiên`):** Cộng `dt * effectiveCultivationSpeedMultiplier`. Đủ `9.0s` kiểm tra đủ `cycleStaminaCost`: nếu đủ thì trừ Thể Lực, cộng Tinh Chất/Tu Vi và phát `FloatingGain`; nếu không đủ Thể Lực và bật `Auto-Sustain`, tự chuyển sang `RESTING_ON_BED` và đặt `suspendedActivityForRest = MEDITATING_ON_MAT`.
+  4. **Hành Công Bồ Đoàn (`chuThienDurationSec = 9.0s -> 4.5s/Chu Thiên`):** Cộng `dt * effectiveCultivationSpeedMultiplier`. Đủ `chuThienDurationSec` kiểm tra đủ `cycleStaminaCost`: nếu đủ thì trừ Thể Lực, cộng Tinh Chất/Tu Vi và phát `FloatingGain`; nếu không đủ Thể Lực và bật `Auto-Sustain`, tự chuyển sang `RESTING_ON_BED` và đặt `suspendedActivityForRest = "MAT"`.
   5. **Linh Điền:** Giảm `waterRemainingSec` & `fertilizerRemainingSec` theo `dt`; tăng `elapsedSeconds` của ô đang trồng theo `dt * effectivePlotSpeedMultiplier`.
   6. **Nghề Làm Thuê (`isAutoRepeatJob`) & Khảo Hạch Võ Quán (`isAutoRepeatExam`):**
      - Tiến triển theo `dt * effectiveRecoveryMultiplier`. Đủ thời lượng thì trả thưởng, tăng chỉ số, kiểm tra thăng cấp / tiến hóa bậc nghề hoặc tăng Cống Hiến & thăng bậc Võ Quán.
@@ -925,41 +938,42 @@ Mỗi nghề gắn 1-1 với 1 chỉ số Căn Cốt (`PROFESSION_MAX_TIER = 7`,
      - Nếu bật `isAutoRepeatExam = true`: tự nhận lại Khảo Hạch `10s` nếu đủ `9 Bạc` và chưa đạt Cấp 10 `Quán Chủ`; nếu thiếu Thể Lực & bật `Auto-Sustain`, tự chuyển sang Giường Nghỉ.
   7. **Lịch Luyện & Thí Luyện (`isAutoExpedition`, `15.0s/trận`):**
      - Tiến triển theo `dt * effectiveRecoveryMultiplier`. Hoàn tất trận tính kết quả chiến đấu (Mục 2.10), cộng vật phẩm rơi & Danh Vọng. Nếu HP `< 35%` tự dùng thuốc trị thương; nếu thiếu TL hoặc HP quá thấp mà hết thuốc -> chuyển về Giường Nghỉ (tự quay lại khi TL `>= 90%` & HP `>= 80%`).
-  8. **Đài Tự Động Treo:** Tính `effectivePedestalSec` (chịu ảnh hưởng Độ No), trừ `pedestalFundCopper` tương ứng số ô đang treo, cộng EXP thuần thục. Tự động tháo bí tịch khi chạm `100 Tỷ EXP` (Viên Mãn).
+  8. **Đài Tự Động Treo:** Tính `effectivePedestalSec` (chịu ảnh hưởng Độ No), trừ `pedestalFundCopper` tương ứng số ô đang treo, cộng EXP thuần thục. Tự động tháo từng bí tịch khi chạm `40,000,000 EXP` (Viên Mãn) và hoàn `50%` quỹ dư nếu dừng hết quỹ.
   9. **Sản Nghiệp:** Cộng `passiveIncomePerSecCopper * dt` vào `pendingBusinessCopper`.
+- **Đồng bộ Nền -> Nổi (`MainActivity.onStart()` -> `catchUpOnResume()`):**
+  - Khi đưa app xuống nền (`onStop()`), lưu thời điểm `lastForegroundActiveEpochMs` và `triggerAutoSave()`.
+  - Khi người chơi quay lại app (`onStart()`), `GameViewModel.catchUpOnResume()` đo thời gian trôi qua giữa `lastForegroundActiveEpochMs` và hiện tại (`>= 2.0s`), áp dụng `applyOfflineCatchupWithReport` và hiển thị Toast tổng hợp nếu `>= 15.0s` (tránh tình trạng vòng lặp `dt` kẹp trần `1.0s` làm mất tiến độ chạy nền).
 
 ---
 
-### 4.2. Cơ Chế Tính Thưởng Treo Máy / Ngoại Tuyến (`GameRepository.applyOfflineCatchup`)
-Kích hoạt tự động khi mở app và đọc slot `"autosave"` nếu thời gian trôi qua `rawElapsedSec >= 2.0s` (hiện Toast thông báo nếu `>= 15.0s`):
+### 4.2. Cơ Chế Tính Thưởng Treo Máy / Ngoại Tuyến (`GameRepository.applyOfflineCatchupWithReport`)
+Kích hoạt tự động cả khi **mở app (Cold Boot)** và **quay lại từ nền (`MainActivity.onStart() -> catchUpOnResume()`)** nếu `rawElapsedSec >= 2.0s`, đồng thời trả về `OfflineCatchupReport` để hiện Toast tổng hợp chi tiết nếu `>= 15.0s`:
 - **Trần thời gian treo máy & An toàn Thọ Nguyên:**
   - `effectiveSec = rawElapsedSec.coerceIn(0.0, MAX_OFFLINE_CATCHUP_SEC)` (`MAX_OFFLINE_CATCHUP_SEC = 604,800.0 giây` = **7 ngày thực tế**).
   - **Không Tọa Hóa khi Offline:** Tuổi thọ trôi với tốc độ **`15%`**: `offlineAgeDays = (effectiveSec / 24.0) * 0.15`, và **khóa tối đa tại `max(parsed.inGameElapsedDays, maxLifespanElapsedDays - 360.0)`** (giữ lại ít nhất **`1.0 năm`** trước ngưỡng Tọa Hóa; không đặt `isDeceased = true` trong offline catchup).
-- **Xóa phạt đói `0.01x` & khóa Độ No `>= 1.0` khi Offline:**
-  - Khóa `newSatiety = max(1.0, parsed.satiety - totalDecay)` (không cho tụt về `0.0`, không trừ HP đói, không reset/tăng `starvingDays`).
-  - `effectiveEfficiencySec`: khoảng thời gian ở `> 85%` tính **`1.0x`**, toàn bộ thời gian còn lại (ở `[1.0%, 85%]`) tính **`0.75x`** — **không còn khoảng `0.01x`**.
+- **Offline Auto-Eat (`Auto-Sustain`), Xóa phạt `0.01x` & khóa Độ No `>= 1.0`:**
+  - Nếu `autoSustainEnabled == true`: mô phỏng từng bước giảm Độ No tới ngưỡng `< 30.0`, tự động gọi `tryAutoEatCheapestFood` tiêu thụ vật phẩm hồi Độ No rẻ nhất trong túi (đếm vào `autoAteCount`), giúp duy trì trạng thái no `>= 85%` lâu hơn và tích phân chính xác thời gian `1.0x` (`timeAbove85`) so với `0.75x`.
+  - Khóa `newSatiety = max(1.0, newSatiety)` (không cho tụt về `0.0`, không trừ HP đói, không tăng `starvingDays`). Toàn bộ thời gian ở `[1.0%, 85%)` chỉ tính **`0.75x`** — **không còn khoảng `0.01x`**.
 - **Quy trình bù tiến độ khi ngoại tuyến:**
-  1. **Hồi HP & Thể Lực:** Cộng `regen * bedRestMult * effectiveEfficiencySec` (nếu đang nằm Giường hoặc có Auto-Sustain).
-  2. **Đài Tự Động Treo:** Gọi `advancePedestal(state, effectiveEfficiencySec, totalStats)` để tiêu quỹ Đài và cộng EXP.
-  3. **Bồ Đoàn Hành Công — Chu Kỳ Luân Phiên (Tu Luyện <-> Nghỉ Ngơi):**
-     - Khi đang ở Bồ Đoàn (hoặc đang nghỉ hồi để chờ quay lại Bồ Đoàn với `Auto-Sustain`):
-     ```text
-     singleCycleSec = (CHU_THIEN_DURATION_SEC / speedMult)
-     bedStamRate = computed.staminaRegenPerSec * bedRestStaminaMultiplier(estateLevel) * 0.75
-     closedLoopCycleSec = singleCycleSec + (cycleStaminaCost / max(0.01, bedStamRate))
-     ```
-     - Tính phần Chu Thiên dùng Thể Lực có sẵn ban đầu cộng với số chu kỳ luân phiên `floor(remEfficiencySec / closedLoopCycleSec)`, giúp nhân vật tu luyện xuyên suốt thời gian treo máy thay vì dừng sau khi cạn 100 Thể Lực ban đầu.
+  1. **Hồi HP & Thể Lực (không cộng trùng):** Chỉ cộng hồi phục nhàn rỗi cho HP khi **không** chạy Lịch Luyện Offline, và chỉ cộng hồi phục Thể Lực nhàn rỗi khi **không** tự quản Thể Lực bởi Bồ Đoàn / Làm Thuê / Khảo Hạch / Lịch Luyện (`managesOwnStamina`).
+  2. **Đài Tự Động Treo Multi-Slot (`advancePedestal` theo từng mốc sự kiện):**
+     - Khi treo `2–3` bí tịch cùng lúc, thuật toán chia bước tới thời điểm bí tịch gần `40,000,000 EXP` nhất (`earliestCompletionSec`), tự động tháo môn đã Viên Mãn ngay giữa chừng và tính tiếp phần thời gian + quỹ còn lại cho các môn chưa Viên Mãn (tiết kiệm chi phí Đồng/s cho các ô đã tháo). Khi hết quỹ giữa chừng (`< 1s`), hoàn **`50%`** phần quỹ dư vào `totalCopper`.
+  3. **Bồ Đoàn Hành Công — Toán Học `O(1)` Không Giới Hạn 200 Vòng:**
+     - Tính chính xác cả khi **tắt** lẫn **bật Auto-Sustain**, hoàn thành chu kỳ đang dở `cycleElapsed`, rồi tính số Chu Thiên theo công thức toán học `O(1)`:
+       - Nếu hồi Thể Lực đủ bù chi phí (`netCycleCost <= 0.0`): chạy liên tục vô hạn không cần nghỉ theo `floor(remTime / matCycleSec)`.
+       - Nếu hao hụt ròng (`netCycleCost > 0.0`): tính số vòng liên hoàn từ Thể Lực hiện có, rồi nếu bật `Auto-Sustain` tiếp tục chạy theo chu kỳ luân phiên kín `closedPeriod = matCycleSec + (netCycleCost / bedStamPerSec)` (tới trọn 7 ngày).
   4. **Linh Điền (Tích phân giao nhau):** Với từng ô đang trồng, tách `effectiveSec` thành 3 khoảng thời gian: *(có cả Nước & Phân)* -> *(chỉ còn Nước hoặc chỉ còn Phân)* -> *(hết cả hai)* để cộng chính xác `elapsedSeconds`.
   5. **Sản Nghiệp:** Cộng `(passiveIncomePerMinCopper / 60.0) * effectiveSec` vào `pendingBusinessCopper`.
   6. **Đồng bộ Thu Học Phí & Phát Bổng Lộc Võ Quán (`90s/kỳ`):**
      - **Giáo Đầu / Khách Khanh (Hậu Thiên+) & Đệ tử Bậc `7..9`:** Tính đủ số chu kỳ `90s` (và số năm `360 ngày game` cho Hậu Thiên+) đã trôi qua để cộng thẳng tiền và đan dược/thịt quý vào túi.
      - **Đệ tử Bậc `1..6`:** Tính đủ số chu kỳ `90s` đã qua; mỗi kỳ nếu đủ tiền sẽ trừ học phí và phát phúc lợi đan dược; **nếu hết tiền sẽ tự động dừng thu phí, ghi nhận nợ tối đa `2 kỳ` (`tuitionDebtMonths <= 2`) và tuyệt đối không tự động trục xuất khi đang offline**.
-  7. **Nghề Làm Thuê Tự Động Lặp (`isAutoRepeatJob`) & Khảo Hạch khi Offline:**
-     - Nếu `isAutoRepeatJob = true` (hoặc `autoJobId != null`), tính số lượt hoàn thành theo chu kỳ luân phiên khép kín:
-       `closedLoopJobSec = job.durationSeconds + (job.staminaCost / max(0.01, bedStamRate))`
-       để hoàn tất nhiều lượt, cộng dồn tiền công, Căn Cốt và EXP nghề; **tự động dừng ngay khi đạt Cấp 10 của Bậc hiện tại mà chưa đủ Cảnh giới để tiến hóa Bậc tiếp theo** (hoặc tiếp tục nếu đủ điều kiện tiến hóa).
-     - Nếu chỉ chạy dở 1 lượt (không bật Auto-Repeat) hoặc đang chạy dở Khảo Hạch Võ Quán: cộng `effectiveEfficiencySec` để hoàn tất lượt đang dở.
-  8. **Buff Bếp Lửa (`cookingSpeedBuffRemainingSec`):** Giảm dần theo `effectiveSec` (tối thiểu `0.0`).
+  7. **Nghề Làm Thuê Tự Động Lặp (`isAutoRepeatJob`) & Tự Động Ăn Giữa Giờ:**
+     - Chạy vòng lặp kín `(Làm Thuê <-> Giường Nghỉ)` theo số lượng lớn (`guard = 150,000`), tự kích hoạt `tryAutoEatCheapestFood` nếu Độ No `< 30.0` khi bật Auto-Sustain; **tự động dừng ngay khi đạt Cấp 10 của Bậc hiện tại mà chưa đủ Cảnh giới để tiến hóa Bậc tiếp theo**.
+  8. **Khảo Hạch Võ Quán Tự Động Lặp (`isAutoRepeatExam`):**
+     - Mô phỏng hoàn chỉnh vòng lặp Khảo Hạch (`10s`, tốn `9 Bạc` + `30 TL`, `+10 Cống Hiến`) kết hợp Giường Nghỉ khi bật Auto-Sustain, tự động thăng bậc `1..10`, sáp nhập `Thanh Vân Võ Quán` (`biz_vo_quan`) khi đạt **Quán Chủ**, và dừng sạch khi hết Bạc hoặc đạt Cấp 10.
+  9. **Lịch Luyện & Thí Luyện Offline (`applyOfflineExpedition`, trần `100,000` trận):**
+     - Chạy vòng lặp chiến đấu `15s/trận` + tự uống thuốc trị thương (`HP < 35%`) + tự lui về Giường Nghỉ (`HP <= 15%` hoặc thiếu Thể Lực -> hồi đủ `80% HP & 90% TL` rồi quay lại), sử dụng `hpBeforeRegen` & `stamBeforeRegen` và giới hạn `100,000` bước (đủ bao phủ trọn **7 ngày** treo máy ở `15s/trận` = `40,320` trận).
+  10. **Buff Bếp Lửa (`cookingSpeedBuffRemainingSec`):** Tính bình quân gia quyền hiệu suất buff trong khoảng `effectiveSec` và giảm dần về tối thiểu `0.0`.
 
 ---
 
@@ -970,5 +984,5 @@ Kích hoạt tự động khi mở app và đọc slot `"autosave"` nếu thời
   - 2 Slot chính: `"autosave"` (tự động) và `"manual_1"` (lưu thủ công), kèm tính năng Xuất / Nhập trực tiếp chuỗi JSON (`exportSaveJson` / `importSaveJson`).
 - **Tần suất tự động lưu (`autosave`):**
   - Mỗi **`15.0 giây`** tích lũy trong `startGameLoop()`.
-  - Ngay lập tức sau các sự kiện quan trọng (đột phá, nâng cấp, đổi giao diện, mua/bán, dùng vật phẩm hàng loạt, thao tác debug...).
-  - Khi ứng dụng đi vào nền hoặc đóng (`MainActivity.onStop()` -> `gameViewModel.triggerAutoSave()`).
+  - Ngay lập tức sau các sự kiện quan trọng (đột phá, nâng cấp, đổi giao diện, mua/bán, phân giải, dùng vật phẩm hàng loạt, thao tác debug...).
+  - Khi ứng dụng đi vào nền hoặc đóng (`MainActivity.onStop()` -> `gameViewModel.onAppBackgrounded()`), và tự động bù tiến độ ngay khi quay lại (`MainActivity.onStart()` -> `gameViewModel.catchUpOnResume()`).

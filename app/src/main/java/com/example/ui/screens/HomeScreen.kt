@@ -141,7 +141,7 @@ fun HomeScreen(
     var showKitchenDialog by remember { mutableStateOf(false) }
     val resType = state.activeResourceType
     val isLocked = resType == RealmResourceType.LOCKED
-    val cycleProgress = (state.cycleElapsedSec / GameCatalog.CHU_THIEN_DURATION_SEC)
+    val cycleProgress = (state.cycleElapsedSec / stats.chuThienDurationSec)
         .toFloat()
         .coerceIn(0f, 1f)
     val preview = GameFormulas.breakthroughPreview(state)

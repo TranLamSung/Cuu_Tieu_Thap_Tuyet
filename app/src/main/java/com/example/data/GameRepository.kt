@@ -14,6 +14,19 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
+data class OfflineCatchupReport(
+    val state: GameState,
+    val elapsedSeconds: Double,
+    val autoAteCount: Int = 0,
+    val cultGain: Double = 0.0,
+    val jobCopper: Long = 0L,
+    val bizCopper: Double = 0.0,
+    val pedestalXp: Double = 0.0,
+    val masteredNames: List<String> = emptyList(),
+    val examsCompleted: Int = 0,
+    val battlesWon: Int = 0
+)
+
 class GameRepository(private val dao: GameSaveDao) {
 
     companion object {
@@ -22,27 +35,38 @@ class GameRepository(private val dao: GameSaveDao) {
         const val MAX_OFFLINE_CATCHUP_SEC = 3600.0 * 24.0 * 7.0 // tối đa 7 ngày ngoại tuyến
 
         fun applyOfflineCatchup(parsed: GameState, nowEpochMs: Long): Pair<GameState, Double> {
+            val report = applyOfflineCatchupWithReport(parsed, nowEpochMs)
+            return report.state to report.elapsedSeconds
+        }
+
+        fun applyOfflineCatchupWithReport(parsed: GameState, nowEpochMs: Long): OfflineCatchupReport {
             if (parsed.isDeceased || GameFormulas.hasExhaustedLifespan(parsed)) {
-                return parsed.copy(
-                    isDeceased = true,
-                    isCultivating = false,
-                    courtyardActivity = CourtyardActivity.IDLE,
-                    autoCultivate = false,
-                    activeJob = null,
-                    autoJobId = null,
-                    sectExamElapsedSec = null,
-                    suspendedActivityForRest = null,
-                    activeExpedition = null,
-                    isAutoExpedition = false,
-                    lastUpdatedEpochMs = nowEpochMs
-                ) to 0.0
+                return OfflineCatchupReport(
+                    state = parsed.copy(
+                        isDeceased = true,
+                        isCultivating = false,
+                        courtyardActivity = CourtyardActivity.IDLE,
+                        autoCultivate = false,
+                        activeJob = null,
+                        autoJobId = null,
+                        sectExamElapsedSec = null,
+                        suspendedActivityForRest = null,
+                        activeExpedition = null,
+                        isAutoExpedition = false,
+                        lastUpdatedEpochMs = nowEpochMs
+                    ),
+                    elapsedSeconds = 0.0
+                )
             }
 
             val rawElapsedSec = ((nowEpochMs - parsed.lastUpdatedEpochMs) / 1000.0)
                 .coerceIn(0.0, MAX_OFFLINE_CATCHUP_SEC)
 
             if (rawElapsedSec < 2.0) {
-                return parsed.copy(lastUpdatedEpochMs = nowEpochMs) to 0.0
+                return OfflineCatchupReport(
+                    state = parsed.copy(lastUpdatedEpochMs = nowEpochMs),
+                    elapsedSeconds = 0.0
+                )
             }
 
             // 0. Tuổi thọ offline chỉ trôi 15% tốc độ & khóa dừng trước ngưỡng Tọa Hóa tối thiểu 1.0 năm
@@ -52,38 +76,118 @@ class GameRepository(private val dao: GameSaveDao) {
             val safeOfflineCapDays = maxOf(parsed.inGameElapsedDays, maxDays - GameCatalog.OFFLINE_MIN_LIFESPAN_BUFFER_DAYS)
             val nextElapsedDays = min(safeOfflineCapDays, parsed.inGameElapsedDays + rawOfflineAgeDays)
             val daysDelta = (nextElapsedDays - parsed.inGameElapsedDays).coerceAtLeast(0.0)
-            val reachedLifespanCap = false
 
             val computed = GameFormulas.computeStats(parsed)
 
-            // 1. Tiêu hao Độ No offline: khóa sàn tối thiểu 1.0, bỏ phạt đói 0.01x và không trừ HP khi offline
+            // 1. Tiêu hao Độ No + Tự động ăn uống (Auto-Sustain) khi offline:
+            //    Khóa sàn tối thiểu 1.0, bỏ phạt đói 0.01x và không trừ HP khi offline
+            var nextFoods = parsed.foods
+            var nextCrops = parsed.crops
+            var nextConsumables = parsed.consumables.toMutableMap()
+            var newHp = parsed.hp
+            var newStam = parsed.stamina
+            var newSatiety = parsed.satiety
+            var cultProgress = parsed.cultivationProgress
+            var compressedPeak = parsed.compressedQiBloodPeak
+            var autoAteCount = 0
+
             val decayPerDay = GameFormulas.satietyDecayPerGameDay(parsed.majorRealm) * computed.satietyDecayMultiplier
             val decayPerSec = decayPerDay / GameCatalog.REAL_SECONDS_PER_GAME_DAY
-            val effectiveEfficiencySec = if (decayPerSec <= 0.0) {
-                if (parsed.satiety < GameCatalog.SATIETY_SLOW_THRESHOLD) {
-                    effectiveSec * GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
-                } else {
-                    effectiveSec
+            var timeAbove85 = 0.0
+
+            if (decayPerSec <= 0.0) {
+                if (parsed.autoSustainEnabled && newSatiety < GameCatalog.AUTO_SUSTAIN_SATIETY_THRESHOLD) {
+                    val eat = GameFormulas.tryAutoEatCheapestFood(
+                        foods = nextFoods,
+                        crops = nextCrops,
+                        consumables = nextConsumables,
+                        hp = newHp,
+                        maxHp = computed.maxHp,
+                        stamina = newStam,
+                        maxStamina = computed.maxStamina,
+                        satiety = newSatiety,
+                        maxSatiety = computed.maxSatiety,
+                        cultivationProgress = cultProgress,
+                        compressedQiBloodPeak = compressedPeak,
+                        isQiBloodUnlocked = parsed.isQiBloodUnlocked,
+                        activeResourceType = parsed.activeResourceType
+                    )
+                    if (eat.consumed) {
+                        autoAteCount++
+                        nextFoods = eat.nextFoods
+                        nextCrops = eat.nextCrops
+                        nextConsumables = eat.nextConsumables.toMutableMap()
+                        newHp = eat.nextHp
+                        newStam = eat.nextStamina
+                        newSatiety = eat.nextSatiety
+                        cultProgress = eat.nextCultivationProgress
+                        compressedPeak = eat.nextCompressedPeak
+                    }
+                }
+                newSatiety = maxOf(1.0, newSatiety)
+                if (newSatiety >= GameCatalog.SATIETY_SLOW_THRESHOLD) {
+                    timeAbove85 = effectiveSec
                 }
             } else {
-                val timeAbove85 = min(
-                    effectiveSec,
-                    maxOf(0.0, parsed.satiety - GameCatalog.SATIETY_SLOW_THRESHOLD) / decayPerSec
-                )
-                val remTime = (effectiveSec - timeAbove85).coerceAtLeast(0.0)
-                timeAbove85 + remTime * GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
+                var remSatSec = effectiveSec
+                var eatGuard = 0
+                while (remSatSec > 1e-9 && eatGuard < 5_000) {
+                    eatGuard++
+                    if (parsed.autoSustainEnabled && newSatiety < GameCatalog.AUTO_SUSTAIN_SATIETY_THRESHOLD) {
+                        val eat = GameFormulas.tryAutoEatCheapestFood(
+                            foods = nextFoods,
+                            crops = nextCrops,
+                            consumables = nextConsumables,
+                            hp = newHp,
+                            maxHp = computed.maxHp,
+                            stamina = newStam,
+                            maxStamina = computed.maxStamina,
+                            satiety = newSatiety,
+                            maxSatiety = computed.maxSatiety,
+                            cultivationProgress = cultProgress,
+                            compressedQiBloodPeak = compressedPeak,
+                            isQiBloodUnlocked = parsed.isQiBloodUnlocked,
+                            activeResourceType = parsed.activeResourceType
+                        )
+                        if (eat.consumed) {
+                            autoAteCount++
+                            nextFoods = eat.nextFoods
+                            nextCrops = eat.nextCrops
+                            nextConsumables = eat.nextConsumables.toMutableMap()
+                            newHp = eat.nextHp
+                            newStam = eat.nextStamina
+                            newSatiety = eat.nextSatiety
+                            cultProgress = eat.nextCultivationProgress
+                            compressedPeak = eat.nextCompressedPeak
+                            continue
+                        }
+                    }
+
+                    val nextStopSat = if (parsed.autoSustainEnabled && newSatiety > GameCatalog.AUTO_SUSTAIN_SATIETY_THRESHOLD) {
+                        GameCatalog.AUTO_SUSTAIN_SATIETY_THRESHOLD - 0.001
+                    } else {
+                        0.0
+                    }
+                    val secUntilStop = ((newSatiety - nextStopSat) / decayPerSec).coerceAtLeast(0.0)
+                    val stepSec = min(remSatSec, secUntilStop)
+                    if (stepSec <= 1e-9) {
+                        newSatiety = maxOf(1.0, newSatiety - decayPerSec * remSatSec)
+                        remSatSec = 0.0
+                        break
+                    }
+                    if (newSatiety > GameCatalog.SATIETY_SLOW_THRESHOLD) {
+                        timeAbove85 += min(stepSec, (newSatiety - GameCatalog.SATIETY_SLOW_THRESHOLD) / decayPerSec)
+                    }
+                    newSatiety = maxOf(1.0, newSatiety - decayPerSec * stepSec)
+                    remSatSec -= stepSec
+                }
+                if (remSatSec > 0.0) {
+                    newSatiety = maxOf(1.0, newSatiety - decayPerSec * remSatSec)
+                }
             }
 
-            val satietyTick = GameFormulas.advanceSatietyAndStarvation(
-                satiety = parsed.satiety,
-                hp = parsed.hp,
-                starvingDays = parsed.starvingDays,
-                starvingElapsedSec = parsed.starvingElapsedSec,
-                elapsedSec = effectiveSec,
-                satietyDecayMultiplier = computed.satietyDecayMultiplier,
-                majorRealm = parsed.majorRealm
-            )
-            var newSatiety = maxOf(1.0, satietyTick.nextSatiety)
+            val remLowSatSec = (effectiveSec - timeAbove85).coerceAtLeast(0.0)
+            val effectiveEfficiencySec = timeAbove85 + remLowSatSec * GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
 
             // Cooking speed buff weighted average & decay across offline duration
             val activeCookPct = if (parsed.cookingSpeedBuffRemainingSec > 0.0) parsed.cookingSpeedBuffPct else 0.0
@@ -95,22 +199,39 @@ class GameRepository(private val dao: GameSaveDao) {
             val effectiveCultSpeedBonusPct = (computed.cultivationSpeedBonusPct - activeCookPct + weightedCookPct).coerceAtLeast(0.0)
             val speedMult = 1.0 + (effectiveCultSpeedBonusPct / 100.0)
 
-            // 2. Hồi phục Sinh Lực & Thể Lực
-            val isRestingOnBed = parsed.courtyardActivity == CourtyardActivity.RESTING_ON_BED
-            val bedHpMult = if (isRestingOnBed) GameFormulas.bedRestHpMultiplier(parsed.estateLevel) else 1.0
-            val bedStamMult = if (isRestingOnBed) GameFormulas.bedRestStaminaMultiplier(parsed.estateLevel) else 1.0
-
-            var newHp = min(computed.maxHp, maxOf(parsed.hp, satietyTick.nextHp) + computed.hpRegenPerSec * bedHpMult * effectiveEfficiencySec)
-            var newStam = min(computed.maxStamina, parsed.stamina + computed.staminaRegenPerSec * bedStamMult * effectiveEfficiencySec)
-
-            var cultProgress = parsed.cultivationProgress
             var nutritionEssence = parsed.nutritionEssence
-            var compressedPeak = parsed.compressedQiBloodPeak
             var isCultivating = parsed.isCultivating
             var courtyardActivity = parsed.courtyardActivity
             var cycleElapsed = parsed.cycleElapsedSec
             var totalCycles = parsed.totalCyclesCompleted
             var nextSuspended = parsed.suspendedActivityForRest
+
+            val isClosedLoopMat = (courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT ||
+                (courtyardActivity == CourtyardActivity.RESTING_ON_BED && parsed.autoSustainEnabled && nextSuspended == "MAT")) &&
+                parsed.hasJoinedSect &&
+                parsed.majorRealm.order <= GameFormulas.maxSupportedRealmForMartial(parsed).order
+            val loopJobId = parsed.autoJobId ?: nextSuspended?.takeIf { it.startsWith("JOB:") }?.removePrefix("JOB:")
+            val isExamLoop = parsed.hasJoinedSect &&
+                parsed.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK) < GameCatalog.MAX_SECT_RANK &&
+                (parsed.isAutoRepeatExam || nextSuspended == "EXAM")
+            val hasOfflineExpedition = parsed.activeExpedition != null || nextSuspended?.startsWith("EXPEDITION:") == true
+            val managesOwnStamina = isClosedLoopMat || loopJobId != null || isExamLoop || hasOfflineExpedition
+
+            // 2. Hồi phục Sinh Lực & Thể Lực (không cộng trùng với vòng lặp Lịch Luyện hoặc vòng lặp tự quản Thể Lực)
+            val isRestingOnBed = courtyardActivity == CourtyardActivity.RESTING_ON_BED
+            val bedHpMult = if (isRestingOnBed) GameFormulas.bedRestHpMultiplier(parsed.estateLevel) else 1.0
+            val bedStamMult = if (isRestingOnBed) GameFormulas.bedRestStaminaMultiplier(parsed.estateLevel) else 1.0
+
+            val hpBeforeRegen = newHp
+            val stamBeforeRegen = newStam
+            if (!hasOfflineExpedition) {
+                newHp = min(computed.maxHp, newHp + computed.hpRegenPerSec * bedHpMult * effectiveEfficiencySec)
+            }
+            if (!managesOwnStamina) {
+                newStam = min(computed.maxStamina, newStam + computed.staminaRegenPerSec * bedStamMult * effectiveEfficiencySec)
+            }
+
+            // 2b. Đài Tự Động Treo (hỗ trợ multi-slot tự động tháo khi Viên Mãn giữa chừng & hoàn quỹ 50%)
             val pedestalTick = GameFormulas.advancePedestal(
                 state = parsed,
                 effectiveActivitySec = effectiveEfficiencySec,
@@ -127,11 +248,6 @@ class GameRepository(private val dao: GameSaveDao) {
             val bedStamPerSec = (computed.staminaRegenPerSec * GameFormulas.bedRestStaminaMultiplier(parsed.estateLevel) * effRatio).coerceAtLeast(0.05)
 
             // 3. Tiến độ Bồ Đoàn Hành Công / Chu kỳ Luân Phiên (Bồ Đoàn <-> Giường Nghỉ) khi Offline
-            val isClosedLoopMat = (courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT ||
-                (courtyardActivity == CourtyardActivity.RESTING_ON_BED && parsed.autoSustainEnabled && nextSuspended == "MAT")) &&
-                parsed.hasJoinedSect &&
-                parsed.majorRealm.order <= GameFormulas.maxSupportedRealmForMartial(parsed).order
-
             fun executeOfflineMatCycles(count: Int) {
                 if (count <= 0) return
                 totalCycles += count
@@ -154,10 +270,11 @@ class GameRepository(private val dao: GameSaveDao) {
             }
 
             if (isClosedLoopMat) {
-                var simStam = parsed.stamina
+                var simStam = stamBeforeRegen
                 var remTime = effectiveEfficiencySec
                 val passiveStamPerSec = computed.staminaRegenPerSec * effRatio
-                val matCycleSec = (GameCatalog.CHU_THIEN_DURATION_SEC / speedMult).coerceAtLeast(0.1)
+                val baseCycleSec = computed.chuThienDurationSec
+                val matCycleSec = (baseCycleSec / speedMult).coerceAtLeast(0.1)
                 val stamCost = computed.cycleStaminaCost.coerceAtLeast(0.0)
 
                 if (courtyardActivity == CourtyardActivity.RESTING_ON_BED) {
@@ -179,80 +296,152 @@ class GameRepository(private val dao: GameSaveDao) {
                 }
 
                 if (courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT && remTime > 0.0) {
-                    var stepRemSec = ((GameCatalog.CHU_THIEN_DURATION_SEC - cycleElapsed).coerceAtLeast(0.0) / speedMult)
-                    var burstGuard = 0
-                    while (remTime >= stepRemSec && burstGuard < 200) {
-                        burstGuard++
-                        val stamAfterPassive = min(computed.maxStamina, simStam + passiveStamPerSec * stepRemSec)
-                        if (stamAfterPassive >= stamCost) {
-                            simStam = (stamAfterPassive - stamCost).coerceAtLeast(0.0)
-                            executeOfflineMatCycles(1)
-                            remTime -= stepRemSec
-                            cycleElapsed = 0.0
-                            stepRemSec = matCycleSec
+                    // 3a. Hoàn thành chu kỳ đang chạy dở (nếu có cycleElapsed > 0)
+                    if (cycleElapsed > 0.0) {
+                        val stepRemSec = ((baseCycleSec - cycleElapsed).coerceAtLeast(0.0) / speedMult)
+                        if (remTime < stepRemSec) {
+                            simStam = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
+                            cycleElapsed += remTime * speedMult
+                            remTime = 0.0
                         } else {
-                            break
+                            val stamAfterPartial = min(computed.maxStamina, simStam + passiveStamPerSec * stepRemSec)
+                            if (stamAfterPartial >= stamCost) {
+                                simStam = (stamAfterPartial - stamCost).coerceAtLeast(0.0)
+                                executeOfflineMatCycles(1)
+                                remTime -= stepRemSec
+                                cycleElapsed = 0.0
+                            } else {
+                                // Không đủ thể lực hoàn tất chu kỳ dở -> nghỉ hoặc dừng
+                                cycleElapsed = 0.0
+                                if (parsed.autoSustainEnabled) {
+                                    courtyardActivity = CourtyardActivity.RESTING_ON_BED
+                                    isCultivating = false
+                                    nextSuspended = "MAT"
+                                } else {
+                                    courtyardActivity = CourtyardActivity.IDLE
+                                    isCultivating = false
+                                    remTime = 0.0
+                                }
+                            }
                         }
                     }
 
-                    if (remTime > 0.0) {
-                        val stamIfFinishCycle = min(computed.maxStamina, simStam + passiveStamPerSec * stepRemSec)
-                        if (remTime < stepRemSec && stamIfFinishCycle >= stamCost) {
-                            simStam = stamIfFinishCycle
-                            cycleElapsed += remTime * speedMult
-                            remTime = 0.0
-                        } else if (parsed.autoSustainEnabled) {
-                            val wakeSec = maxOf(0.0, GameCatalog.AUTO_REST_RESUME_STAMINA - simStam) / bedStamPerSec
-                            if (remTime < wakeSec) {
-                                simStam = min(computed.maxStamina, simStam + bedStamPerSec * remTime)
-                                courtyardActivity = CourtyardActivity.RESTING_ON_BED
-                                isCultivating = false
-                                nextSuspended = "MAT"
-                                cycleElapsed = 0.0
+                    // 3b. Chạy pha liên hoàn theo toán học O(1) (không giới hạn 200 vòng)
+                    if (remTime > 0.0 && courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT) {
+                        val passivePerCycle = passiveStamPerSec * matCycleSec
+                        val netCycleCost = stamCost - passivePerCycle
+                        val maxTimeCycles = floor(remTime / matCycleSec).toInt().coerceAtLeast(0)
+
+                        if (netCycleCost <= 0.0) {
+                            // Hồi thể lực đủ bù chi phí mỗi Chu Thiên -> chạy liên tục vô hạn không cần nghỉ
+                            if (maxTimeCycles > 0) {
+                                executeOfflineMatCycles(maxTimeCycles)
+                                remTime -= maxTimeCycles * matCycleSec
+                                simStam = min(computed.maxStamina, simStam + (-netCycleCost) * maxTimeCycles)
+                            }
+                            if (remTime > 0.0) {
+                                simStam = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
+                                cycleElapsed = min(baseCycleSec - 0.01, remTime * speedMult)
                                 remTime = 0.0
+                            }
+                        } else {
+                            val firstCycleStam = min(computed.maxStamina, simStam + passivePerCycle)
+                            val affordCycles = if (firstCycleStam < stamCost) {
+                                0
                             } else {
-                                remTime -= wakeSec
-                                simStam = min(computed.maxStamina, maxOf(simStam, GameCatalog.AUTO_REST_RESUME_STAMINA))
-                                val netCycleCost = maxOf(0.0, stamCost - passiveStamPerSec * matCycleSec)
-                                val closedPeriod = matCycleSec + (if (netCycleCost > 0.0) netCycleCost / bedStamPerSec else 0.0)
-                                val closedCycles = floor(remTime / closedPeriod).toInt().coerceAtLeast(0)
-                                if (closedCycles > 0) {
-                                    executeOfflineMatCycles(closedCycles)
-                                    remTime -= closedCycles * closedPeriod
-                                }
-                                var tailGuard = 0
-                                while (remTime >= matCycleSec && tailGuard < 100) {
-                                    tailGuard++
-                                    val stamAfter = min(computed.maxStamina, simStam + passiveStamPerSec * matCycleSec)
-                                    if (stamAfter >= stamCost) {
-                                        simStam = (stamAfter - stamCost).coerceAtLeast(0.0)
-                                        executeOfflineMatCycles(1)
-                                        remTime -= matCycleSec
-                                    } else {
-                                        break
-                                    }
-                                }
-                                if (remTime > 0.0) {
-                                    val tailAfter = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
-                                    if (tailAfter >= stamCost || remTime < matCycleSec) {
-                                        simStam = tailAfter
-                                        cycleElapsed = min(GameCatalog.CHU_THIEN_DURATION_SEC - 0.01, remTime * speedMult)
-                                        courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT
-                                        isCultivating = true
-                                        nextSuspended = null
-                                    } else {
+                                1 + floor((firstCycleStam - stamCost) / netCycleCost).toInt().coerceAtLeast(0)
+                            }
+                            val burstCycles = min(maxTimeCycles, affordCycles)
+                            if (burstCycles > 0) {
+                                executeOfflineMatCycles(burstCycles)
+                                remTime -= burstCycles * matCycleSec
+                                // Sau chu kỳ đầu có thể bị kẹp trần maxStamina, tính chính xác phần giảm còn lại
+                                simStam = ((firstCycleStam - stamCost) - (burstCycles - 1) * netCycleCost)
+                                    .coerceIn(0.0, computed.maxStamina)
+                            }
+
+                            if (remTime > 0.0) {
+                                val canStayForNextCycle = min(computed.maxStamina, simStam + passivePerCycle) >= stamCost
+                                if (remTime < matCycleSec && canStayForNextCycle) {
+                                    simStam = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
+                                    cycleElapsed = min(baseCycleSec - 0.01, remTime * speedMult)
+                                    remTime = 0.0
+                                } else if (parsed.autoSustainEnabled) {
+                                    val wakeSec = maxOf(0.0, GameCatalog.AUTO_REST_RESUME_STAMINA - simStam) / bedStamPerSec
+                                    if (remTime < wakeSec) {
                                         simStam = min(computed.maxStamina, simStam + bedStamPerSec * remTime)
                                         courtyardActivity = CourtyardActivity.RESTING_ON_BED
                                         isCultivating = false
                                         nextSuspended = "MAT"
                                         cycleElapsed = 0.0
+                                        remTime = 0.0
+                                    } else {
+                                        remTime -= wakeSec
+                                        simStam = min(computed.maxStamina, maxOf(simStam, GameCatalog.AUTO_REST_RESUME_STAMINA))
+                                        val closedPeriod = matCycleSec + (netCycleCost / bedStamPerSec)
+                                        val closedCycles = floor(remTime / closedPeriod).toInt().coerceAtLeast(0)
+                                        if (closedCycles > 0) {
+                                            executeOfflineMatCycles(closedCycles)
+                                            remTime -= closedCycles * closedPeriod
+                                        }
+                                        var tailGuard = 0
+                                        while (remTime >= matCycleSec && tailGuard < 200) {
+                                            tailGuard++
+                                            val stamAfter = min(computed.maxStamina, simStam + passivePerCycle)
+                                            if (stamAfter >= stamCost) {
+                                                simStam = (stamAfter - stamCost).coerceAtLeast(0.0)
+                                                executeOfflineMatCycles(1)
+                                                remTime -= matCycleSec
+                                            } else {
+                                                break
+                                            }
+                                        }
+                                        if (remTime > 0.0) {
+                                            val tailCanFinish = min(computed.maxStamina, simStam + passivePerCycle) >= stamCost
+                                            if (remTime < matCycleSec && tailCanFinish) {
+                                                simStam = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
+                                                cycleElapsed = min(baseCycleSec - 0.01, remTime * speedMult)
+                                                courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT
+                                                isCultivating = true
+                                                nextSuspended = null
+                                            } else {
+                                                simStam = min(computed.maxStamina, simStam + bedStamPerSec * remTime)
+                                                courtyardActivity = CourtyardActivity.RESTING_ON_BED
+                                                isCultivating = false
+                                                nextSuspended = "MAT"
+                                                cycleElapsed = 0.0
+                                            }
+                                        }
                                     }
+                                } else {
+                                    isCultivating = false
+                                    courtyardActivity = CourtyardActivity.IDLE
+                                    cycleElapsed = 0.0
+                                    remTime = 0.0
                                 }
                             }
+                        }
+                    }
+
+                    // Nếu vừa bị chuyển sang Giường ở 3a khi còn dư thời gian -> mô phỏng phần Giường + chu kỳ kín còn lại
+                    if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && remTime > 0.0 && parsed.autoSustainEnabled) {
+                        val wakeSec = maxOf(0.0, GameCatalog.AUTO_REST_RESUME_STAMINA - simStam) / bedStamPerSec
+                        if (remTime < wakeSec) {
+                            simStam = min(computed.maxStamina, simStam + bedStamPerSec * remTime)
                         } else {
-                            isCultivating = false
-                            courtyardActivity = CourtyardActivity.IDLE
-                            cycleElapsed = 0.0
+                            remTime -= wakeSec
+                            simStam = min(computed.maxStamina, maxOf(simStam, GameCatalog.AUTO_REST_RESUME_STAMINA))
+                            val netCycleCost = maxOf(0.0, stamCost - passiveStamPerSec * matCycleSec)
+                            val closedPeriod = matCycleSec + (if (netCycleCost > 0.0) netCycleCost / bedStamPerSec else 0.0)
+                            val closedCycles = floor(remTime / closedPeriod).toInt().coerceAtLeast(0)
+                            if (closedCycles > 0) {
+                                executeOfflineMatCycles(closedCycles)
+                                remTime -= closedCycles * closedPeriod
+                            }
+                            courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT
+                            isCultivating = true
+                            nextSuspended = null
+                            cycleElapsed = min(baseCycleSec - 0.01, remTime * speedMult)
                         }
                     }
                 }
@@ -264,7 +453,7 @@ class GameRepository(private val dao: GameSaveDao) {
             } else if (parsed.isQiBloodUnlocked) {
                 if (isCultivating) {
                     val totalCycleTime = cycleElapsed + effectiveEfficiencySec * speedMult
-                    if (totalCycleTime >= GameCatalog.CHU_THIEN_DURATION_SEC) {
+                    if (totalCycleTime >= computed.chuThienDurationSec) {
                         var didCycle = false
                         if (parsed.majorRealm == MajorRealm.PHAM_TRAN) {
                             if (newHp >= 99.0) {
@@ -360,8 +549,7 @@ class GameRepository(private val dao: GameSaveDao) {
             // 5. Thu nhập thụ động Sản Nghiệp & Bổng lộc Giáo Đầu / Khách Khanh (từ Hậu Thiên trở đi)
             val offlineBizCopper = (computed.passiveIncomePerMinCopper / 60.0) * effectiveSec
 
-            var nextCopper = parsed.totalCopper
-            var nextConsumables = parsed.consumables.toMutableMap()
+            var nextCopper = parsed.totalCopper + pedestalTick.refundedCopper
             var nextMonthlyStipendCd = parsed.monthlyStipendCooldownSec
             var nextYearlyStipendDays = parsed.yearlyStipendDaysAccumulated
 
@@ -402,7 +590,7 @@ class GameRepository(private val dao: GameSaveDao) {
             var nextProfessions = parsed.professions
             var nextActiveJob = parsed.activeJob
             var nextAutoJobId = parsed.autoJobId
-            val loopJobId = nextAutoJobId ?: nextSuspended?.takeIf { it.startsWith("JOB:") }?.removePrefix("JOB:")
+            var jobEarnedCopper = 0L
 
             fun isJobTierLocked(jobId: String, profs: Map<String, ProfessionProgress>): Boolean {
                 val p = profs[jobId] ?: ProfessionProgress()
@@ -412,7 +600,6 @@ class GameRepository(private val dao: GameSaveDao) {
             }
 
             if (loopJobId == null) {
-                // Single non-auto active job completion
                 if (nextActiveJob != null) {
                     val jobDef = GameCatalog.jobById(nextActiveJob.jobId)
                     if (jobDef == null) {
@@ -425,6 +612,7 @@ class GameRepository(private val dao: GameSaveDao) {
                                 jobDef
                             )
                             nextCopper += completion.earnedCopper
+                            jobEarnedCopper += completion.earnedCopper
                             nextBaseStats = completion.nextBaseStats
                             nextProfessions = completion.nextProfessions
                             nextActiveJob = null
@@ -448,6 +636,7 @@ class GameRepository(private val dao: GameSaveDao) {
                                 curJobDef
                             )
                             nextCopper += completion.earnedCopper
+                            jobEarnedCopper += completion.earnedCopper
                             nextBaseStats = completion.nextBaseStats
                             nextProfessions = completion.nextProfessions
                             nextActiveJob = null
@@ -507,6 +696,35 @@ class GameRepository(private val dao: GameSaveDao) {
 
                         newStam = (newStam - repeatDef.staminaCost).coerceAtLeast(0.0)
                         newSatiety = maxOf(1.0, newSatiety - repeatDef.satietyCost)
+                        if (parsed.autoSustainEnabled && newSatiety < GameCatalog.AUTO_SUSTAIN_SATIETY_THRESHOLD) {
+                            val eat = GameFormulas.tryAutoEatCheapestFood(
+                                foods = nextFoods,
+                                crops = nextCrops,
+                                consumables = nextConsumables,
+                                hp = newHp,
+                                maxHp = computed.maxHp,
+                                stamina = newStam,
+                                maxStamina = computed.maxStamina,
+                                satiety = newSatiety,
+                                maxSatiety = computed.maxSatiety,
+                                cultivationProgress = cultProgress,
+                                compressedQiBloodPeak = compressedPeak,
+                                isQiBloodUnlocked = parsed.isQiBloodUnlocked,
+                                activeResourceType = parsed.activeResourceType
+                            )
+                            if (eat.consumed) {
+                                autoAteCount++
+                                nextFoods = eat.nextFoods
+                                nextCrops = eat.nextCrops
+                                nextConsumables = eat.nextConsumables.toMutableMap()
+                                newHp = eat.nextHp
+                                newStam = eat.nextStamina
+                                newSatiety = eat.nextSatiety
+                                cultProgress = eat.nextCultivationProgress
+                                compressedPeak = eat.nextCompressedPeak
+                            }
+                        }
+
                         if (remJobTime >= repeatDef.durationSeconds) {
                             remJobTime -= repeatDef.durationSeconds
                             val completion = GameFormulas.applyProfessionCompletion(
@@ -514,6 +732,7 @@ class GameRepository(private val dao: GameSaveDao) {
                                 repeatDef
                             )
                             nextCopper += completion.earnedCopper
+                            jobEarnedCopper += completion.earnedCopper
                             nextBaseStats = completion.nextBaseStats
                             nextProfessions = completion.nextProfessions
                             if (isJobTierLocked(repeatDef.id, nextProfessions)) {
@@ -529,7 +748,7 @@ class GameRepository(private val dao: GameSaveDao) {
                 }
             }
 
-            // 7. Hoàn tất Khảo Hạch Võ Quán & Đồng bộ Học Phí / Bổng Lộc 90s (không trục xuất offline, nợ tối đa 2 kỳ)
+            // 7. Hoàn tất Khảo Hạch Võ Quán (hỗ trợ cả Auto-Repeat Exam <-> Giường Nghỉ) & Đồng bộ Học Phí / Bổng Lộc 90s
             var nextSectRank = parsed.sectRank.coerceIn(1, GameCatalog.MAX_SECT_RANK)
             var nextSectContribution = parsed.sectContribution
             var nextSectGraduated = parsed.sectGraduatedToEstate
@@ -538,31 +757,25 @@ class GameRepository(private val dao: GameSaveDao) {
             var nextTuitionCdFinal = if (parsed.majorRealm.order >= MajorRealm.HAU_THIEN.order) 0.0 else parsed.tuitionCooldownSec
             var nextTuitionDebtMonths = if (parsed.majorRealm.order >= MajorRealm.HAU_THIEN.order) 0 else parsed.tuitionDebtMonths
             var nextSectExamElapsed = parsed.sectExamElapsedSec
+            var examsCompleted = 0
 
-            if (nextSectExamElapsed != null) {
-                if (!parsed.hasJoinedSect || nextSectRank >= GameCatalog.MAX_SECT_RANK) {
-                    nextSectExamElapsed = null
-                } else {
-                    val elapsedExam = nextSectExamElapsed + effectiveEfficiencySec
-                    if (elapsedExam >= GameCatalog.SECT_EXAM_DURATION_SEC) {
-                        nextSectContribution += GameCatalog.SECT_PRACTICE_CONTRIB_GAIN
-                        nextSectRank = GameFormulas.calculateSectRankForContribution(nextSectContribution)
-                            .coerceAtLeast(nextSectRank)
-                        if (nextSectRank >= GameCatalog.MAX_SECT_RANK) {
-                            nextSectGraduated = true
-                            nextTuitionCdFinal = 0.0
-                            nextTuitionDebtMonths = 0
-                            nextBusinessLevels = nextBusinessLevels.toMutableMap().apply {
-                                this["biz_vo_quan"] = maxOf(1, this["biz_vo_quan"] ?: 0)
-                            }
-                        }
-                        nextSectExamElapsed = null
-                    } else {
-                        nextSectExamElapsed = elapsedExam
+            fun completeOneExam() {
+                examsCompleted++
+                nextSectContribution += GameCatalog.SECT_PRACTICE_CONTRIB_GAIN
+                nextSectRank = GameFormulas.calculateSectRankForContribution(nextSectContribution)
+                    .coerceAtLeast(nextSectRank)
+                if (nextSectRank >= GameCatalog.MAX_SECT_RANK) {
+                    nextSectGraduated = true
+                    nextTuitionCdFinal = 0.0
+                    nextTuitionDebtMonths = 0
+                    nextBusinessLevels = nextBusinessLevels.toMutableMap().apply {
+                        this["biz_vo_quan"] = maxOf(1, this["biz_vo_quan"] ?: 0)
                     }
                 }
+                nextSectExamElapsed = null
             }
 
+            // 7a. Tính sẵn các kỳ bổng lộc / học phí 90s trước khi chạy vòng lặp Exam (hoặc song song nếu là rank 1..9)
             if (parsed.hasJoinedSect && parsed.majorRealm.order < MajorRealm.HAU_THIEN.order && nextSectRank < GameCatalog.MAX_SECT_RANK) {
                 var cd = nextTuitionCdFinal - effectiveSec
                 while (cd <= 0.0 && nextSectRank < GameCatalog.MAX_SECT_RANK) {
@@ -590,6 +803,89 @@ class GameRepository(private val dao: GameSaveDao) {
                 nextTuitionCdFinal = cd.coerceIn(0.0, GameCatalog.SECT_MONTH_COOLDOWN_SEC)
             }
 
+            if (!isExamLoop) {
+                val curExamElapsed = nextSectExamElapsed
+                if (curExamElapsed != null) {
+                    if (!parsed.hasJoinedSect || nextSectRank >= GameCatalog.MAX_SECT_RANK) {
+                        nextSectExamElapsed = null
+                    } else {
+                        val elapsedExam = curExamElapsed + effectiveEfficiencySec
+                        if (elapsedExam >= GameCatalog.SECT_EXAM_DURATION_SEC) {
+                            completeOneExam()
+                        } else {
+                            nextSectExamElapsed = elapsedExam
+                        }
+                    }
+                }
+            } else {
+                var remExamTime = effectiveEfficiencySec
+                val curExamElapsed = nextSectExamElapsed
+                if (curExamElapsed != null) {
+                    val needed = (GameCatalog.SECT_EXAM_DURATION_SEC - curExamElapsed).coerceAtLeast(0.0)
+                    if (remExamTime >= needed) {
+                        remExamTime -= needed
+                        completeOneExam()
+                    } else {
+                        nextSectExamElapsed = curExamElapsed + remExamTime
+                        remExamTime = 0.0
+                    }
+                }
+
+                var examGuard = 0
+                while (remExamTime > 0.0 &&
+                    nextSectExamElapsed == null &&
+                    parsed.hasJoinedSect &&
+                    nextSectRank < GameCatalog.MAX_SECT_RANK &&
+                    nextCopper >= GameCatalog.SECT_PRACTICE_COST_COPPER &&
+                    examGuard < 50_000
+                ) {
+                    examGuard++
+                    if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && nextSuspended == "EXAM") {
+                        val targetStam = maxOf(GameCatalog.AUTO_REST_RESUME_STAMINA, GameCatalog.SECT_PRACTICE_STAMINA_COST)
+                        val waitSec = maxOf(0.0, targetStam - newStam) / bedStamPerSec
+                        if (remExamTime < waitSec) {
+                            newStam = min(computed.maxStamina, newStam + bedStamPerSec * remExamTime)
+                            remExamTime = 0.0
+                            break
+                        }
+                        remExamTime -= waitSec
+                        newStam = min(computed.maxStamina, maxOf(newStam, targetStam))
+                        courtyardActivity = CourtyardActivity.IDLE
+                        nextSuspended = null
+                    }
+
+                    if (newStam < GameCatalog.SECT_PRACTICE_STAMINA_COST) {
+                        if (parsed.autoSustainEnabled) {
+                            val targetStam = maxOf(GameCatalog.AUTO_REST_RESUME_STAMINA, GameCatalog.SECT_PRACTICE_STAMINA_COST)
+                            val waitSec = maxOf(0.0, targetStam - newStam) / bedStamPerSec
+                            if (remExamTime < waitSec) {
+                                newStam = min(computed.maxStamina, newStam + bedStamPerSec * remExamTime)
+                                courtyardActivity = CourtyardActivity.RESTING_ON_BED
+                                isCultivating = false
+                                nextSuspended = "EXAM"
+                                remExamTime = 0.0
+                                break
+                            }
+                            remExamTime -= waitSec
+                            newStam = min(computed.maxStamina, maxOf(newStam, targetStam))
+                        } else {
+                            break
+                        }
+                    }
+
+                    nextCopper -= GameCatalog.SECT_PRACTICE_COST_COPPER
+                    newStam = (newStam - GameCatalog.SECT_PRACTICE_STAMINA_COST).coerceAtLeast(0.0)
+                    if (remExamTime >= GameCatalog.SECT_EXAM_DURATION_SEC) {
+                        remExamTime -= GameCatalog.SECT_EXAM_DURATION_SEC
+                        completeOneExam()
+                    } else {
+                        nextSectExamElapsed = remExamTime
+                        remExamTime = 0.0
+                    }
+                }
+            }
+
+            // 8. Lịch Luyện & Thí Luyện offline (dùng hpBeforeRegen & stamBeforeRegen để không cộng trùng hồi phục)
             var finalHp = newHp
             var finalStam = newStam
             var finalReputation = parsed.reputation
@@ -597,12 +893,14 @@ class GameRepository(private val dao: GameSaveDao) {
             var finalRawIngredients = parsed.rawIngredients
             var finalActiveExpedition = parsed.activeExpedition
             var finalIsAutoExpedition = parsed.isAutoExpedition
+            var battlesWon = 0
 
-            if (finalActiveExpedition != null || nextSuspended?.startsWith("EXPEDITION:") == true) {
+            if (hasOfflineExpedition) {
+                val startWon = parsed.activeExpedition?.battlesWon ?: 0
                 val bedHpPerSec = (computed.hpRegenPerSec * GameFormulas.bedRestHpMultiplier(parsed.estateLevel) * effRatio).coerceAtLeast(0.05)
                 val expSeedState = parsed.copy(
-                    hp = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && nextSuspended?.startsWith("EXPEDITION:") == true) parsed.hp else finalHp,
-                    stamina = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && nextSuspended?.startsWith("EXPEDITION:") == true) parsed.stamina else finalStam,
+                    hp = hpBeforeRegen,
+                    stamina = stamBeforeRegen,
                     reputation = finalReputation,
                     equipmentMaterials = finalMaterials,
                     consumables = nextConsumables,
@@ -629,22 +927,20 @@ class GameRepository(private val dao: GameSaveDao) {
                 finalIsAutoExpedition = expResult.isAutoExpedition
                 courtyardActivity = expResult.courtyardActivity
                 nextSuspended = expResult.suspendedActivityForRest
+                battlesWon = ((finalActiveExpedition?.battlesWon ?: startWon) - startWon).coerceAtLeast(
+                    if (parsed.activeExpedition != null && finalActiveExpedition == null && finalReputation > parsed.reputation) 1 else 0
+                )
             }
 
-            val caughtUp = parsed.copy(
+            // Tính lại chỉ số cuối (phòng trường hợp Căn Cốt hoặc Bí Tịch Viên Mãn tăng trong lúc offline)
+            val preFinal = parsed.copy(
                 inGameElapsedDays = nextElapsedDays,
-                isDeceased = reachedLifespanCap,
+                isDeceased = false,
                 totalCopper = nextCopper,
-                hp = finalHp,
-                maxHp = computed.maxHp,
-                stamina = finalStam,
-                maxStamina = computed.maxStamina,
                 satiety = newSatiety,
-                maxSatiety = computed.maxSatiety,
                 starvingDays = 0,
                 starvingElapsedSec = 0.0,
                 cultivationProgress = cultProgress,
-                cultivationMax = GameFormulas.cultivationMaxFor(parsed.majorRealm, parsed.subRealm),
                 nutritionEssence = nutritionEssence,
                 compressedQiBloodPeak = compressedPeak,
                 reputation = finalReputation,
@@ -671,6 +967,8 @@ class GameRepository(private val dao: GameSaveDao) {
                 cookingSpeedBuffPct = nextCookBuffPct,
                 cookingSpeedBuffRemainingSec = nextCookBuffRem,
                 consumables = nextConsumables,
+                foods = nextFoods,
+                crops = nextCrops,
                 equipmentMaterials = finalMaterials,
                 rawIngredients = finalRawIngredients,
                 plots = newPlots,
@@ -684,7 +982,28 @@ class GameRepository(private val dao: GameSaveDao) {
                 pendingBusinessCopper = parsed.pendingBusinessCopper + offlineBizCopper,
                 lastUpdatedEpochMs = nowEpochMs
             )
-            return caughtUp to effectiveSec
+            val endComputed = GameFormulas.computeStats(preFinal)
+            val caughtUp = preFinal.copy(
+                hp = finalHp.coerceIn(1.0, endComputed.maxHp),
+                maxHp = endComputed.maxHp,
+                stamina = finalStam.coerceIn(0.0, endComputed.maxStamina),
+                maxStamina = endComputed.maxStamina,
+                maxSatiety = endComputed.maxSatiety,
+                cultivationMax = endComputed.effectiveBreakthroughReq
+            )
+
+            return OfflineCatchupReport(
+                state = caughtUp,
+                elapsedSeconds = effectiveSec,
+                autoAteCount = autoAteCount,
+                cultGain = (cultProgress - parsed.cultivationProgress).coerceAtLeast(0.0),
+                jobCopper = jobEarnedCopper,
+                bizCopper = offlineBizCopper,
+                pedestalXp = pedestalTick.gainedXpTotal,
+                masteredNames = pedestalTick.newlyMasteredNames,
+                examsCompleted = examsCompleted,
+                battlesWon = battlesWon
+            )
         }
     }
 
@@ -723,8 +1042,20 @@ class GameRepository(private val dao: GameSaveDao) {
         return applyOfflineCatchup(parsed, now)
     }
 
+    suspend fun loadGameWithReport(slotKey: String, applyOfflineProgress: Boolean): OfflineCatchupReport? {
+        val entity = dao.getSaveBySlot(slotKey) ?: return null
+        val parsed = GameStateSerializer.fromJson(entity.payloadJson) ?: return null
+        val now = System.currentTimeMillis()
+        if (!applyOfflineProgress) {
+            return OfflineCatchupReport(
+                state = parsed.copy(lastUpdatedEpochMs = now),
+                elapsedSeconds = 0.0
+            )
+        }
+        return applyOfflineCatchupWithReport(parsed, now)
+    }
+
     suspend fun clearAll() {
         dao.clearAllSaves()
     }
 }
-

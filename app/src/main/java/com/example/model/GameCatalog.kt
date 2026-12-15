@@ -562,16 +562,16 @@ object GameCatalog {
     // ==================== ĐÀI TỰ ĐỘNG TREO (CẤP 1 -> CẤP 10) ====================
     // Cấp 1–3: 1 ô treo | Cấp 4–7: 2 ô treo | Cấp 8–10: 3 ô treo
     val pedestalLevels: List<PedestalLevelDef> = listOf(
-        PedestalLevelDef(1, "Đài Treo Mộc Đàn", 1, 25.0, 10.0, 0L, MajorRealm.PHAM_TRAN, "Đài tự động sơ cấp treo 1 bí tịch, hao 10 Đồng/s mỗi quyển."),
-        PedestalLevelDef(2, "Đài Treo Thanh Thạch", 1, 250.0, 50.0, 8_000L, MajorRealm.PHAM_TRAN, "Khắc thạch tụ tâm, tăng tốc cày EXP lên 250/s."),
-        PedestalLevelDef(3, "Đài Treo Minh Kình Trận", 1, 2_500.0, 250.0, 35_000L, MajorRealm.MINH_KINH, "Tụ Minh Kình dẫn ngộ, đạt 2.500 EXP/s."),
-        PedestalLevelDef(4, "Đài Treo Song Mạch", 2, 25_000.0, 1_500.0, 120_000L, MajorRealm.MINH_KINH, "Mở khóa ô treo thứ 2, đồng thời lĩnh ngộ 2 bí tịch."),
-        PedestalLevelDef(5, "Đài Treo Ám Kình Đàn", 2, 250_000.0, 10_000.0, 450_000L, MajorRealm.AM_KINH, "Ám kình thẩm thấu cổ tịch, 250K EXP/s mỗi ô."),
-        PedestalLevelDef(6, "Đài Treo Tông Sư Các", 2, 2_500_000.0, 60_000.0, 1_500_000L, MajorRealm.TONG_SU, "Hóa kình diễn đạo, tốc độ lĩnh ngộ 2,5 Triệu EXP/s."),
-        PedestalLevelDef(7, "Đài Treo Huyền Ngọc Đài", 2, 25_000_000.0, 350_000.0, 4_500_000L, MajorRealm.DAI_TONG_SU, "Huyền ngọc tự vận chu thiên, 25 Triệu EXP/s mỗi ô."),
-        PedestalLevelDef(8, "Đài Treo Tam Tài Đạo Đàn", 3, 250_000_000.0, 2_000_000.0, 12_000_000L, MajorRealm.HAU_THIEN, "Mở khóa ô treo thứ 3, tam tài hợp nhất 250 Triệu EXP/s."),
-        PedestalLevelDef(9, "Đài Treo Cửu Tiêu Trận", 3, 2_000_000_000.0, 12_000_000.0, 25_000_000L, MajorRealm.HAU_THIEN, "Trận văn Cửu Tiêu vận chuyển 2 Tỷ EXP/s mỗi ô."),
-        PedestalLevelDef(10, "Đài Treo Thập Tuyệt Tiên Đàn", 3, 10_000_000_000.0, 60_000_000.0, 50_000_000L, MajorRealm.TIEN_THIEN, "Đỉnh cao Đài Tự Động Treo: 3 ô song hành 10 Tỷ EXP/s.")
+        PedestalLevelDef(1, "Đài Treo Mộc Đàn", 1, 15.0, 5.0, 0L, MajorRealm.PHAM_TRAN, "Đài tự động sơ cấp treo 1 bí tịch (15 EXP/s), hao 5 Đồng/s mỗi quyển."),
+        PedestalLevelDef(2, "Đài Treo Thanh Thạch", 1, 60.0, 25.0, 8_000L, MajorRealm.PHAM_TRAN, "Khắc thạch tụ tâm, tăng tốc cày EXP lên 60/s (25 Đồng/s mỗi ô)."),
+        PedestalLevelDef(3, "Đài Treo Minh Kình Trận", 1, 250.0, 120.0, 35_000L, MajorRealm.MINH_KINH, "Tụ Minh Kình dẫn ngộ, đạt 250 EXP/s (120 Đồng/s mỗi ô)."),
+        PedestalLevelDef(4, "Đài Treo Song Mạch", 2, 1_000.0, 600.0, 120_000L, MajorRealm.MINH_KINH, "Mở khóa ô treo thứ 2, đồng thời lĩnh ngộ 2 bí tịch (1.000 EXP/s)."),
+        PedestalLevelDef(5, "Đài Treo Ám Kình Đàn", 2, 4_500.0, 3_000.0, 450_000L, MajorRealm.AM_KINH, "Ám kình thẩm thấu cổ tịch, 4.500 EXP/s mỗi ô."),
+        PedestalLevelDef(6, "Đài Treo Tông Sư Các", 2, 20_000.0, 15_000.0, 1_500_000L, MajorRealm.TONG_SU, "Hóa kình diễn đạo, tốc độ lĩnh ngộ 20K EXP/s mỗi ô."),
+        PedestalLevelDef(7, "Đài Treo Huyền Ngọc Đài", 2, 85_000.0, 80_000.0, 4_500_000L, MajorRealm.DAI_TONG_SU, "Huyền ngọc tự vận chu thiên, 85K EXP/s mỗi ô."),
+        PedestalLevelDef(8, "Đài Treo Tam Tài Đạo Đàn", 3, 350_000.0, 400_000.0, 12_000_000L, MajorRealm.HAU_THIEN, "Mở khóa ô treo thứ 3, tam tài hợp nhất 350K EXP/s mỗi ô."),
+        PedestalLevelDef(9, "Đài Treo Cửu Tiêu Trận", 3, 1_000_000.0, 2_000_000.0, 25_000_000L, MajorRealm.HAU_THIEN, "Trận văn Cửu Tiêu vận chuyển 1 Triệu EXP/s mỗi ô."),
+        PedestalLevelDef(10, "Đài Treo Thập Tuyệt Tiên Đàn", 3, 2_500_000.0, 10_000_000.0, 50_000_000L, MajorRealm.TIEN_THIEN, "Đỉnh cao Đài Tự Động Treo: 3 ô song hành 2,5 Triệu EXP/s mỗi ô.")
     )
 
     fun pedestalLevelDef(level: Int): PedestalLevelDef =

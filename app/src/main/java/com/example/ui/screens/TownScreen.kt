@@ -137,6 +137,14 @@ fun TownScreen(
     onToggleAutoExam: (Boolean) -> Unit,
     onToggleAutoJobRepeat: (Boolean) -> Unit,
     onOpenExpedition: () -> Unit = {},
+    onSellEquipment: (String) -> Unit = {},
+    onSellEquipmentMaterial: (String, Int) -> Unit = { _, _ -> },
+    onSellAllEquipmentMaterials: () -> Unit = {},
+    onSellConsumable: (String, Int) -> Unit = { _, _ -> },
+    onSellFood: (String, Int) -> Unit = { _, _ -> },
+    onSellCookingIngredient: (String, Int) -> Unit = { _, _ -> },
+    onSellAllCookingIngredients: () -> Unit = {},
+    onSellAllFertilizers: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (activeBuilding != null) {
@@ -170,6 +178,14 @@ fun TownScreen(
             onEvolveProfession = onEvolveProfession,
             onToggleAutoExam = onToggleAutoExam,
             onToggleAutoJobRepeat = onToggleAutoJobRepeat,
+            onSellEquipment = onSellEquipment,
+            onSellEquipmentMaterial = onSellEquipmentMaterial,
+            onSellAllEquipmentMaterials = onSellAllEquipmentMaterials,
+            onSellConsumable = onSellConsumable,
+            onSellFood = onSellFood,
+            onSellCookingIngredient = onSellCookingIngredient,
+            onSellAllCookingIngredients = onSellAllCookingIngredients,
+            onSellAllFertilizers = onSellAllFertilizers,
             modifier = modifier
         )
         return
@@ -216,6 +232,14 @@ private fun TownBuildingDetailScreen(
     onEvolveProfession: (String) -> Unit,
     onToggleAutoExam: (Boolean) -> Unit,
     onToggleAutoJobRepeat: (Boolean) -> Unit,
+    onSellEquipment: (String) -> Unit = {},
+    onSellEquipmentMaterial: (String, Int) -> Unit = { _, _ -> },
+    onSellAllEquipmentMaterials: () -> Unit = {},
+    onSellConsumable: (String, Int) -> Unit = { _, _ -> },
+    onSellFood: (String, Int) -> Unit = { _, _ -> },
+    onSellCookingIngredient: (String, Int) -> Unit = { _, _ -> },
+    onSellAllCookingIngredients: () -> Unit = {},
+    onSellAllFertilizers: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
@@ -466,15 +490,25 @@ private fun TownBuildingDetailScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = GameFormulas.formatCurrencyCompact(food.priceCopper) +
-                                            if (!realmOk) " • Cần ${food.minRealm.displayName}" else "",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = WuxiaMonoFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (!realmOk) jade.cinnabar else jade.coinGold
-                                    )
+                                    Column {
+                                        Text(
+                                            text = GameFormulas.formatCurrencyCompact(food.priceCopper) +
+                                                if (!realmOk) " • Cần ${food.minRealm.displayName}" else "",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = if (!realmOk) jade.cinnabar else jade.coinGold
+                                        )
+                                        Text(
+                                            text = "Bán: ${GameFormulas.formatCurrencyCompact(food.sellPriceCopper)}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontSize = 9.5.sp
+                                            ),
+                                            color = jade.inkMuted
+                                        )
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         TownBeveledActionButton(
                                             text = "x5",
@@ -691,6 +725,25 @@ private fun TownBuildingDetailScreen(
                             val ownedSeeds = state.seeds.entries.mapNotNull { (seedId, qty) ->
                                 if (qty <= 0) null else GameCatalog.seedById(seedId)?.let { it to qty }
                             }
+                            val ownedSellableEquipments = state.ownedEquipmentIds.mapNotNull { id ->
+                                GameCatalog.equipmentById(id)?.takeIf { !it.isDefaultEvolving }
+                            }.sortedWith(compareByDescending<com.example.model.EquipmentDef> { GameFormulas.effectiveEquipmentTier(state, it) }.thenBy { it.slot.ordinal })
+                            val ownedMaterials = state.equipmentMaterials.entries.mapNotNull { (matId, qty) ->
+                                if (qty <= 0) null else GameCatalog.equipmentMaterialById(matId)?.let { it to qty }
+                            }.sortedWith(compareBy<Pair<com.example.model.EquipmentMaterialDef, Int>> { it.first.isBlank }.thenBy { it.first.minTier })
+                            val ownedConsumables = state.consumables.entries.mapNotNull { (id, qty) ->
+                                if (qty <= 0) null else GameCatalog.consumableById(id)?.let { it to qty }
+                            }
+                            val ownedFertilizers = state.consumables.entries.mapNotNull { (id, qty) ->
+                                if (qty <= 0) null else GameCatalog.fertilizerById(id)?.let { it to qty }
+                            }
+                            val ownedFoods = state.foods.entries.mapNotNull { (id, qty) ->
+                                if (qty <= 0) null else GameCatalog.foodById(id)?.let { it to qty }
+                            }
+                            val ownedIngredients = state.rawIngredients.entries.mapNotNull { (id, qty) ->
+                                if (qty <= 0) null else GameCatalog.cookingIngredientById(id)?.let { it to qty }
+                            }
+
                             if (ownedCrops.isNotEmpty()) {
                                 val totalVal = ownedCrops.sumOf { (s, q) -> s.cropSellCopper * q }
                                 item(key = "hdr_sell_crops") {
@@ -832,11 +885,423 @@ private fun TownBuildingDetailScreen(
                                 }
                             }
 
-                            if (ownedCrops.isEmpty() && ownedSeeds.isEmpty()) {
+                            if (ownedSellableEquipments.isNotEmpty()) {
+                                item(key = "hdr_sell_equipments") {
+                                    SectionHeader(
+                                        title = "Trang Bị Dư Thừa (50%)",
+                                        trailing = "${ownedSellableEquipments.size} món"
+                                    )
+                                }
+                                items(ownedSellableEquipments, key = { "sell_eq_${it.id}" }) { eq ->
+                                    val isEquipped = state.equippedBySlot[eq.slot] == eq.id
+                                    val effRarity = GameFormulas.effectiveEquipmentRarity(state, eq)
+                                    val effEnh = GameFormulas.effectiveEquipmentEnhance(state, eq.id)
+                                    val dismantlePreview = GameFormulas.dismantleEquipmentPreview(state, eq.id)
+                                    val eqCategory = when (eq.slot) {
+                                        EquipmentSlot.VU_KHI -> WuxiaItemCategory.SWORD
+                                        EquipmentSlot.MU -> WuxiaItemCategory.HELMET
+                                        EquipmentSlot.AO -> WuxiaItemCategory.ARMOR
+                                        EquipmentSlot.QUAN -> WuxiaItemCategory.PANTS
+                                        EquipmentSlot.GANG_TAY -> WuxiaItemCategory.GAUNTLET
+                                        EquipmentSlot.GIAY -> WuxiaItemCategory.BOOTS
+                                        EquipmentSlot.PHU_KIEN -> WuxiaItemCategory.ACCESSORY
+                                    }
+                                    JadeCard(
+                                        borderColor = effRarity.color.copy(alpha = 0.45f),
+                                        contentPadding = PaddingValues(12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RarityItemIconBox(
+                                                category = eqCategory,
+                                                rarityColor = effRarity.color,
+                                                size = 38.dp
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = (if (effEnh > 0) "${eq.name} +$effEnh" else eq.name) +
+                                                        if (isEquipped) " (Đang mặc)" else "",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = effRarity.color,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Thu mua: ${GameFormulas.formatCurrencyCompact(eq.sellPriceCopper)}" +
+                                                        if (dismantlePreview.refundedMaterials.isNotEmpty()) {
+                                                            " • +${dismantlePreview.refundedMaterials.values.sum()} NL cường hóa"
+                                                        } else "",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            TownBeveledActionButton(
+                                                text = "Bán",
+                                                tone = WuxiaBevelTone.BRASS_GOLD,
+                                                enabled = true,
+                                                onClick = { onSellEquipment(eq.id) },
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                modifier = Modifier.testTag("market_sell_eq_${eq.id}")
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (ownedMaterials.isNotEmpty()) {
+                                val totalMatVal = ownedMaterials.sumOf { (m, q) -> m.sellPriceCopper * q }
+                                item(key = "hdr_sell_materials") {
+                                    SectionHeader(
+                                        title = "Khoáng Thạch & Phôi Rèn (50%)",
+                                        trailing = "${ownedMaterials.sumOf { it.second }} cái"
+                                    )
+                                }
+                                item(key = "sell_all_materials_btn") {
+                                    TownBeveledActionButton(
+                                        text = "Bán Tất Cả Phôi & Khoáng (+${GameFormulas.formatCurrencyCompact(totalMatVal)})",
+                                        tone = WuxiaBevelTone.PINE_JADE,
+                                        enabled = true,
+                                        onClick = onSellAllEquipmentMaterials,
+                                        fontSize = 12f,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("sell_all_materials_button")
+                                    )
+                                }
+                                items(ownedMaterials, key = { "sell_mat_${it.first.id}" }) { (mat, qty) ->
+                                    JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RarityItemIconBox(
+                                                category = if (mat.isBlank) WuxiaItemCategory.SWORD else WuxiaItemCategory.ACCESSORY,
+                                                rarityColor = mat.rarity.color,
+                                                size = 38.dp
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${mat.name} (x$qty) • ${if (mat.isBlank) "Phôi" else "Khoáng"}",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = mat.rarity.color,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(mat.sellPriceCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(mat.sellPriceCopper * qty)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                TownBeveledActionButton(
+                                                    text = "Bán 1",
+                                                    tone = WuxiaBevelTone.STONE,
+                                                    enabled = true,
+                                                    onClick = { onSellEquipmentMaterial(mat.id, 1) },
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_mat_1_${mat.id}")
+                                                )
+                                                TownBeveledActionButton(
+                                                    text = "Bán hết",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    enabled = true,
+                                                    onClick = { onSellEquipmentMaterial(mat.id, qty) },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_mat_all_${mat.id}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (ownedConsumables.isNotEmpty()) {
+                                item(key = "hdr_sell_consumables") {
+                                    SectionHeader(
+                                        title = "Đan Dược & Thịt Thú Quý (50%)",
+                                        trailing = "${ownedConsumables.sumOf { it.second }} món"
+                                    )
+                                }
+                                items(ownedConsumables, key = { "sell_cons_${it.first.id}" }) { (cons, qty) ->
+                                    JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RarityItemIconBox(
+                                                category = WuxiaItemCategory.PILL,
+                                                rarityColor = cons.rarity.color,
+                                                size = 38.dp
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${cons.name} (x$qty)" +
+                                                        if (cons.isPreciousMeat) " • Thịt Quý" else "",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = cons.rarity.color,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(cons.sellPriceCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(cons.sellPriceCopper * qty)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                TownBeveledActionButton(
+                                                    text = "Bán 1",
+                                                    tone = WuxiaBevelTone.STONE,
+                                                    enabled = true,
+                                                    onClick = { onSellConsumable(cons.id, 1) },
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_cons_1_${cons.id}")
+                                                )
+                                                TownBeveledActionButton(
+                                                    text = "Bán hết",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    enabled = true,
+                                                    onClick = { onSellConsumable(cons.id, qty) },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_cons_all_${cons.id}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (ownedFoods.isNotEmpty()) {
+                                item(key = "hdr_sell_foods") {
+                                    SectionHeader(
+                                        title = "Thức Ăn & Mỹ Tửu (50%)",
+                                        trailing = "${ownedFoods.sumOf { it.second }} món"
+                                    )
+                                }
+                                items(ownedFoods, key = { "sell_food_${it.first.id}" }) { (food, qty) ->
+                                    JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RarityItemIconBox(
+                                                category = WuxiaItemCategory.FOOD,
+                                                rarityColor = jade.staminaEnd,
+                                                size = 38.dp
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${food.name} (x$qty)",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(food.sellPriceCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(food.sellPriceCopper * qty)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                TownBeveledActionButton(
+                                                    text = "Bán 1",
+                                                    tone = WuxiaBevelTone.STONE,
+                                                    enabled = true,
+                                                    onClick = { onSellFood(food.id, 1) },
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_food_1_${food.id}")
+                                                )
+                                                TownBeveledActionButton(
+                                                    text = "Bán hết",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    enabled = true,
+                                                    onClick = { onSellFood(food.id, qty) },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_food_all_${food.id}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (ownedIngredients.isNotEmpty()) {
+                                val totalIngVal = ownedIngredients.sumOf { (ing, q) -> ing.sellPriceCopper * q }
+                                item(key = "hdr_sell_ingredients") {
+                                    SectionHeader(
+                                        title = "Nguyên Liệu Bếp (50%)",
+                                        trailing = "${ownedIngredients.sumOf { it.second }} phần"
+                                    )
+                                }
+                                item(key = "sell_all_ingredients_btn") {
+                                    TownBeveledActionButton(
+                                        text = "Bán Tất Cả Nguyên Liệu Bếp (+${GameFormulas.formatCurrencyCompact(totalIngVal)})",
+                                        tone = WuxiaBevelTone.PINE_JADE,
+                                        enabled = true,
+                                        onClick = onSellAllCookingIngredients,
+                                        fontSize = 12f,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("sell_all_ingredients_button")
+                                    )
+                                }
+                                items(ownedIngredients, key = { "sell_ing_${it.first.id}" }) { (ing, qty) ->
+                                    JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RarityItemIconBox(
+                                                category = WuxiaItemCategory.FOOD,
+                                                rarityColor = ing.rarity.color,
+                                                size = 38.dp
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${ing.name} (x$qty)",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = ing.rarity.color
+                                                )
+                                                Text(
+                                                    text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(ing.sellPriceCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(ing.sellPriceCopper * qty)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                TownBeveledActionButton(
+                                                    text = "Bán 1",
+                                                    tone = WuxiaBevelTone.STONE,
+                                                    enabled = true,
+                                                    onClick = { onSellCookingIngredient(ing.id, 1) },
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_ing_1_${ing.id}")
+                                                )
+                                                TownBeveledActionButton(
+                                                    text = "Bán hết",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    enabled = true,
+                                                    onClick = { onSellCookingIngredient(ing.id, qty) },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_ing_all_${ing.id}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (ownedFertilizers.isNotEmpty()) {
+                                val totalFertVal = ownedFertilizers.sumOf { (f, q) -> f.sellPriceCopper * q }
+                                item(key = "hdr_sell_fertilizers") {
+                                    SectionHeader(
+                                        title = "Phân Bón Linh Điền (50%)",
+                                        trailing = "${ownedFertilizers.sumOf { it.second }} túi"
+                                    )
+                                }
+                                item(key = "sell_all_fertilizers_btn") {
+                                    TownBeveledActionButton(
+                                        text = "Bán Tất Cả Phân Bón (+${GameFormulas.formatCurrencyCompact(totalFertVal)})",
+                                        tone = WuxiaBevelTone.PINE_JADE,
+                                        enabled = true,
+                                        onClick = onSellAllFertilizers,
+                                        fontSize = 12f,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("sell_all_fertilizers_button")
+                                    )
+                                }
+                                items(ownedFertilizers, key = { "sell_fert_${it.first.id}" }) { (fert, qty) ->
+                                    JadeCard(contentPadding = PaddingValues(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            RarityItemIconBox(
+                                                category = WuxiaItemCategory.FERTILIZER,
+                                                rarityColor = fert.rarity.color,
+                                                size = 38.dp
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${fert.name} (x$qty)",
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        fontFamily = WuxiaDisplayFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = fert.rarity.color
+                                                )
+                                                Text(
+                                                    text = "Đơn giá: ${GameFormulas.formatCurrencyCompact(fert.sellPriceCopper)} • Tổng: ${GameFormulas.formatCurrencyCompact(fert.sellPriceCopper * qty)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                                    color = jade.coinGold
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                TownBeveledActionButton(
+                                                    text = "Bán 1",
+                                                    tone = WuxiaBevelTone.STONE,
+                                                    enabled = true,
+                                                    onClick = { onSellConsumable(fert.id, 1) },
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_fert_1_${fert.id}")
+                                                )
+                                                TownBeveledActionButton(
+                                                    text = "Bán hết",
+                                                    tone = WuxiaBevelTone.BRASS_GOLD,
+                                                    enabled = true,
+                                                    onClick = { onSellConsumable(fert.id, qty) },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                                    modifier = Modifier.testTag("sell_fert_all_${fert.id}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (
+                                ownedCrops.isEmpty() &&
+                                ownedSeeds.isEmpty() &&
+                                ownedSellableEquipments.isEmpty() &&
+                                ownedMaterials.isEmpty() &&
+                                ownedConsumables.isEmpty() &&
+                                ownedFoods.isEmpty() &&
+                                ownedIngredients.isEmpty() &&
+                                ownedFertilizers.isEmpty()
+                            ) {
                                 item {
                                     JadeCard(contentPadding = PaddingValues(18.dp)) {
                                         Text(
-                                            text = "Kho Linh Điền chưa có nông sản hay hạt giống để bán.",
+                                            text = "Kho vật phẩm hiện chưa có đồ dư thừa để thanh lý.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = jade.inkMuted
                                         )
@@ -1280,7 +1745,16 @@ private fun StickyBuildingControlsBar(
         }
 
         TownBuilding.MARKET -> {
-            val sellCount = state.crops.values.sum() + state.seeds.values.sum()
+            val sellEqCount = state.ownedEquipmentIds.count { id ->
+                GameCatalog.equipmentById(id)?.isDefaultEvolving == false
+            }
+            val sellCount = state.crops.values.sum() +
+                state.seeds.values.sum() +
+                sellEqCount +
+                state.equipmentMaterials.values.sum() +
+                state.consumables.values.sum() +
+                state.foods.values.sum() +
+                state.rawIngredients.values.sum()
             val tabTrackShape = RectangleShape
             val tabPillShape = RectangleShape
 
@@ -1967,7 +2441,7 @@ private fun LazyListScope.martialHallItems(
                         met = state.hasJoinedSect
                     )
                     PrereqStatusRow(
-                        label = "Bát Đoạn Cẩm đạt Cấp 2 Thuần Thục (${GameFormulas.formatXpValue(starterXp)} / 1.000 EXP • ${starterStage.label})",
+                        label = "Bát Đoạn Cẩm đạt 1.000 EXP Thuần Thục (${GameFormulas.formatXpValue(starterXp)} / 1.000 EXP • ${starterStage.label})",
                         met = starterReady
                     )
                     PrereqStatusRow(

@@ -258,7 +258,7 @@ fun FixedGameHeader(
         val isLocked = resType == RealmResourceType.LOCKED
         val isOvercapQi = resType == RealmResourceType.QI_BLOOD &&
             state.cultivationProgress > GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN
-        val req = GameFormulas.breakthroughRequirement(state.majorRealm, state.subRealm)
+        val req = stats.effectiveBreakthroughReq
         val denom = if (state.majorRealm == MajorRealm.PHAM_TRAN) {
             GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
         } else {
