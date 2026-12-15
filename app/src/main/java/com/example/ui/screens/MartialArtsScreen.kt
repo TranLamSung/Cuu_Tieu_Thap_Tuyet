@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.ui.components.GoldIngotIcon
+import com.example.ui.components.SilverIngotIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -101,7 +106,7 @@ fun MartialArtsScreen(
     onMountPedestalManual: (String, Int?) -> Unit,
     onUnmountPedestalManual: (String) -> Unit,
     onDepositPedestalFund: (Long) -> Unit,
-    onWithdrawPedestalFund: () -> Unit,
+    onWithdrawPedestalFund: (Long) -> Unit,
     onUpgradePedestal: () -> Unit,
     onAwakenCoreMartial: () -> Unit = {},
     onUpgradeCoreMartial: () -> Unit,
@@ -785,7 +790,7 @@ private fun AutoPedestalCard(
     onClickSlot: (Int) -> Unit,
     onUnmountSlot: (String) -> Unit,
     onDepositFund: (Long) -> Unit,
-    onWithdrawFund: () -> Unit,
+    onWithdrawFund: (Long) -> Unit,
     onOpenUpgrade: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -910,167 +915,257 @@ private fun AutoPedestalCard(
                 )
             }
 
-            // Fund Bar: Quỹ Đài + Silver group cleanly separated from Gold-spend guard & Withdraw
-            var confirmGoldArmed by remember { mutableStateOf(false) }
-            LaunchedEffect(confirmGoldArmed, state.totalCopper) {
-                if (state.totalCopper < 1_000_000L && confirmGoldArmed) {
+            
+// Fund Bar: Nhập số tiền, chọn loại tiền, nạp/rút
+var fundAmountText by remember { mutableStateOf("1") }
+var useGoldCurrency by remember { mutableStateOf(false) }
+var confirmGoldArmed by remember { mutableStateOf(false) }
+
+LaunchedEffect(confirmGoldArmed) {
+    if (confirmGoldArmed) {
+        delay(3_500L)
+        confirmGoldArmed = false
+    }
+}
+
+val currencyUnit = if (useGoldCurrency) 1_000_000L else 1_000L
+val amountCopper = fundAmountText.toLongOrNull()
+    ?.takeIf { it > 0L && it <= Long.MAX_VALUE / currencyUnit }
+    ?.times(currencyUnit)
+
+val fundGoldWhole = fundWhole / 1_000_000L
+val fundSilverWhole = (fundWhole % 1_000_000L) / 1_000L
+val fundCopperRemainder = fundWhole % 1_000L
+
+Column(
+    modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(6.dp))
+        .background(
+            if (jade.isDark) jade.progressTrack.copy(alpha = 0.45f)
+            else Color(0xFFF1ECE0)
+        )
+        .border(
+            0.75.dp,
+            jade.borderBright.copy(alpha = 0.28f),
+            RoundedCornerShape(6.dp)
+        )
+        .padding(horizontal = 8.dp, vertical = if (ultraCompact) 4.5.dp else 6.dp),
+    verticalArrangement = Arrangement.spacedBy(if (ultraCompact) 4.dp else 5.5.dp)
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+    verticalArrangement = Arrangement.spacedBy(2.dp)
+) {
+    Text(
+        text = "Quỹ Đài",
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.Bold,
+            fontSize = if (compact) 9.sp else 9.5.sp
+        ),
+        color = jade.inkMuted,
+        maxLines = 1
+    )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        // Số vàng
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            GoldIngotIcon(size = 12.dp)
+
+            Text(
+                text = fundGoldWhole.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = WuxiaMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 10.sp else 10.5.sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = jade.coinGold
+            )
+        }
+
+        // Số bạc
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            SilverIngotIcon(size = 12.dp)
+
+            Text(
+                text = fundSilverWhole.toString(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = WuxiaMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 10.sp else 10.5.sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        // Đồng lẻ, chỉ hiện khi có
+        if (fundCopperRemainder > 0L) {
+            Text(
+                text = "+${fundCopperRemainder} đồng",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.sp
+                ),
+                color = jade.inkMuted,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+        val activeBurnSec = hungIds.size * pedestalDef.costPerSecCopper
+        val burnHint = if (activeBurnSec > 0.0 && fundWhole > 0L) {
+            "~${GameFormulas.formatDuration(state.pedestalFundCopper / activeBurnSec)}"
+        } else if (activeBurnSec > 0.0) {
+            "-${GameFormulas.formatCurrencyCompact(activeBurnSec.toLong())}/s"
+        } else {
+            "Chưa tốn Đồng"
+        }
+
+        Text(
+            text = burnHint,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = WuxiaMonoFamily,
+                fontSize = if (compact) 9.sp else 9.6.sp,
+                fontFeatureSettings = "tnum"
+            ),
+            color = jade.inkMuted,
+            maxLines = 1
+        )
+    }
+
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        // Ô nhập số tiền
+        BasicTextField(
+            value = fundAmountText,
+            onValueChange = {
+                if (it.length <= 12 && it.all { ch -> ch.isDigit() }) {
+                    fundAmountText = it
                     confirmGoldArmed = false
                 }
-                if (confirmGoldArmed) {
-                    delay(3_500L)
+            },
+            modifier = Modifier
+                .weight(1.25f)
+                .clip(RoundedCornerShape(4.dp))
+                .background(jade.cardElevated)
+                .border(0.8.dp, jade.borderBright, RoundedCornerShape(4.dp))
+                .padding(horizontal = 8.dp, vertical = if (ultraCompact) 7.dp else 9.dp),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = WuxiaMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            ),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            ),
+            decorationBox = { innerTextField ->
+                Box {
+                    if (fundAmountText.isEmpty()) {
+                        Text(
+                            "Số tiền",
+                            color = jade.inkMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        )
+
+        // Chọn bạc hoặc vàng
+        WuxiaBeveledButton(
+            text = if (useGoldCurrency) "Vàng" else "Bạc",
+            tone = if (useGoldCurrency) {
+                WuxiaBevelTone.BRASS_GOLD
+            } else {
+                WuxiaBevelTone.STONE
+            },
+            leadingIcon = { tint ->
+                if (useGoldCurrency) {
+                    GoldIngotIcon(size = 13.dp)
+                } else {
+                    SilverIngotIcon(size = 13.dp)
+                }
+            },
+            fontSize = 9.5f,
+            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp),
+            onClick = {
+                useGoldCurrency = !useGoldCurrency
+                confirmGoldArmed = false
+            },
+            modifier = Modifier
+                .weight(0.9f)
+                .testTag("pedestal_currency_selector")
+        )
+
+        // Nhập tiền vào quỹ
+        WuxiaBeveledButton(
+            text = if (confirmGoldArmed) "Xác nhận" else "Nhập",
+            tone = if (confirmGoldArmed) {
+                WuxiaBevelTone.CINNABAR
+            } else {
+                WuxiaBevelTone.PINE_JADE
+            },
+            enabled = amountCopper != null && state.totalCopper >= amountCopper,
+            dimmedWhenDisabled = false,
+            fontSize = 9.5f,
+            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp),
+            onClick = {
+                val amount = amountCopper ?: return@WuxiaBeveledButton
+
+                if (useGoldCurrency && amount >= 1_000_000L && !confirmGoldArmed) {
+                    confirmGoldArmed = true
+                } else {
                     confirmGoldArmed = false
+                    onDepositFund(amount)
                 }
-            }
+            },
+            modifier = Modifier
+                .weight(0.85f)
+                .testTag("deposit_pedestal_amount")
+        )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (jade.isDark) jade.progressTrack.copy(alpha = 0.45f) else Color(0xFFF1ECE0))
-                    .border(0.75.dp, jade.borderBright.copy(alpha = 0.28f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 8.dp, vertical = if (ultraCompact) 4.5.dp else 6.dp),
-                verticalArrangement = Arrangement.spacedBy(if (ultraCompact) 4.dp else 5.5.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (confirmGoldArmed) {
-                            "Chạm lại để xác nhận nạp 1 Vàng!"
-                        } else {
-                            "Quỹ Đài: ${GameFormulas.formatCurrencyCompact(fundWhole)}"
-                        },
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 10.2.sp else 11.sp,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = when {
-                            confirmGoldArmed -> jade.statusDanger
-                            fundWhole > 0L -> jade.coinGold
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    val activeBurnSec = hungIds.size * pedestalDef.costPerSecCopper
-                    val burnHint = if (activeBurnSec > 0.0 && fundWhole > 0L) {
-                        "~${GameFormulas.formatDuration(state.pedestalFundCopper / activeBurnSec)}"
-                    } else if (activeBurnSec > 0.0) {
-                        "-${GameFormulas.formatCurrencyCompact(activeBurnSec.toLong())}/s"
-                    } else {
-                        "Chưa tốn Đồng"
-                    }
-                    Text(
-                        text = burnHint,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontSize = if (compact) 9.sp else 9.6.sp,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = jade.inkMuted,
-                        maxLines = 1
-                    )
-                }
+        // Rút tiền khỏi quỹ
+        WuxiaBeveledButton(
+    text = "Rút hết",
+    tone = WuxiaBevelTone.CINNABAR,
+    enabled = fundWhole > 0L,
+    dimmedWhenDisabled = false,
+    fontSize = 9.5f,
+    contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp),
+    onClick = {
+        confirmGoldArmed = false
+        onWithdrawFund(fundWhole)
+    },
+    modifier = Modifier
+        .weight(0.85f)
+        .testTag("withdraw_pedestal_amount")
+)
+    }
+}
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Silver deposit cluster (+1 Bạc, +10 Bạc)
-                    Row(
-                        modifier = Modifier.weight(1.9f),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        WuxiaBeveledButton(
-                            text = "+1 Bạc",
-                            tone = WuxiaBevelTone.STONE,
-                            enabled = state.totalCopper >= 1_000L,
-                            dimmedWhenDisabled = false,
-                            fontSize = if (compact) 9.2f else 9.8f,
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                            onClick = {
-                                confirmGoldArmed = false
-                                onDepositFund(1_000L)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("deposit_pedestal_1s")
-                        )
-                        WuxiaBeveledButton(
-                            text = "+10 Bạc",
-                            tone = WuxiaBevelTone.STONE,
-                            enabled = state.totalCopper >= 10_000L,
-                            dimmedWhenDisabled = false,
-                            fontSize = if (compact) 9.2f else 9.8f,
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                            onClick = {
-                                confirmGoldArmed = false
-                                onDepositFund(10_000L)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("deposit_pedestal_10s")
-                        )
-                    }
-
-                    // Distinct divider separating Silver actions from Gold-spend action
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 5.dp)
-                            .width(1.dp)
-                            .height(20.dp)
-                            .background(jade.brassGold.copy(alpha = 0.55f))
-                    )
-
-                    // Gold deposit button with 2-tap anti-misclick guard
-                    WuxiaBeveledButton(
-                        text = if (confirmGoldArmed) "Nạp 1V?" else "+1 Vàng",
-                        tone = if (confirmGoldArmed) WuxiaBevelTone.CINNABAR else WuxiaBevelTone.BRASS_GOLD,
-                        enabled = state.totalCopper >= 1_000_000L,
-                        dimmedWhenDisabled = false,
-                        fontSize = if (compact) 9.2f else 9.8f,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                        onClick = {
-                            if (state.totalCopper < 1_000_000L) {
-                                confirmGoldArmed = false
-                                onDepositFund(1_000_000L)
-                            } else if (!confirmGoldArmed) {
-                                confirmGoldArmed = true
-                            } else {
-                                confirmGoldArmed = false
-                                onDepositFund(1_000_000L)
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1.05f)
-                            .testTag("deposit_pedestal_1g")
-                    )
-
-                    Spacer(Modifier.width(5.dp))
-
-                    WuxiaBeveledButton(
-                        text = "Rút Quỹ",
-                        tone = WuxiaBevelTone.CINNABAR,
-                        enabled = fundWhole > 0L,
-                        dimmedWhenDisabled = false,
-                        fontSize = if (compact) 9.2f else 9.8f,
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (ultraCompact) 5.dp else 6.dp),
-                        onClick = {
-                            confirmGoldArmed = false
-                            onWithdrawFund()
-                        },
-                        modifier = Modifier
-                            .weight(0.95f)
-                            .testTag("withdraw_pedestal_fund")
-                    )
-                }
-            }
+            
 
             // 3 Hanging Slots (Lv1-3 -> 1, Lv4-7 -> 2, Lv8-10 -> 3)
             Column(
@@ -1101,7 +1196,13 @@ private fun AutoPedestalCard(
                         onUnmount = { if (artId != null) onUnmountSlot(artId) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(if (isUnlocked && artId == null) 1.25f else 1f)
+                            .weight(
+    when {
+        !isUnlocked -> 0.42f
+        artId == null -> 1.25f
+        else -> 1f
+    }
+)
                             .testTag("pedestal_slot_$slotIndex")
                     )
                 }
@@ -1128,48 +1229,66 @@ private fun PedestalHangingSlotCard(
     val jade = JadeTheme.colors
     val slotShape = RoundedCornerShape(6.dp)
 
-    if (!isUnlocked) {
-        // Locked Slot (Ô 2 Lv4, Ô 3 Lv8) — Recessed parchment + lock + requirement
-        Box(
-            modifier = modifier
-                .clip(slotShape)
-                .background(if (jade.isDark) jade.progressTrack.copy(alpha = 0.42f) else Color(0xFFECE6D8))
-                .ancientDoubleFrame(
-                    outerColor = jade.borderBright.copy(alpha = 0.35f),
-                    innerColor = jade.borderBright.copy(alpha = 0.14f),
-                    cornerAccentColor = jade.inkMuted.copy(alpha = 0.45f),
-                    outerWidth = 0.8.dp,
-                    inset = 2.5.dp,
-                    cornerLength = 5.dp,
-                    cornerRadius = 6.dp
-                )
-                .clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
+    
+if (!isUnlocked) {
+    // Compact Locked Slot — thanh khóa ngang
+    Box(
+        modifier = modifier
+            .clip(slotShape)
+            .background(
+                if (jade.isDark)
+                    jade.progressTrack.copy(alpha = 0.42f)
+                else
+                    Color(0xFFECE6D8)
+            )
+            .ancientDoubleFrame(
+                outerColor = jade.borderBright.copy(alpha = 0.35f),
+                innerColor = jade.borderBright.copy(alpha = 0.14f),
+                cornerAccentColor = jade.inkMuted.copy(alpha = 0.45f),
+                outerWidth = 0.8.dp,
+                inset = 2.5.dp,
+                cornerLength = 5.dp,
+                cornerRadius = 6.dp
+            )
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = 12.dp,
+                vertical = if (ultraCompact) 3.dp else 5.dp
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "Ô treo bị khóa",
-                    tint = jade.inkMuted.copy(alpha = 0.75f),
-                    modifier = Modifier.size(if (ultraCompact) 14.dp else 17.dp)
+            Icon(
+                imageVector = Icons.Filled.Lock,
+                contentDescription = "Ô treo bị khóa",
+                tint = jade.inkMuted.copy(alpha = 0.75f),
+                modifier = Modifier.size(
+                    if (ultraCompact) 13.dp else 15.dp
                 )
-                Text(
-                    text = "Mở khóa khi Đài đạt Cấp $unlockReqLevel",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = if (compact) 9.8.sp else 10.4.sp
-                    ),
-                    color = jade.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            )
+
+            Spacer(Modifier.width(8.dp))
+
+            Text(
+                text = "Mở khóa khi Đài đạt Cấp $unlockReqLevel",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = if (compact) 9.5.sp else 10.sp
+                ),
+                color = jade.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        return
     }
+
+    return
+}
+
 
     if (artId == null) {
         // Open Empty Slot — Dashed pine-jade border + centered medallion book-plus icon

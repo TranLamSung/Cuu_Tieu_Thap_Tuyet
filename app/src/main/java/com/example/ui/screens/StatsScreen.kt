@@ -470,7 +470,7 @@ fun StatsScreen(
                                     )
                                 }
                             }
-                            Box(contentAlignment = Alignment.TopEnd) {
+                    Box(contentAlignment = Alignment.TopEnd) {
                                 WuxiaBeveledButton(
                                     text = "Túi ($totalBagCount) • ${state.equippedBySlot.size}/7 ô",
                                     tone = WuxiaBevelTone.BRASS_GOLD,
@@ -493,7 +493,7 @@ fun StatsScreen(
                                         modifier = Modifier.offset(x = 2.dp, y = (-2).dp)
                                     )
                                 }
-                            }
+                            }        
                         }
                     }
                 )
@@ -569,7 +569,7 @@ fun StatsScreen(
                                     .weight(1f)
                                     .fillMaxHeight(),
                                 contentAlignment = Alignment.Center
-                            ) {
+                            ) {                                
                                 Box(contentAlignment = Alignment.TopEnd) {
                                     WuxiaBeveledButton(
                                         text = "Túi Đồ ($totalBagCount)",

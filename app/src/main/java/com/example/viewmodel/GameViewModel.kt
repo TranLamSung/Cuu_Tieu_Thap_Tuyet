@@ -1618,26 +1618,43 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         triggerAutoSave()
     }
 
-    fun withdrawPedestalFund() {
-        val current = _state.value
-        if (current.isDeceased) {
-            emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
-            return
-        }
-        val wholeCopper = floor(current.pedestalFundCopper).toLong()
-        if (wholeCopper <= 0L) {
-            emitToast("Quỹ Đài hiện không có đủ 1 Đồng để rút.", isPositive = false)
-            return
-        }
-        _state.update { s ->
-            s.copy(
-                totalCopper = s.totalCopper + wholeCopper,
-                pedestalFundCopper = (s.pedestalFundCopper - wholeCopper).coerceAtLeast(0.0)
-            )
-        }
-        emitToast("Đã rút ${GameFormulas.formatCurrencyCompact(wholeCopper)} từ quỹ Đài Treo.")
-        triggerAutoSave()
+    
+fun withdrawPedestalFund(amountCopper: Long) {
+    val current = _state.value
+
+    if (current.isDeceased) {
+        emitToast("Nhân vật đã Tọa Hóa.", isPositive = false)
+        return
     }
+
+    if (amountCopper <= 0L) return
+
+    val wholeCopper = floor(current.pedestalFundCopper).toLong()
+
+    if (wholeCopper < amountCopper) {
+        emitToast(
+            "Quỹ Đài không đủ ${GameFormulas.formatCurrencyCompact(amountCopper)} để rút.",
+            isPositive = false
+        )
+        return
+    }
+
+    _state.update { s ->
+        s.copy(
+            totalCopper = s.totalCopper + amountCopper,
+            pedestalFundCopper = (s.pedestalFundCopper - amountCopper)
+                .coerceAtLeast(0.0)
+        )
+    }
+
+    emitToast(
+        "Đã rút ${GameFormulas.formatCurrencyCompact(amountCopper)} từ quỹ Đài Treo.",
+        isPositive = true
+    )
+
+    triggerAutoSave()
+}
+
 
     fun upgradePedestal() {
         val current = _state.value
