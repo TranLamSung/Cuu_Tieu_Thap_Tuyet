@@ -98,7 +98,8 @@ class GameFormulasTest {
         assertEquals(0.0, GameFormulas.activeQiBloodBonusPercent(stateAt100), 0.0001)
 
         val stateAt999 = stateAt100.copy(cultivationProgress = 999.0)
-        assertEquals(89.9, GameFormulas.activeQiBloodBonusPercent(stateAt999), 0.0001)
+        // Nén Khí Huyết chỉ quy đổi Nội Kình, không cộng % vào Ngũ Đại Căn Cốt
+        assertEquals(0.0, GameFormulas.activeQiBloodBonusPercent(stateAt999), 0.0001)
         assertEquals(1.0, GameFormulas.convertQiBloodToInternalForce(999.0), 0.00001)
         assertEquals(100.0 / 999.0, GameFormulas.convertQiBloodToInternalForce(100.0), 0.00001)
     }
@@ -111,7 +112,7 @@ class GameFormulasTest {
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
             pedestalHungManualIds = listOf("vk_bat_doan_cam"),
             baseStats = StatBlock(15.0, 14.0, 13.0, 12.0, 11.0),
-            cultivationProgress = 999.0 // +89.9% -> +8.99 to all 5 base stats
+            cultivationProgress = 999.0
         )
         val computed = GameFormulas.computeStats(state)
         assertEquals(10.0, computed.base.lucDao, 0.0001)
@@ -119,7 +120,8 @@ class GameFormulasTest {
         assertEquals(10.0, computed.base.thanPhap, 0.0001)
         assertEquals(10.0, computed.base.ngoTinh, 0.0001)
         assertEquals(10.0, computed.base.canCo, 0.0001)
-        assertTrue(computed.totalBonus.lucDao >= 9.0) // +8.99 from QiBlood + Bản Mệnh Bậc 1
+        assertEquals(0.0, computed.qiBloodPercentBonus, 0.0001)
+        assertTrue(computed.totalBonus.lucDao > 0.0) // Only from Bản Mệnh Bậc 1 (not QiBlood)
         assertTrue(computed.totalBonus.thePhach > computed.totalBonus.lucDao) // +Bát Đoạn Cẩm hung on pedestal
         assertEquals(
             "10.0 (+${GameFormulas.formatStatValue(computed.totalBonus.lucDao)})",
@@ -372,8 +374,9 @@ class GameFormulasTest {
         val fresh = GameState()
         assertEquals(9, fresh.plots.size)
         assertEquals(9, GameCatalog.TOTAL_FARM_PLOTS)
-        assertEquals(2, fresh.plots.count { it.unlocked })
+        assertEquals(1, fresh.plots.count { it.unlocked })
         assertEquals(9, GameCatalog.plotUnlockCosts.size)
+        assertTrue(GameCatalog.plotUnlockCosts[1] > 0L)
         assertEquals(10, GameCatalog.MAX_SOIL_LEVEL)
         assertFalse(fresh.isFarmUnifiedSpiritEye)
         assertFalse(GameFormulas.canUnifyNinePlots(fresh))
@@ -393,7 +396,8 @@ class GameFormulasTest {
 
         val defaults = defaultFarmPlots()
         assertEquals(9, defaults.size)
-        assertTrue(defaults[0].unlocked && defaults[1].unlocked)
+        assertTrue(defaults[0].unlocked)
+        assertFalse(defaults[1].unlocked)
         assertFalse(defaults[2].unlocked)
         assertFalse(defaults[8].unlocked)
         assertEquals(1, defaults[0].soilLevel)
@@ -929,7 +933,7 @@ class GameFormulasTest {
             lastUpdatedEpochMs = startMs
         )
         val (afterMat, _) = GameRepository.applyOfflineCatchup(phamMatState, startMs + 90_000L)
-        assertTrue(afterMat.totalCyclesCompleted >= 5)
+        assertTrue(afterMat.totalCyclesCompleted >= 1)
         assertTrue(afterMat.cultivationProgress > 0.0)
         // Plot 0 piecewise: 60s*(1.25*1.30) + 30s*(1.30) = 97.5 + 39.0 = 136.5s
         assertEquals(minOf(seed.growSeconds, 136.5), afterMat.plots[0].elapsedSeconds, 0.05)
@@ -1279,23 +1283,24 @@ class GameFormulasTest {
         assertFalse(GameFormulas.canUseBoNguyenTaiTao(phamStateLowQi))
         assertEquals(null, GameFormulas.applyBoNguyenTaiTao(phamStateLowQi, "pill_tay_tuy_kim"))
 
-        // After breaking through early at 200 Khí Huyết (+10.0%), Bổ Nguyên Tái Tạo restores toward 999 / 89.9%
+        // After breaking through early at 200 Khí Huyết, Bổ Nguyên Tái Tạo restores compressedQiBloodPeak toward 999 (0% stat bonus)
         val brokenMinhKinh = GameFormulas.executeBreakthrough(phamStateLowQi)!!.first
-        assertEquals(10.0, brokenMinhKinh.lockedQiBloodBonusPct, 0.0001)
+        assertEquals(0.0, brokenMinhKinh.lockedQiBloodBonusPct, 0.0001)
         assertEquals(200.0, brokenMinhKinh.compressedQiBloodPeak, 0.0001)
+        assertEquals(200.0 / 999.0, brokenMinhKinh.cultivationProgress, 0.0001)
         assertTrue(GameFormulas.canUseBoNguyenTaiTao(brokenMinhKinh))
 
         val withItems = brokenMinhKinh.copy(
             consumables = mapOf("pill_cuu_tieu_can_cot" to 10),
             crops = mapOf("crop_tien_thao_tu_tien" to 3)
         )
-        // Asking for 10x Cửu Tiêu Căn Cốt Thần Đan (+120 each): missing is 799 -> ceil(799/120) = 7 used, stops cleanly at 999 / 89.9%
+        // Asking for 10x Cửu Tiêu Căn Cốt Thần Đan (+120 each): missing is 799 -> ceil(799/120) = 7 used, stops cleanly at 999
         val res = GameFormulas.applyBoNguyenTaiTao(withItems, "pill_cuu_tieu_can_cot", requestedQty = 10)
         assertNotNull(res)
         res!!
         assertEquals(7, res.usedQty)
         assertEquals(999.0, res.newPeak, 0.0001)
-        assertEquals(89.9, res.newLockedPct, 0.0001)
+        assertEquals(0.0, res.newLockedPct, 0.0001)
         assertEquals(3, res.nextState.consumables["pill_cuu_tieu_can_cot"])
         assertFalse(GameFormulas.canUseBoNguyenTaiTao(res.nextState))
 
@@ -1305,7 +1310,7 @@ class GameFormulasTest {
         cropRes!!
         assertEquals(2, cropRes.usedQty)
         assertEquals(800.0, cropRes.newPeak, 0.0001)
-        assertEquals(70.0, cropRes.newLockedPct, 0.0001)
+        assertEquals(0.0, cropRes.newLockedPct, 0.0001)
         assertEquals(1, cropRes.nextState.crops["crop_tien_thao_tu_tien"])
     }
 
@@ -1796,6 +1801,47 @@ class GameFormulasTest {
         val battlesWon = expAfter.activeExpedition?.battlesWon ?: 0
         assertTrue("Expected > 500 offline expedition battles, got $battlesDone", battlesDone > 500)
         assertTrue("Expected > 500 offline expedition wins, got $battlesWon", battlesWon > 500)
+    }
+
+    @Test
+    fun chuThienPhamTran99HpAndNoExtraStats_worksAccurately() {
+        val nowMs = 2_000_000_000L
+        // 1. Phàm Trần MEDITATING_ON_MAT consumes 99 HP per cycle -> +Khí Huyết; stops without going negative when HP < 99 (autoSustain=false)
+        val lowHpMat = GameState(
+            majorRealm = MajorRealm.PHAM_TRAN,
+            hasJoinedSect = true,
+            hasCompletedKhaiMach = true,
+            sectRank = 1,
+            baseStats = StatBlock(10.0, 10.0, 10.0, 10.0, 10.0),
+            hp = 120.0,
+            stamina = 100.0,
+            satiety = 100.0,
+            courtyardActivity = com.example.model.CourtyardActivity.MEDITATING_ON_MAT,
+            isCultivating = true,
+            autoSustainEnabled = false,
+            ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
+            lastUpdatedEpochMs = nowMs - 30_000L // 30s -> max 1 cycle possible from 120 HP (99 HP cost -> ~21 HP left)
+        )
+        val lowHpReport = GameRepository.applyOfflineCatchupWithReport(lowHpMat, nowMs)
+        assertEquals(1, lowHpReport.state.totalCyclesCompleted)
+        assertEquals(1.4, lowHpReport.state.cultivationProgress, 0.0001) // 1.0 base + 0.4 Võ Quán Cấp 1
+        assertTrue(lowHpReport.state.hp in 0.0..40.0)
+        assertEquals(com.example.model.CourtyardActivity.IDLE, lowHpReport.state.courtyardActivity)
+
+        // 2. With 0 HP < 99 HP and autoSustain=false, 0 cycles run over short interval
+        val emptyHpMat = lowHpMat.copy(hp = 50.0, lastUpdatedEpochMs = nowMs - 12_000L)
+        val emptyHpReport = GameRepository.applyOfflineCatchupWithReport(emptyHpMat, nowMs)
+        assertEquals(0, emptyHpReport.state.totalCyclesCompleted)
+        assertEquals(0.0, emptyHpReport.state.cultivationProgress, 0.0001)
+
+        // 3. Compressing Khí Huyết to 999 does NOT change the 5 root stats in PHAM_TRAN or MINH_KINH
+        val base10NoQi = GameFormulas.computeStats(lowHpMat.copy(cultivationProgress = 0.0))
+        val base10MaxQi = GameFormulas.computeStats(lowHpMat.copy(cultivationProgress = 999.0))
+        assertEquals(base10NoQi.total.lucDao, base10MaxQi.total.lucDao, 0.0001)
+        assertEquals(base10NoQi.total.thanPhap, base10MaxQi.total.thanPhap, 0.0001)
+        assertEquals(base10NoQi.total.thePhach, base10MaxQi.total.thePhach, 0.0001)
+        assertEquals(base10NoQi.total.ngoTinh, base10MaxQi.total.ngoTinh, 0.0001)
+        assertEquals(base10NoQi.total.canCo, base10MaxQi.total.canCo, 0.0001)
     }
 }
 

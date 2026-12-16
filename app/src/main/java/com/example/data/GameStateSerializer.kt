@@ -233,7 +233,7 @@ object GameStateSerializer {
                 val soilLvl = p.optInt("soilLevel", 1).coerceIn(1, GameCatalog.MAX_SOIL_LEVEL)
                 plots += FarmPlot(
                     index = i,
-                    unlocked = p.optBoolean("unlocked", i < 2),
+                    unlocked = p.optBoolean("unlocked", i == 0),
                     soilLevel = soilLvl,
                     plantedSeedId = if (isFarmUnifiedSpiritEye && i > 0) null else seedId,
                     elapsedSeconds = if (isFarmUnifiedSpiritEye && i > 0) 0.0 else p.optDouble("elapsedSeconds", 0.0),
@@ -246,7 +246,7 @@ object GameStateSerializer {
             for (idx in plots.size until GameCatalog.TOTAL_FARM_PLOTS) {
                 plots += FarmPlot(
                     index = idx,
-                    unlocked = idx < 2,
+                    unlocked = idx == 0,
                     soilLevel = 1,
                     isSpiritEye = isFarmUnifiedSpiritEye && idx == 0
                 )

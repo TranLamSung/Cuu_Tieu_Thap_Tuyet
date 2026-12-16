@@ -55,7 +55,9 @@ import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.MajorRealm
+import com.example.ui.components.InlineCurrencyWithIcons
 import com.example.ui.components.RarityItemIconBox
+import com.example.ui.components.RichCurrencyText
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.ricePaperGrain
@@ -612,19 +614,19 @@ fun EstateUpgradeDialog(
                                             color = if (repMet) jade.statusSuccess else jade.cinnabar
                                         )
                                     }
-                                    Text(
-                                        text = "Chi phí: ${GameFormulas.formatCurrencyCompact(cost)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = WuxiaMonoFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (copperMet) jade.coinGold else jade.cinnabar
+                                    InlineCurrencyWithIcons(
+                                        totalCopper = cost,
+                                        textColor = if (copperMet) jade.coinGold else jade.cinnabar,
+                                        iconSize = 11.5.dp,
+                                        fontSize = 11f,
+                                        prefix = "Chi phí: "
                                     )
                                     if (!canUpgrade) {
-                                        Text(
+                                        RichCurrencyText(
                                             text = upgradeReason,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = jade.cinnabar
+                                            color = jade.cinnabar,
+                                            iconSize = 11.dp
                                         )
                                     }
                                 }

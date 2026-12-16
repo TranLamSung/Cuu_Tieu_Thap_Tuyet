@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.HomeWork
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +94,7 @@ import com.example.model.MajorRealm
 import com.example.model.RealmResourceType
 import com.example.model.SubRealm
 import com.example.ui.components.ActionQiIcon
+import com.example.ui.components.RichCurrencyText
 import com.example.ui.components.BreakthroughSealIcon
 import com.example.ui.components.RegionSealDiamond
 import com.example.ui.components.ScrollRollerRod
@@ -134,11 +136,28 @@ fun HomeScreen(
     onBreakthroughClick: () -> Unit,
     onUpgradeEstate: () -> Unit,
     onToggleAutoSustain: (Boolean) -> Unit,
+    onUseConsumable: (String) -> Unit = {},
+    onUseConsumableBatch: (String, Int) -> Unit = { _, _ -> },
+    onUseFood: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val jade = JadeTheme.colors
     var showEstateDialog by remember { mutableStateOf(false) }
     var showKitchenDialog by remember { mutableStateOf(false) }
+    var showConsumablesDialog by remember { mutableStateOf(false) }
+    val ownedPills = remember(state.consumables) {
+        state.consumables.entries.mapNotNull { (id, qty) ->
+            if (qty <= 0) null else GameCatalog.consumableById(id)?.let { it to qty }
+        }
+    }
+    val ownedFoods = remember(state.foods) {
+        state.foods.entries.mapNotNull { (id, qty) ->
+            if (qty <= 0) null else GameCatalog.foodById(id)?.let { it to qty }
+        }
+    }
+    val totalBagCount = remember(ownedPills, ownedFoods) {
+        ownedPills.sumOf { it.second } + ownedFoods.sumOf { it.second }
+    }
     val resType = state.activeResourceType
     val isLocked = resType == RealmResourceType.LOCKED
     val cycleProgress = (state.cycleElapsedSec / stats.chuThienDurationSec)
@@ -208,6 +227,8 @@ fun HomeScreen(
                 cultivatorDrawable = cultivatorDrawable,
                 floatingGains = floatingGains,
                 compact = isTight,
+                bagCount = totalBagCount,
+                onBagClick = { showConsumablesDialog = true },
                 onEstateClick = { showEstateDialog = true },
                 onToggleAutoSustain = onToggleAutoSustain,
                 modifier = Modifier
@@ -373,6 +394,18 @@ fun HomeScreen(
             onCookRecipe = onCookRecipe,
             onGoToMarket = onGoToMarket,
             onDismiss = { showKitchenDialog = false }
+        )
+    }
+
+    if (showConsumablesDialog) {
+        ConsumablesBagDialog(
+            state = state,
+            ownedPills = ownedPills,
+            ownedFoods = ownedFoods,
+            onUseConsumable = onUseConsumable,
+            onUseConsumableBatch = onUseConsumableBatch,
+            onUseFood = onUseFood,
+            onDismiss = { showConsumablesDialog = false }
         )
     }
 }
@@ -628,15 +661,15 @@ private fun BreakthroughScrollBanner(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
+                RichCurrencyText(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = if (compact) 9.8.sp else 10.6.sp,
                         lineHeight = 13.sp
                     ),
                     color = subColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    iconSize = if (compact) 10.dp else 11.dp,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 )
             }
         }
@@ -660,6 +693,8 @@ private fun CultivatorRingStage(
     cultivatorDrawable: Int,
     floatingGains: List<FloatingGain>,
     compact: Boolean,
+    bagCount: Int,
+    onBagClick: () -> Unit,
     onEstateClick: () -> Unit,
     onToggleAutoSustain: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -755,50 +790,84 @@ private fun CultivatorRingStage(
                 close()
             }
         }
-        Box(
+        Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(top = 10.dp, start = 10.dp)
-                .shadow(2.dp, swallowtailShape)
-                .clip(swallowtailShape)
-                .background(ribbonBg)
-                .padding(start = 9.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)
+                .padding(top = 10.dp, start = 10.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RegionSealDiamond(
-                    tint = Color(0xFFFFFBF2).copy(alpha = if (postureActive || !state.hasJoinedSect) 0.95f else 0.78f),
-                    size = 5.5.dp
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    text = when {
-                        state.isDeceased -> "Đã Tọa Hóa"
-                        state.courtyardActivity == CourtyardActivity.RESTING_ON_BED ->
-                            if (state.isStarving) "Nghỉ Giường • ĐÓI" else "Đang Nghỉ Trên Giường"
-                        state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> when {
-                            state.isStarving -> "Hành Công • ĐÓI (-99%)"
-                            state.isLowSatiety -> "Hành Công • Hơi Đói (-25%)"
-                            state.majorRealm == MajorRealm.PHAM_TRAN && !state.hasCompletedKhaiMach -> "Luyện Bát Đoạn Cẩm"
-                            state.majorRealm == MajorRealm.PHAM_TRAN -> "Tích Lũy Khí Huyết"
-                            state.majorRealm == MajorRealm.MINH_KINH || state.majorRealm == MajorRealm.AM_KINH ||
-                                state.majorRealm == MajorRealm.TONG_SU || state.majorRealm == MajorRealm.DAI_TONG_SU -> "Đang Vận Kình"
-                            else -> "Hành Chu Thiên"
-                        }
-                        state.isStarving -> "Đang Đói (-99%)"
-                        state.isLowSatiety -> "Hơi Đói (-25%)"
-                        !state.hasJoinedSect -> "Phàm Nhân Chặng 1"
-                        isLocked -> "Chờ Khai Mạch"
-                        state.isPeakPartOne -> "Tiên Thiên Đỉnh Phong"
-                        else -> "Tĩnh Tọa Tiểu Viện"
+            Box(
+                modifier = Modifier
+                    .shadow(2.dp, swallowtailShape)
+                    .clip(swallowtailShape)
+                    .background(ribbonBg)
+                    .padding(start = 9.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RegionSealDiamond(
+                        tint = Color(0xFFFFFBF2).copy(alpha = if (postureActive || !state.hasJoinedSect) 0.95f else 0.78f),
+                        size = 5.5.dp
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = when {
+                            state.isDeceased -> "Đã Tọa Hóa"
+                            state.courtyardActivity == CourtyardActivity.RESTING_ON_BED ->
+                                if (state.isStarving) "Nghỉ Giường • ĐÓI" else "Đang Nghỉ Trên Giường"
+                            state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> when {
+                                state.isStarving -> "Hành Công • ĐÓI (-99%)"
+                                state.isLowSatiety -> "Hành Công • Hơi Đói (-25%)"
+                                state.majorRealm == MajorRealm.PHAM_TRAN && !state.hasCompletedKhaiMach -> "Luyện Bát Đoạn Cẩm"
+                                state.majorRealm == MajorRealm.PHAM_TRAN -> "Tích Lũy Khí Huyết"
+                                state.majorRealm == MajorRealm.MINH_KINH || state.majorRealm == MajorRealm.AM_KINH ||
+                                    state.majorRealm == MajorRealm.TONG_SU || state.majorRealm == MajorRealm.DAI_TONG_SU -> "Đang Vận Kình"
+                                else -> "Hành Chu Thiên"
+                            }
+                            state.isStarving -> "Đang Đói (-99%)"
+                            state.isLowSatiety -> "Hơi Đói (-25%)"
+                            !state.hasJoinedSect -> "Phàm Nhân Chặng 1"
+                            isLocked -> "Chờ Khai Mạch"
+                            state.isPeakPartOne -> "Tiên Thiên Đỉnh Phong"
+                            else -> "Tĩnh Tọa Tiểu Viện"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 10.sp else 10.6.sp,
+                            letterSpacing = 0.25.sp
+                        ),
+                        color = Color(0xFFFFFBF2),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Box(contentAlignment = Alignment.TopEnd) {
+                WuxiaBeveledButton(
+                    text = "Túi Đồ ($bagCount)",
+                    tone = WuxiaBevelTone.BRASS_GOLD,
+                    leadingIcon = { iconTint ->
+                        Icon(
+                            imageVector = Icons.Filled.Inventory2,
+                            contentDescription = "Mở Túi Đồ",
+                            tint = iconTint,
+                            modifier = Modifier.size(12.dp)
+                        )
                     },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 10.sp else 10.6.sp,
-                        letterSpacing = 0.25.sp
-                    ),
-                    color = Color(0xFFFFFBF2),
-                    maxLines = 1
+                    fontSize = if (compact) 9.8f else 10.4f,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.5.dp),
+                    onClick = onBagClick,
+                    modifier = Modifier.testTag("consumables_bag_button")
                 )
+                if (bagCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 2.dp, y = (-2).dp)
+                            .size(7.dp)
+                            .background(jade.cinnabar, RectangleShape)
+                            .border(1.dp, Color(0xFFFFFBF2), RectangleShape)
+                    )
+                }
             }
         }
 

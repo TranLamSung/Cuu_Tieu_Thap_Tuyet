@@ -428,19 +428,27 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val isOnMat = courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT && hasJoinedSect
             if (isCultivating) {
                 val maxSupported = GameFormulas.maxSupportedRealmForMartial(current)
+                val isPhamTranQiCompression = current.majorRealm == MajorRealm.PHAM_TRAN && current.hasCompletedKhaiMach
                 if (current.majorRealm.order > maxSupported.order) {
                     isCultivating = false
                     courtyardActivity = CourtyardActivity.IDLE
                     cycleElapsed = 0.0
                     stopActivityReason = "Sở hữu bí tịch / Bản Mệnh tối đa ${maxSupported.displayName}! Hãy thỉnh bí tịch phẩm cấp cao hơn."
+                } else if (isPhamTranQiCompression && cultProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) {
+                    isCultivating = false
+                    courtyardActivity = CourtyardActivity.IDLE
+                    cycleElapsed = 0.0
+                    stopActivityReason = "Khí Huyết đã đạt cực hạn 999/999! Hãy Đột Phá sang Minh Kình."
                 } else {
                     val speedMult = GameFormulas.effectiveCultivationSpeedMultiplier(current, stats)
                     cycleElapsed += dt * speedMult
                     if (cycleElapsed >= stats.chuThienDurationSec) {
                         cycleElapsed = 0.0
                         val stamCost = stats.cycleStaminaCost
+                        val hpCost = if (isPhamTranQiCompression) GameCatalog.QI_BLOOD_CYCLE_HP_COST else 0.0
                         val hasEnoughStam = stamina >= stamCost
-                        if (!hasEnoughStam) {
+                        val hasEnoughHp = hp >= hpCost
+                        if (!hasEnoughStam || !hasEnoughHp) {
                             isCultivating = false
                             cycleElapsed = 0.0
                             if (current.autoSustainEnabled && isOnMat) {
@@ -448,29 +456,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                                 suspendedForRest = "MAT"
                             } else {
                                 courtyardActivity = CourtyardActivity.IDLE
-                                stopActivityReason = "Thể Lực không đủ (${GameFormulas.formatDecimal(stamCost, 0)} TL) để hoàn tất Chu Thiên."
+                                stopActivityReason = if (!hasEnoughHp) {
+                                    "Sinh Mệnh không đủ (${hpCost.toInt()} HP) để nén Khí Huyết."
+                                } else {
+                                    "Thể Lực không đủ (${GameFormulas.formatDecimal(stamCost, 0)} TL) để hoàn tất Chu Thiên."
+                                }
                             }
                         } else {
                             stamina = (stamina - stamCost).coerceAtLeast(0.0)
+                            if (hpCost > 0.0) {
+                                hp = (hp - hpCost).coerceAtLeast(0.0)
+                            }
                             totalCycles += 1
 
                             if (current.majorRealm == MajorRealm.PHAM_TRAN) {
                                 if (current.hasCompletedKhaiMach) {
-                                    val essenceGain = 49.5 + GameFormulas.voQuanTrainingBuff(current) * 20.0
-                                    val conv = GameFormulas.applyNutritionEssence(
-                                        currentQiBlood = cultProgress,
-                                        currentEssence = nutritionEssence,
-                                        addedEssence = essenceGain,
-                                        currentCompressedPeak = compressedPeak
-                                    )
-                                    cultProgress = conv.nextQiBlood
-                                    nutritionEssence = conv.remainingEssence
-                                    compressedPeak = conv.nextCompressedPeak
-                                    cycleCompletedGain = if (conv.gainedQiBlood > 0) {
-                                        "+${conv.gainedQiBlood} Khí Huyết  -${GameFormulas.formatDecimal(stamCost, 0)} Thể Lực"
+                                    val rawYield = stats.cycleYieldEstimate
+                                    val room = (GameCatalog.PHAM_TRAN_MAX_QI_BLOOD - cultProgress).coerceAtLeast(0.0)
+                                    val actualGain = min(rawYield, room)
+                                    cultProgress = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, cultProgress + rawYield)
+                                    compressedPeak = maxOf(compressedPeak, cultProgress)
+                                    val gainStr = if (kotlin.math.abs(actualGain - kotlin.math.round(actualGain)) < 0.005) {
+                                        actualGain.roundToInt().toString()
                                     } else {
-                                        "+${essenceGain.toInt()} Tinh Chất (${conv.remainingEssence.toInt()}/99)"
-                                    } to RealmResourceType.QI_BLOOD
+                                        GameFormulas.formatDecimal(actualGain, 1)
+                                    }
+                                    cycleCompletedGain = "+$gainStr Khí Huyết  -${hpCost.toInt()} Máu" to RealmResourceType.QI_BLOOD
                                 } else {
                                     cycleCompletedGain = "+Thuần Thục Bát Đoạn Cẩm" to RealmResourceType.LOCKED
                                 }
@@ -493,14 +504,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             }
 
                             if (isOnMat) {
-                                if (stamina < stamCost) {
+                                if (isPhamTranQiCompression && cultProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) {
+                                    isCultivating = false
+                                    courtyardActivity = CourtyardActivity.IDLE
+                                    stopActivityReason = "Khí Huyết đã đạt cực hạn 999/999! Hãy Đột Phá sang Minh Kình."
+                                } else if (stamina < stamCost || hp < hpCost) {
                                     isCultivating = false
                                     if (current.autoSustainEnabled) {
                                         courtyardActivity = CourtyardActivity.RESTING_ON_BED
                                         suspendedForRest = "MAT"
                                     } else {
                                         courtyardActivity = CourtyardActivity.IDLE
-                                        stopActivityReason = "Thể Lực đã cạn — hãy nghỉ trên Giường hoặc dùng Bếp Lửa."
+                                        stopActivityReason = if (hp < hpCost) {
+                                            "Sinh Mệnh dưới ${hpCost.toInt()} HP — hãy nghỉ trên Giường hoặc dùng Bếp Lửa."
+                                        } else {
+                                            "Thể Lực đã cạn — hãy nghỉ trên Giường hoặc dùng Bếp Lửa."
+                                        }
                                     }
                                 } else {
                                     isCultivating = true
@@ -672,14 +691,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             ) {
                 when {
                     suspendedForRest == "MAT" -> {
-                        suspendedForRest = null
-                        val maxSupported = GameFormulas.maxSupportedRealmForMartial(current)
-                        if (hasJoinedSect && current.majorRealm.order <= maxSupported.order) {
-                            courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT
-                            isCultivating = true
-                            cycleElapsed = 0.0
-                        } else {
+                        val needsQiCompressionHp = current.majorRealm == MajorRealm.PHAM_TRAN && current.hasCompletedKhaiMach
+                        if (needsQiCompressionHp && cultProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) {
+                            suspendedForRest = null
                             courtyardActivity = CourtyardActivity.IDLE
+                        } else if (!needsQiCompressionHp || hp >= GameCatalog.QI_BLOOD_CYCLE_HP_COST) {
+                            suspendedForRest = null
+                            val maxSupported = GameFormulas.maxSupportedRealmForMartial(current)
+                            if (hasJoinedSect && current.majorRealm.order <= maxSupported.order) {
+                                courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT
+                                isCultivating = true
+                                cycleElapsed = 0.0
+                            } else {
+                                courtyardActivity = CourtyardActivity.IDLE
+                            }
                         }
                     }
                     suspendedForRest.startsWith("JOB:") -> {
@@ -1298,6 +1323,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val stats = GameFormulas.computeStats(current)
+        val isPhamTranQiCompression = current.majorRealm == MajorRealm.PHAM_TRAN && current.hasCompletedKhaiMach
+        if (isPhamTranQiCompression && current.cultivationProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) {
+            emitToast("Khí Huyết đã đạt cực hạn 999/999! Hãy Đột Phá sang Minh Kình.", isPositive = false)
+            return
+        }
+        if (isPhamTranQiCompression && current.hp < GameCatalog.QI_BLOOD_CYCLE_HP_COST) {
+            emitToast("Cần ${GameCatalog.QI_BLOOD_CYCLE_HP_COST.toInt()} Sinh Mệnh để nén Khí Huyết! Hãy nghỉ trên Giường hoặc dùng Bếp Lửa.", isPositive = false)
+            return
+        }
         if (current.stamina < stats.cycleStaminaCost) {
             emitToast("Cần ${GameFormulas.formatDecimal(stats.cycleStaminaCost, 0)} Thể Lực! Hãy dùng Bếp Lửa hoặc Giường Nghỉ.", isPositive = false)
             return
@@ -1312,10 +1346,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 isAutoExpedition = false
             )
         }
-        val hint = if (current.majorRealm == MajorRealm.PHAM_TRAN && !current.hasCompletedKhaiMach) {
-            "Đang tọa thiền Bồ Đoàn: treo Bát Đoạn Cẩm lên Đài hướng tới 1.000 EXP Thuần Thục!"
-        } else {
-            "Bắt đầu Hành Công trên Bồ Đoàn (${GameFormulas.formatDecimal(stats.chuThienDurationSec, 1)}s/Chu Thiên)."
+        val hint = when {
+            current.majorRealm == MajorRealm.PHAM_TRAN && !current.hasCompletedKhaiMach ->
+                "Đang tọa thiền Bồ Đoàn: treo Bát Đoạn Cẩm lên Đài hướng tới 1.000 EXP Thuần Thục!"
+            isPhamTranQiCompression ->
+                "Bắt đầu nén Khí Huyết (-99 Máu → +${GameFormulas.formatDecimal(stats.cycleYieldEstimate, 1)} Khí Huyết / ${GameFormulas.formatDecimal(stats.chuThienDurationSec, 1)}s)."
+            else ->
+                "Bắt đầu Hành Công trên Bồ Đoàn (${GameFormulas.formatDecimal(stats.chuThienDurationSec, 1)}s/Chu Thiên)."
         }
         emitToast(hint, isPositive = true)
         triggerAutoSave()
@@ -2172,7 +2209,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
         }
         if (result.usedQty <= 0) {
             _state.update { result.nextState }
-            emitToast("Khí Huyết Phàm Trần đã đạt cực hạn 999 (+89.9%)!", isPositive = true)
+            emitToast("Khí Huyết Phàm Trần đã đạt cực hạn 999/999!", isPositive = true)
             return
         }
         _state.update { result.nextState }
@@ -2180,7 +2217,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
             ?: GameCatalog.seedByCropId(itemId)?.cropName
             ?: itemId
         emitToast(
-            "Bổ Nguyên (${result.usedQty}x $itemName): +${GameFormulas.formatDecimal(result.gainedQiPoints, 0)} Khí Huyết nén (${result.newPeak.toInt()}/999 • +${GameFormulas.formatDecimal(result.newLockedPct, 1)}%)!",
+            "Bổ Nguyên (${result.usedQty}x $itemName): +${GameFormulas.formatDecimal(result.gainedQiPoints, 0)} Khí Huyết nền (${result.newPeak.toInt()}/999)!",
             isPositive = true
         )
         triggerAutoSave()
@@ -3489,7 +3526,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
             val isBed = s.courtyardActivity == CourtyardActivity.RESTING_ON_BED
             val bedHpMult = if (isBed) GameFormulas.bedRestHpMultiplier(s.estateLevel) else 1.0
             val bedStamMult = if (isBed) GameFormulas.bedRestStaminaMultiplier(s.estateLevel) else 1.0
-            val newHp = min(stats.maxHp, satietyTick.nextHp + stats.hpRegenPerSec * bedHpMult * effectiveEfficiencySec)
+            var newHp = min(stats.maxHp, satietyTick.nextHp + stats.hpRegenPerSec * bedHpMult * effectiveEfficiencySec)
             var newStam = min(stats.maxStamina, s.stamina + stats.staminaRegenPerSec * bedStamMult * effectiveEfficiencySec)
 
             // 2b. Buff nấu ăn giảm dần theo thời gian tua nhanh
@@ -3523,28 +3560,38 @@ fun withdrawPedestalFund(amountCopper: Long) {
                     if (possibleCycles > 0) {
                         val stamCost = stats.cycleStaminaCost
                         val maxByStam = if (stamCost > 0.0) floor(newStam / stamCost).toInt() else possibleCycles
-                        val execCycles = min(possibleCycles, maxByStam).coerceAtLeast(0)
-                        if (execCycles > 0) {
-                            newStam = (newStam - execCycles * stamCost).coerceAtLeast(0.0)
-                            totalCycles += execCycles
-                            if (s.majorRealm == MajorRealm.PHAM_TRAN) {
-                                if (s.hasCompletedKhaiMach) {
-                                    val essenceGain = execCycles * (49.5 + GameFormulas.voQuanTrainingBuff(s) * 20.0)
-                                    val conv = GameFormulas.applyNutritionEssence(
-                                        currentQiBlood = cultProgress,
-                                        currentEssence = nutritionEssence,
-                                        addedEssence = essenceGain,
-                                        currentCompressedPeak = compressedPeak
-                                    )
-                                    cultProgress = conv.nextQiBlood
-                                    nutritionEssence = conv.remainingEssence
-                                    compressedPeak = conv.nextCompressedPeak
+                        if (s.majorRealm == MajorRealm.PHAM_TRAN) {
+                            if (s.hasCompletedKhaiMach) {
+                                val yieldPerCycle = stats.cycleYieldEstimate.coerceAtLeast(1.0)
+                                val room = (GameCatalog.PHAM_TRAN_MAX_QI_BLOOD - cultProgress).coerceAtLeast(0.0)
+                                val maxByRoom = if (room > 0.0) ceil(room / yieldPerCycle).toInt() else 0
+                                val maxByHp = floor(newHp / GameCatalog.QI_BLOOD_CYCLE_HP_COST).toInt()
+                                val execCycles = minOf(possibleCycles, maxByStam, maxByHp, maxByRoom).coerceAtLeast(0)
+                                if (execCycles > 0) {
+                                    newStam = (newStam - execCycles * stamCost).coerceAtLeast(0.0)
+                                    newHp = (newHp - execCycles * GameCatalog.QI_BLOOD_CYCLE_HP_COST).coerceAtLeast(0.0)
+                                    totalCycles += execCycles
+                                    cultProgress = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, cultProgress + execCycles * yieldPerCycle)
+                                    compressedPeak = maxOf(compressedPeak, cultProgress)
                                 }
+                                cycleElapsed = if (execCycles < possibleCycles) 0.0 else remCycleTime
                             } else {
+                                val execCycles = min(possibleCycles, maxByStam).coerceAtLeast(0)
+                                if (execCycles > 0) {
+                                    newStam = (newStam - execCycles * stamCost).coerceAtLeast(0.0)
+                                    totalCycles += execCycles
+                                }
+                                cycleElapsed = if (execCycles < possibleCycles) 0.0 else remCycleTime
+                            }
+                        } else {
+                            val execCycles = min(possibleCycles, maxByStam).coerceAtLeast(0)
+                            if (execCycles > 0) {
+                                newStam = (newStam - execCycles * stamCost).coerceAtLeast(0.0)
+                                totalCycles += execCycles
                                 cultProgress += execCycles * stats.cycleYieldEstimate
                             }
+                            cycleElapsed = if (execCycles < possibleCycles) 0.0 else remCycleTime
                         }
-                        cycleElapsed = if (execCycles < possibleCycles) 0.0 else remCycleTime
                     } else {
                         cycleElapsed = totalCycleTime
                     }

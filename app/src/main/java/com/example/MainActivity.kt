@@ -226,10 +226,7 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onEquipOrUnequip = viewModel::equipOrUnequipItem,
                                 onEnhanceEquipment = viewModel::enhanceEquipment,
                                 onFuseEquipment = viewModel::fuseEquipment,
-                                onUseConsumable = viewModel::useConsumable,
-                                onUseConsumableBatch = viewModel::useConsumableBatch,
                                 onUseBoNguyenTaiTao = viewModel::useBoNguyenTaiTao,
-                                onUseFood = viewModel::useFood,
                                 onGoToEquipmentShop = {
                                     viewModel.selectTab(BottomTab.TOWN)
                                     viewModel.openTownBuilding(TownBuilding.EQUIPMENT_SHOP)
@@ -249,7 +246,10 @@ fun CuuTieuAppRoot(viewModel: GameViewModel) {
                                 onGoToMarket = viewModel::jumpToMarket,
                                 onBreakthroughClick = { viewModel.openBreakthroughDialog(true) },
                                 onUpgradeEstate = viewModel::upgradeEstate,
-                                onToggleAutoSustain = viewModel::setAutoSustainEnabled
+                                onToggleAutoSustain = viewModel::setAutoSustainEnabled,
+                                onUseConsumable = viewModel::useConsumable,
+                                onUseConsumableBatch = viewModel::useConsumableBatch,
+                                onUseFood = viewModel::useFood
                             )
 
                             BottomTab.FARM -> FarmScreen(

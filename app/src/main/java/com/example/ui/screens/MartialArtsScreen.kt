@@ -3,7 +3,9 @@ package com.example.ui.screens
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.ui.components.CopperCoinIcon
 import com.example.ui.components.GoldIngotIcon
+import com.example.ui.components.InlineCurrencyWithIcons
 import com.example.ui.components.SilverIngotIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -332,7 +335,8 @@ internal fun WuxiaBeveledButton(
     dimmedWhenDisabled: Boolean = true,
     leadingIcon: (@Composable (Color) -> Unit)? = null,
     fontSize: Float = 10.5f,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
+    contentPadding: PaddingValues = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+    customContent: (@Composable RowScope.(Color) -> Unit)? = null
 ) {
     val jade = JadeTheme.colors
     val isDark = jade.isDark
@@ -416,20 +420,24 @@ internal fun WuxiaBeveledButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (leadingIcon != null) {
-                leadingIcon(textColor)
+            if (customContent != null) {
+                customContent(textColor)
+            } else {
+                if (leadingIcon != null) {
+                    leadingIcon(textColor)
+                }
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = fontSize.sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = fontSize.sp,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -726,13 +734,43 @@ private fun CoreBanMenhScrollCard(
                     Spacer(Modifier.width(8.dp))
 
                     if (!coreActive) {
+                        val awakenFont = if (compact) 9.8f else 10.4f
                         WuxiaBeveledButton(
                             text = "Thức Tỉnh (10 Bạc)",
                             tone = WuxiaBevelTone.CINNABAR,
-                            fontSize = if (compact) 9.8f else 10.4f,
+                            fontSize = awakenFont,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = if (ultraCompact) 6.dp else 7.dp),
                             onClick = onAwaken,
-                            modifier = Modifier.testTag("awaken_core_martial_button")
+                            modifier = Modifier
+                                .testTag("awaken_core_martial_button")
+                                .semantics { contentDescription = "Thức Tỉnh (10 Bạc)" },
+                            customContent = { tint ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Thức Tỉnh (10",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = awakenFont.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = tint,
+                                        maxLines = 1
+                                    )
+                                    SilverIngotIcon(size = 11.5.dp)
+                                    Text(
+                                        text = ")",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = awakenFont.sp
+                                        ),
+                                        color = tint,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         )
                     } else {
                         val metCount = evoPreview.conditions.count { it.met }
@@ -882,18 +920,34 @@ private fun AutoPedestalCard(
                             }
                         }
                     }
-                    Text(
-                        text = "+${GameFormulas.formatXpValue(stats.pedestalExpPerSec)} EXP/s nền • -${GameFormulas.formatCurrencyCompact(pedestalDef.costPerSecCopper.toLong())}/s/ô",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontSize = if (compact) 9.2.sp else 9.8.sp,
-                            lineHeight = 13.sp,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = jade.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val rateFont = if (compact) 9.2f else 9.8f
+                        Text(
+                            text = "+${GameFormulas.formatXpValue(stats.pedestalExpPerSec)} EXP/s nền •",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = WuxiaMonoFamily,
+                                fontSize = rateFont.sp,
+                                lineHeight = 13.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = jade.inkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        InlineCurrencyWithIcons(
+                            totalCopper = pedestalDef.costPerSecCopper.toLong(),
+                            textColor = jade.inkMuted,
+                            iconSize = 10.dp,
+                            fontSize = rateFont,
+                            fontWeight = FontWeight.Normal,
+                            spacedBy = 2.dp,
+                            prefix = "-",
+                            suffix = "/s/ô"
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(8.dp))
@@ -1015,37 +1069,79 @@ Column(
 
         // Đồng lẻ, chỉ hiện khi có
         if (fundCopperRemainder > 0L) {
-            Text(
-                text = "+${fundCopperRemainder} đồng",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.sp
-                ),
-                color = jade.inkMuted,
-                maxLines = 1
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "$fundCopperRemainder đồng"
+                }
+            ) {
+                CopperCoinIcon(size = 11.dp)
+                Text(
+                    text = fundCopperRemainder.toString(),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 9.5.sp else 10.sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = jade.coinCopper,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
 
         val activeBurnSec = hungIds.size * pedestalDef.costPerSecCopper
-        val burnHint = if (activeBurnSec > 0.0 && fundWhole > 0L) {
-            "~${GameFormulas.formatDuration(state.pedestalFundCopper / activeBurnSec)}"
-        } else if (activeBurnSec > 0.0) {
-            "-${GameFormulas.formatCurrencyCompact(activeBurnSec.toLong())}/s"
-        } else {
-            "Chưa tốn Đồng"
+        val burnFont = if (compact) 9f else 9.6f
+        when {
+            activeBurnSec > 0.0 && fundWhole > 0L -> {
+                Text(
+                    text = "~${GameFormulas.formatDuration(state.pedestalFundCopper / activeBurnSec)}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = WuxiaMonoFamily,
+                        fontSize = burnFont.sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = jade.inkMuted,
+                    maxLines = 1
+                )
+            }
+            activeBurnSec > 0.0 -> {
+                InlineCurrencyWithIcons(
+                    totalCopper = activeBurnSec.toLong(),
+                    textColor = jade.inkMuted,
+                    iconSize = 10.dp,
+                    fontSize = burnFont,
+                    fontWeight = FontWeight.Normal,
+                    spacedBy = 2.dp,
+                    prefix = "-",
+                    showPerSecSuffix = true
+                )
+            }
+            else -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = "Chưa tốn Đồng"
+                    }
+                ) {
+                    Text(
+                        text = "Chưa tốn",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = WuxiaMonoFamily,
+                            fontSize = burnFont.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = jade.inkMuted,
+                        maxLines = 1
+                    )
+                    CopperCoinIcon(size = 10.dp)
+                }
+            }
         }
-
-        Text(
-            text = burnHint,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = WuxiaMonoFamily,
-                fontSize = if (compact) 9.sp else 9.6.sp,
-                fontFeatureSettings = "tnum"
-            ),
-            color = jade.inkMuted,
-            maxLines = 1
-        )
     }
 
 
@@ -1093,7 +1189,7 @@ Column(
             }
         )
 
-        // Chọn bạc hoặc vàng
+        // Chọn bạc hoặc vàng (chỉ hiển thị icon)
         WuxiaBeveledButton(
             text = if (useGoldCurrency) "Vàng" else "Bạc",
             tone = if (useGoldCurrency) {
@@ -1101,22 +1197,24 @@ Column(
             } else {
                 WuxiaBevelTone.STONE
             },
-            leadingIcon = { tint ->
-                if (useGoldCurrency) {
-                    GoldIngotIcon(size = 13.dp)
-                } else {
-                    SilverIngotIcon(size = 13.dp)
-                }
-            },
-            fontSize = 9.5f,
-            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
             onClick = {
                 useGoldCurrency = !useGoldCurrency
                 confirmGoldArmed = false
             },
             modifier = Modifier
-                .weight(0.9f)
+                .weight(0.55f)
                 .testTag("pedestal_currency_selector")
+                .semantics {
+                    contentDescription = if (useGoldCurrency) "Đơn vị nạp quỹ: Vàng" else "Đơn vị nạp quỹ: Bạc"
+                },
+            customContent = {
+                if (useGoldCurrency) {
+                    GoldIngotIcon(size = 16.dp)
+                } else {
+                    SilverIngotIcon(size = 16.dp)
+                }
+            }
         )
 
         // Nhập tiền vào quỹ

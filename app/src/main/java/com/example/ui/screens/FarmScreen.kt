@@ -75,6 +75,7 @@ import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.ui.components.GlowingProgressBar
+import com.example.ui.components.InlineCurrencyWithIcons
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.pressScale
 import com.example.ui.theme.JadeCardShape
@@ -720,18 +721,13 @@ private fun FarmGridCell(
                         tint = jade.brassGold.copy(alpha = 0.88f),
                         modifier = Modifier.size(if (compact) 17.dp else 20.dp)
                     )
-                    Text(
-                        text = GameFormulas.formatCurrencyCompact(cost),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 8.4.sp else 9.3.sp,
-                            lineHeight = 12.sp
-                        ),
-                        color = jade.coinGold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                    InlineCurrencyWithIcons(
+                        totalCopper = cost,
+                        textColor = jade.coinGold,
+                        iconSize = if (compact) 10.dp else 11.dp,
+                        fontSize = if (compact) 8.4f else 9.3f,
+                        spacedBy = 2.dp,
+                        horizontalAlignment = Alignment.CenterHorizontally
                     )
                 }
             }

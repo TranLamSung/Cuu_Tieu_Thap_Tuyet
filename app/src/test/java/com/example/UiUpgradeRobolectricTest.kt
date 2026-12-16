@@ -21,6 +21,7 @@ import com.example.ui.components.FixedGameHeader
 import com.example.ui.components.MartialChronicleDialog
 import com.example.ui.components.MilestoneSealOverlay
 import com.example.ui.components.SettingsDialog
+import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MartialArtsScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.theme.CuuTieuTheme
@@ -150,10 +151,7 @@ class UiUpgradeRobolectricTest {
                         onEquipOrUnequip = {},
                         onEnhanceEquipment = {},
                         onFuseEquipment = {},
-                        onUseConsumable = {},
-                        onUseConsumableBatch = { _, _ -> },
                         onUseBoNguyenTaiTao = { _, _ -> },
-                        onUseFood = {},
                         onGoToEquipmentShop = {},
                         onOpenExpedition = {}
                     )
@@ -167,9 +165,37 @@ class UiUpgradeRobolectricTest {
                 useUnmergedTree = true
             ).assertExists()
         }
-
+        composeRule.onNodeWithTag("consumables_bag_button").assertDoesNotExist()
         composeRule.onNodeWithTag("stat_row_luc_dao").performClick()
         composeRule.onNodeWithTag("stat_source_dialog").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeScreen_showsBagButtonAndOpensConsumablesDialog() {
+        val state = GameState.newGame()
+        val stats = GameFormulas.computeStats(state)
+
+        composeRule.setContent {
+            CuuTieuTheme {
+                Box(modifier = Modifier.size(390.dp, 620.dp)) {
+                    HomeScreen(
+                        state = state,
+                        stats = stats,
+                        floatingGains = emptyList(),
+                        onToggleBedRest = {},
+                        onToggleMeditationMat = {},
+                        onCookRecipe = {},
+                        onGoToMarket = {},
+                        onBreakthroughClick = {},
+                        onUpgradeEstate = {},
+                        onToggleAutoSustain = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("consumables_bag_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("consumables_bag_dialog").assertIsDisplayed()
     }
 
     @Test

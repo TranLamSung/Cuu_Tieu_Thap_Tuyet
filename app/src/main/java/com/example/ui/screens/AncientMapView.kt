@@ -56,6 +56,7 @@ import com.example.model.CourtyardActivity
 import com.example.model.GameFormulas
 import com.example.model.GameState
 import com.example.model.TownBuilding
+import com.example.ui.components.InlineCurrencyWithIcons
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.pressScale
 import com.example.ui.components.ricePaperGrain
@@ -186,6 +187,9 @@ private data class MapMarkerSpec(
     val testTag: String,
     val badgeDotColor: Color? = null,
     val microTag: String? = null,
+    val microCurrencyCopper: Long? = null,
+    val microCurrencyPrefix: String = "",
+    val microCurrencyPerSec: Boolean = false,
     val microTagColor: Color? = null,
     val accentColor: Color,
     val isPrimary: Boolean = false,
@@ -274,11 +278,13 @@ fun AncientWorldMapView(
             iconType = MapIconType.ESTATE,
             testTag = TownBuilding.ESTATE.testTag,
             badgeDotColor = if (pendingCopper > 0L) palette.alertGold else null,
-            microTag = when {
-                pendingCopper > 0L -> "+${GameFormulas.formatCurrencyCompact(pendingCopper)}"
-                stats.passiveIncomePerSecCopper > 0L -> "+${GameFormulas.formatCurrencyCompact(stats.passiveIncomePerSecCopper)}/s"
+            microCurrencyCopper = when {
+                pendingCopper > 0L -> pendingCopper
+                stats.passiveIncomePerSecCopper > 0L -> stats.passiveIncomePerSecCopper
                 else -> null
             },
+            microCurrencyPrefix = "+",
+            microCurrencyPerSec = pendingCopper <= 0L && stats.passiveIncomePerSecCopper > 0L,
             microTagColor = jade.coinGold,
             accentColor = jade.brassGold,
             onClick = { onOpenBuilding(TownBuilding.ESTATE) }
@@ -654,7 +660,12 @@ private fun AncientMapLocationMarker(
             .semantics {
                 contentDescription = buildString {
                     append(spec.title)
-                    if (spec.microTag != null) {
+                    if (spec.microCurrencyCopper != null) {
+                        append(" — ")
+                        append(spec.microCurrencyPrefix)
+                        append(GameFormulas.formatCurrencyCompact(spec.microCurrencyCopper))
+                        if (spec.microCurrencyPerSec) append("/s")
+                    } else if (spec.microTag != null) {
                         append(" — ")
                         append(spec.microTag)
                     }
@@ -709,7 +720,18 @@ private fun AncientMapLocationMarker(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (spec.microTag != null) {
+                if (spec.microCurrencyCopper != null) {
+                    InlineCurrencyWithIcons(
+                        totalCopper = spec.microCurrencyCopper,
+                        textColor = spec.microTagColor ?: spec.accentColor,
+                        iconSize = 8.5.dp,
+                        fontSize = 8f,
+                        spacedBy = 2.dp,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        prefix = spec.microCurrencyPrefix.ifEmpty { null },
+                        showPerSecSuffix = spec.microCurrencyPerSec
+                    )
+                } else if (spec.microTag != null) {
                     Text(
                         text = spec.microTag,
                         style = MaterialTheme.typography.labelSmall.copy(

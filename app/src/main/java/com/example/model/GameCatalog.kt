@@ -21,8 +21,9 @@ object GameCatalog {
     const val MAX_EQUIPMENT_TIER: Int = 10
     const val PHAM_TRAN_BREAKTHROUGH_MIN: Double = 100.0
     const val PHAM_TRAN_MAX_QI_BLOOD: Double = 999.0
+    const val QI_BLOOD_CYCLE_HP_COST: Double = 99.0        // Chu Thiên Phàm Trần: 99 máu -> +1 Khí Huyết
     const val QI_BLOOD_PER_INTERNAL_FORCE: Double = 999.0 // 999 Khí Huyết = 1 Nội Kình
-    const val QI_BLOOD_BONUS_PCT_PER_POINT: Double = 0.1  // Mỗi điểm 101..999 cộng +0.1%
+    const val QI_BLOOD_BONUS_PCT_PER_POINT: Double = 0.0  // Nén Khí Huyết chỉ quy đổi Nội Kình, không cộng vào 5 chỉ số khác
     const val REAL_SECONDS_PER_GAME_DAY: Double = 24.0    // 24 giây thực tế = 1 ngày trong game
     const val DAYS_PER_MONTH: Int = 30
     const val MONTHS_PER_YEAR: Int = 12
@@ -201,8 +202,8 @@ object GameCatalog {
     fun monthlyTuitionCostForRank(rank: Int): Long = sectRankDef(rank).monthlyTuitionCopper
 
     val plotUnlockCosts: List<Long> = listOf(
-        0L,
-        0L,
+        0L,         // Ô 1: Mở sẵn khởi đầu
+        1_500L,     // Ô 2: 1 Bạc 500 Đồng
         4_200L,     // Ô 3: 4 Bạc 200 Đồng
         12_500L,    // Ô 4: 12 Bạc 500 Đồng
         38_000L,    // Ô 5: 38 Bạc

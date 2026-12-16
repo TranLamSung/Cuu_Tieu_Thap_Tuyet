@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,6 +87,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -458,6 +461,266 @@ fun PassiveIncomePerSecRow(
             style = numStyle.copy(fontWeight = FontWeight.SemiBold),
             color = textColor
         )
+    }
+}
+
+/**
+ * Hiển thị lượng tiền tệ đồng bộ bằng icon (Vàng / Bạc / Đồng), tuyệt đối không dùng chữ đơn vị.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun InlineCurrencyWithIcons(
+    totalCopper: Long,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 12.dp,
+    fontSize: Float = 11.5f,
+    fontWeight: FontWeight = FontWeight.Bold,
+    spacedBy: Dp = 3.dp,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    prefix: String? = null,
+    suffix: String? = null,
+    showPerSecSuffix: Boolean = false
+) {
+    val breakdown = remember(totalCopper) { GameFormulas.splitCurrency(totalCopper) }
+    val style = MaterialTheme.typography.labelSmall.copy(
+        fontFamily = WuxiaMonoFamily,
+        fontWeight = fontWeight,
+        fontSize = fontSize.sp,
+        lineHeight = (fontSize + 3.5f).sp,
+        fontFeatureSettings = "tnum"
+    )
+    val prefixAttached = prefix != null && !prefix.endsWith(" ")
+    val prefixSeparate = prefix != null && prefix.endsWith(" ")
+    val resolvedSuffix = buildString {
+        if (showPerSecSuffix) append("/s")
+        if (!suffix.isNullOrEmpty()) append(suffix)
+    }
+    val suffixAttached = resolvedSuffix.isNotEmpty() && !resolvedSuffix.startsWith(" ")
+    val suffixSeparate = resolvedSuffix.isNotEmpty() && resolvedSuffix.startsWith(" ")
+    val accessibleText = "${prefix.orEmpty()}${GameFormulas.formatCurrencyCompact(totalCopper)}$resolvedSuffix"
+
+    val hasGold = breakdown.gold > 0L
+    val hasSilver = breakdown.silver > 0L
+    val hasCopper = breakdown.copper > 0L || (!hasGold && !hasSilver)
+    val firstUnit = when {
+        hasGold -> 0
+        hasSilver -> 1
+        else -> 2
+    }
+    val lastUnit = when {
+        hasCopper -> 2
+        hasSilver -> 1
+        else -> 0
+    }
+
+    FlowRow(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = accessibleText
+        },
+        horizontalArrangement = Arrangement.spacedBy(spacedBy, horizontalAlignment),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        if (prefixSeparate) {
+            Text(
+                text = prefix!!.trimEnd(),
+                style = style,
+                color = textColor,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
+        }
+        if (hasGold) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.align(Alignment.CenterVertically)
+            ) {
+                val amtText = if (prefixAttached && firstUnit == 0) "$prefix${breakdown.gold}" else "${breakdown.gold}"
+                Text(text = amtText, style = style, color = textColor, maxLines = 1, softWrap = false)
+                GoldIngotIcon(size = iconSize)
+                if (suffixAttached && lastUnit == 0) {
+                    Text(text = resolvedSuffix, style = style, color = textColor, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        if (hasSilver) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.align(Alignment.CenterVertically)
+            ) {
+                val amtText = if (prefixAttached && firstUnit == 1) "$prefix${breakdown.silver}" else "${breakdown.silver}"
+                Text(text = amtText, style = style, color = textColor, maxLines = 1, softWrap = false)
+                SilverIngotIcon(size = iconSize)
+                if (suffixAttached && lastUnit == 1) {
+                    Text(text = resolvedSuffix, style = style, color = textColor, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        if (hasCopper) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.align(Alignment.CenterVertically)
+            ) {
+                val amtText = if (prefixAttached && firstUnit == 2) "$prefix${breakdown.copper}" else "${breakdown.copper}"
+                Text(text = amtText, style = style, color = textColor, maxLines = 1, softWrap = false)
+                CopperCoinIcon(size = iconSize)
+                if (suffixAttached && lastUnit == 2) {
+                    Text(text = resolvedSuffix, style = style, color = textColor, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        if (suffixSeparate) {
+            Text(
+                text = resolvedSuffix.trimStart(),
+                style = style,
+                color = textColor,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
+        }
+    }
+}
+
+private val CurrencyTextTokenRegex = Regex("""([+-]?\d[\d.,]*)\s*(Vàng|Bạc|Đồng)\b""", RegexOption.IGNORE_CASE)
+
+private sealed interface RichCurrencyPart {
+    data class Word(val text: String) : RichCurrencyPart
+    data class Currency(
+        val leading: String,
+        val amount: String,
+        val unitLower: String,
+        val trailing: String
+    ) : RichCurrencyPart
+}
+
+private fun parseRichCurrencyParts(text: String): List<RichCurrencyPart> {
+    val matches = CurrencyTextTokenRegex.findAll(text).toList()
+    if (matches.isEmpty()) return emptyList()
+
+    val parts = mutableListOf<RichCurrencyPart>()
+    var cursor = 0
+    for (match in matches) {
+        var before = if (match.range.first > cursor) text.substring(cursor, match.range.first) else ""
+        var leading = ""
+        if (before.isNotEmpty() && !before.last().isWhitespace()) {
+            val lastWs = before.lastIndexOfAny(charArrayOf(' ', '\n', '\t'))
+            leading = if (lastWs >= 0) before.substring(lastWs + 1) else before
+            before = if (lastWs >= 0) before.substring(0, lastWs + 1) else ""
+        }
+        if (before.isNotBlank()) {
+            before.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { w ->
+                parts.add(RichCurrencyPart.Word(w))
+            }
+        }
+
+        var nextIdx = match.range.last + 1
+        var trailing = ""
+        if (nextIdx < text.length && !text[nextIdx].isWhitespace()) {
+            var endIdx = nextIdx
+            while (endIdx < text.length && !text[endIdx].isWhitespace()) {
+                endIdx++
+            }
+            trailing = text.substring(nextIdx, endIdx)
+            nextIdx = endIdx
+        }
+
+        parts.add(
+            RichCurrencyPart.Currency(
+                leading = leading,
+                amount = match.groupValues[1],
+                unitLower = match.groupValues[2].lowercase(),
+                trailing = trailing
+            )
+        )
+        cursor = nextIdx
+    }
+    if (cursor < text.length) {
+        val tail = text.substring(cursor).trim()
+        if (tail.isNotEmpty()) {
+            tail.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { w ->
+                parts.add(RichCurrencyPart.Word(w))
+            }
+        }
+    }
+    return parts
+}
+
+/**
+ * Thay thế tự động mọi cụm "<số> Vàng/Bạc/Đồng" trong chuỗi văn bản bằng icon tiền tệ tương ứng.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RichCurrencyText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 11.5.dp,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start
+) {
+    val parts = remember(text) { parseRichCurrencyParts(text) }
+    if (parts.isEmpty()) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            modifier = modifier
+        )
+        return
+    }
+    FlowRow(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = text
+        },
+        horizontalArrangement = Arrangement.spacedBy(3.dp, horizontalAlignment),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        parts.forEach { part ->
+            when (part) {
+                is RichCurrencyPart.Word -> {
+                    Text(
+                        text = part.text,
+                        style = style,
+                        color = color,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                }
+                is RichCurrencyPart.Currency -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    ) {
+                        Text(
+                            text = "${part.leading}${part.amount}",
+                            style = style,
+                            color = color,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        when (part.unitLower) {
+                            "vàng" -> GoldIngotIcon(size = iconSize)
+                            "bạc" -> SilverIngotIcon(size = iconSize)
+                            else -> CopperCoinIcon(size = iconSize)
+                        }
+                        if (part.trailing.isNotEmpty()) {
+                            Text(
+                                text = part.trailing,
+                                style = style,
+                                color = color,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1600,15 +1863,17 @@ fun BreakthroughDialog(
                                             )
                                             Spacer(Modifier.width(8.dp))
                                             Column {
-                                                Text(
+                                                RichCurrencyText(
                                                     text = cond.label,
                                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSurface
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    iconSize = 11.5.dp
                                                 )
-                                                Text(
+                                                RichCurrencyText(
                                                     text = cond.detail,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    iconSize = 10.5.dp
                                                 )
                                             }
                                         }
@@ -1649,7 +1914,7 @@ fun BreakthroughDialog(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Khí Huyết hiện đạt ${GameFormulas.formatDecimal(activePreview.currentAmount, 0)}/999. Nén thêm sẽ tăng vĩnh viễn +${GameFormulas.formatDecimal((999.0 - activePreview.currentAmount).coerceAtLeast(0.0) * GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT, 1)}% căn cốt (có thể dùng Bổ Nguyên Tái Tạo ở Minh Kình+ để bù sau).",
+                                    text = "Khí Huyết hiện đạt ${GameFormulas.formatDecimal(activePreview.currentAmount, 0)}/999. Nén thêm sẽ quy đổi nhiều Nội Kình khởi đầu hơn khi lên Minh Kình và giữ mốc Thập Tuyệt (có thể dùng Bổ Nguyên Tái Tạo ở Minh Kình+ để bù mốc sau).",
                                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )

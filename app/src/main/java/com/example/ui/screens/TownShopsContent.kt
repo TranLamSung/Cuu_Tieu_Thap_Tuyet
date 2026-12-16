@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,14 +75,12 @@ import com.example.model.MartialGrade
 import com.example.model.MartialType
 import com.example.model.ProfessionProgress
 import com.example.model.VillageJobDef
-import com.example.ui.components.CopperCoinIcon
 import com.example.ui.components.GlowingProgressBar
-import com.example.ui.components.GoldIngotIcon
+import com.example.ui.components.InlineCurrencyWithIcons
 import com.example.ui.components.JadeCard
 import com.example.ui.components.RarityBadge
 import com.example.ui.components.RarityItemIconBox
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SilverIngotIcon
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.pressScale
@@ -121,7 +122,8 @@ internal fun TownBeveledActionButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     fontSize: Float = 11f,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
+    contentPadding: PaddingValues = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+    customContent: (@Composable RowScope.(Color) -> Unit)? = null
 ) {
     val jade = JadeTheme.colors
     val isDark = jade.isDark
@@ -226,18 +228,27 @@ internal fun TownBeveledActionButton(
             .padding(contentPadding),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = fontSize.sp,
-                fontFeatureSettings = "tnum"
-            ),
-            color = palette.text,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (customContent != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                customContent(palette.text)
+            }
+        } else {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = fontSize.sp,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = palette.text,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -444,15 +455,15 @@ fun LazyListScope.manualShopItems(
             Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Giá: ${GameFormulas.formatCurrencyCompact(def.priceCopper)}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = if (canAfford || owned) jade.coinGold else jade.cinnabar
+                InlineCurrencyWithIcons(
+                    totalCopper = def.priceCopper,
+                    textColor = if (canAfford || owned) jade.coinGold else jade.cinnabar,
+                    iconSize = 11.5.dp,
+                    fontSize = 11f,
+                    prefix = "Giá: "
                 )
                 val reqLabel = buildString {
                     append("Mở: ")
@@ -703,22 +714,20 @@ fun LazyListScope.alchemyShopItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = GameFormulas.formatCurrencyCompact(pill.priceCopper),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = jade.coinGold
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    InlineCurrencyWithIcons(
+                        totalCopper = pill.priceCopper,
+                        textColor = jade.coinGold,
+                        iconSize = 12.dp,
+                        fontSize = 11.5f
                     )
-                    Text(
-                        text = "Bán: ${GameFormulas.formatCurrencyCompact(pill.sellPriceCopper)}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontSize = 9.5.sp
-                        ),
-                        color = jade.inkMuted
+                    InlineCurrencyWithIcons(
+                        totalCopper = pill.sellPriceCopper,
+                        textColor = jade.inkMuted,
+                        iconSize = 10.dp,
+                        fontSize = 9.5f,
+                        fontWeight = FontWeight.Normal,
+                        prefix = "Bán: "
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -743,6 +752,7 @@ fun LazyListScope.alchemyShopItems(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.equipmentShopItems(
     state: GameState,
     slotFilter: EquipmentSlot?,
@@ -862,15 +872,41 @@ fun LazyListScope.equipmentShopItems(
                 color = jade.accentText
             )
             Spacer(Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = "Giá: ${GameFormulas.formatCurrencyCompact(eq.priceCopper)} • Bán: ${GameFormulas.formatCurrencyCompact(eq.sellPriceCopper)}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = WuxiaMonoFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = if (canAfford || owned) jade.coinGold else jade.cinnabar
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val priceColor = if (canAfford || owned) jade.coinGold else jade.cinnabar
+                FlowRow(
+                    modifier = Modifier.weight(1f, fill = false),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    InlineCurrencyWithIcons(
+                        totalCopper = eq.priceCopper,
+                        textColor = priceColor,
+                        iconSize = 11.5.dp,
+                        fontSize = 11f,
+                        prefix = "Giá: ",
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                        color = priceColor,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                    InlineCurrencyWithIcons(
+                        totalCopper = eq.sellPriceCopper,
+                        textColor = priceColor,
+                        iconSize = 11.dp,
+                        fontSize = 11f,
+                        prefix = "Bán: ",
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Yêu cầu: ${eq.minRealm.displayName}",
                     style = MaterialTheme.typography.labelSmall,
@@ -881,6 +917,7 @@ fun LazyListScope.equipmentShopItems(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.equipmentMaterialShopItems(
     state: GameState,
     onBuyEquipmentMaterial: (String, Int) -> Unit
@@ -975,23 +1012,41 @@ fun LazyListScope.equipmentMaterialShopItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = GameFormulas.formatCurrencyCompact(mat.priceCopper) +
-                            if (!realmOk) " • Cần ${mat.minRealm.displayName}" else "",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = if (!realmOk) jade.cinnabar else jade.coinGold
-                    )
-                    Text(
-                        text = "Bán: ${GameFormulas.formatCurrencyCompact(mat.sellPriceCopper)}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontSize = 9.5.sp
-                        ),
-                        color = jade.inkMuted
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    val matPriceColor = if (!realmOk) jade.cinnabar else jade.coinGold
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        InlineCurrencyWithIcons(
+                            totalCopper = mat.priceCopper,
+                            textColor = matPriceColor,
+                            iconSize = 11.5.dp,
+                            fontSize = 11f,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        if (!realmOk) {
+                            Text(
+                                text = "• Cần ${mat.minRealm.displayName}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = matPriceColor,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
+                    }
+                    InlineCurrencyWithIcons(
+                        totalCopper = mat.sellPriceCopper,
+                        textColor = jade.inkMuted,
+                        iconSize = 10.dp,
+                        fontSize = 9.5f,
+                        fontWeight = FontWeight.Normal,
+                        prefix = "Bán: "
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1171,6 +1226,7 @@ fun LazyListScope.villageJobItems(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JobDetailDialog(
     job: VillageJobDef,
@@ -1314,13 +1370,13 @@ fun JobDetailDialog(
                                 val wageBonusTag = if (stats.jobWageBonusPct >= 0.1) {
                                     " (+${GameFormulas.formatDecimal(stats.jobWageBonusPct, 1)}% Lực Đạo)"
                                 } else ""
-                                Text(
-                                    text = "• Ngân lượng: +${GameFormulas.formatCurrencyCompact(wage)}$wageBonusTag",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = WuxiaMonoFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = jade.coinGold
+                                InlineCurrencyWithIcons(
+                                    totalCopper = wage,
+                                    textColor = jade.coinGold,
+                                    iconSize = 11.5.dp,
+                                    fontSize = 11f,
+                                    prefix = "• Ngân lượng: +",
+                                    suffix = wageBonusTag.ifEmpty { null }
                                 )
                                 Text(
                                     text = "• Căn cốt: +${GameFormulas.formatProfessionStatGain(statGain)} ${job.statType.displayName}",
@@ -1364,11 +1420,26 @@ fun JobDetailDialog(
                                     color = jade.inkMuted
                                 )
                                 if (hasNextLevel) {
-                                    Text(
-                                        text = "• Cấp ${prog.level + 1}: +${GameFormulas.formatCurrencyCompact(nextLevelWage)} • +${GameFormulas.formatProfessionStatGain(nextLevelStat)} ${job.statType.displayName}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                        color = jade.accentText
-                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        InlineCurrencyWithIcons(
+                                            totalCopper = nextLevelWage,
+                                            textColor = jade.accentText,
+                                            iconSize = 11.dp,
+                                            fontSize = 11f,
+                                            fontWeight = FontWeight.Normal,
+                                            prefix = "• Cấp ${prog.level + 1}: +",
+                                            modifier = Modifier.align(Alignment.CenterVertically)
+                                        )
+                                        Text(
+                                            text = "• +${GameFormulas.formatProfessionStatGain(nextLevelStat)} ${job.statType.displayName}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
+                                            color = jade.accentText,
+                                            modifier = Modifier.align(Alignment.CenterVertically)
+                                        )
+                                    }
                                 } else if (nextTierRealmName != null) {
                                     Text(
                                         text = "• Đã đạt Cấp 10 bậc này — đột phá $nextTierRealmName để tiến hóa lên Bậc ${prog.tier + 1}.",
@@ -1387,51 +1458,6 @@ fun JobDetailDialog(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun InlineCurrencyWithIcons(
-    totalCopper: Long,
-    textColor: Color,
-    modifier: Modifier = Modifier,
-    iconSize: Dp = 12.dp,
-    fontSize: Float = 11.5f,
-    showPerSecSuffix: Boolean = false
-) {
-    val breakdown = GameFormulas.splitCurrency(totalCopper)
-    val style = MaterialTheme.typography.labelSmall.copy(
-        fontFamily = WuxiaMonoFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = fontSize.sp,
-        fontFeatureSettings = "tnum"
-    )
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        if (breakdown.gold > 0) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "${breakdown.gold}", style = style, color = textColor, maxLines = 1, softWrap = false)
-                GoldIngotIcon(size = iconSize)
-            }
-        }
-        if (breakdown.silver > 0) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "${breakdown.silver}", style = style, color = textColor, maxLines = 1, softWrap = false)
-                SilverIngotIcon(size = iconSize)
-            }
-        }
-        if (breakdown.copper > 0 || (breakdown.gold == 0L && breakdown.silver == 0L)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "${breakdown.copper}", style = style, color = textColor, maxLines = 1, softWrap = false)
-                CopperCoinIcon(size = iconSize)
-            }
-        }
-        if (showPerSecSuffix) {
-            Text(text = "/s", style = style, color = textColor, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -1859,22 +1885,20 @@ fun LazyListScope.marketIngredientsItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = GameFormulas.formatCurrencyCompact(ing.priceCopper),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = jade.coinGold
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    InlineCurrencyWithIcons(
+                        totalCopper = ing.priceCopper,
+                        textColor = jade.coinGold,
+                        iconSize = 12.dp,
+                        fontSize = 11.5f
                     )
-                    Text(
-                        text = "Bán: ${GameFormulas.formatCurrencyCompact(ing.sellPriceCopper)}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontSize = 9.5.sp
-                        ),
-                        color = jade.inkMuted
+                    InlineCurrencyWithIcons(
+                        totalCopper = ing.sellPriceCopper,
+                        textColor = jade.inkMuted,
+                        iconSize = 10.dp,
+                        fontSize = 9.5f,
+                        fontWeight = FontWeight.Normal,
+                        prefix = "Bán: "
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1899,6 +1923,7 @@ fun LazyListScope.marketIngredientsItems(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.marketFertilizersItems(
     state: GameState,
     onBuyFertilizer: (String, Int) -> Unit
@@ -1987,23 +2012,41 @@ fun LazyListScope.marketFertilizersItems(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = GameFormulas.formatCurrencyCompact(fert.priceCopper) +
-                            if (!realmOk) " • Cần ${fert.minRealm.displayName}" else "",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = if (!realmOk) jade.cinnabar else jade.coinGold
-                    )
-                    Text(
-                        text = "Bán: ${GameFormulas.formatCurrencyCompact(fert.sellPriceCopper)}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = WuxiaMonoFamily,
-                            fontSize = 9.5.sp
-                        ),
-                        color = jade.inkMuted
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    val fertPriceColor = if (!realmOk) jade.cinnabar else jade.coinGold
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        InlineCurrencyWithIcons(
+                            totalCopper = fert.priceCopper,
+                            textColor = fertPriceColor,
+                            iconSize = 11.5.dp,
+                            fontSize = 11f,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        if (!realmOk) {
+                            Text(
+                                text = "• Cần ${fert.minRealm.displayName}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = WuxiaMonoFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = fertPriceColor,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
+                    }
+                    InlineCurrencyWithIcons(
+                        totalCopper = fert.sellPriceCopper,
+                        textColor = jade.inkMuted,
+                        iconSize = 10.dp,
+                        fontSize = 9.5f,
+                        fontWeight = FontWeight.Normal,
+                        prefix = "Bán: "
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

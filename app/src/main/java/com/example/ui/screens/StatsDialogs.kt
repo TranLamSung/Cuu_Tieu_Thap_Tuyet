@@ -69,6 +69,7 @@ import com.example.model.GameState
 import com.example.model.ItemRarity
 import com.example.model.RegenBreakdown
 import com.example.model.StatBlock
+import com.example.ui.components.InlineCurrencyWithIcons
 import com.example.ui.components.RarityItemIconBox
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
@@ -410,12 +411,14 @@ internal fun StatSourceDialog(
                                 isPrefixPlus = true,
                                 accent = jade.coinGold
                             )
-                            StatSourceRow(
-                                label = qiPctLabel,
-                                value = breakdown.fromQiBlood,
-                                isPrefixPlus = true,
-                                accent = jade.coinGold
-                            )
+                            if (breakdown.fromQiBlood > 0.0) {
+                                StatSourceRow(
+                                    label = qiPctLabel,
+                                    value = breakdown.fromQiBlood,
+                                    isPrefixPlus = true,
+                                    accent = jade.coinGold
+                                )
+                            }
                             if (breakdown.martialSetTotalBonusPct > 0.0) {
                                 StatSourceRow(
                                     label = "Cộng hưởng Bộ Võ Học (+${GameFormulas.formatDecimal(breakdown.martialSetTotalBonusPct, 0)}%)",
@@ -1090,6 +1093,7 @@ private fun EquipmentSetCatalogCard(
 
 // ==================== POPUP 4: CHỌN TRANG BỊ THEO Ô ====================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EquipmentPickerDialog(
     slot: EquipmentSlot,
@@ -1347,12 +1351,9 @@ internal fun EquipmentPickerDialog(
                                                 } else {
                                                     "Cường Hóa +${enhPreview.nextEnhance}"
                                                 }
-                                                val enhDetail = if (enhPreview.isMaxEnhance) {
-                                                    "Đã đạt đỉnh"
-                                                } else {
-                                                    val matName = enhPreview.requiredMaterialDef?.name ?: "Khoáng"
-                                                    "${enhPreview.ownedMaterialCount}/${enhPreview.requiredMaterialCount} $matName • ${GameFormulas.formatCurrencyCompact(enhPreview.copperCost)}"
-                                                }
+                                                val enhDetailColor = if (enhPreview.canEnhance) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else jade.inkMuted
 
                                                 val subShape = RoundedCornerShape(6.dp)
                                                 Surface(
@@ -1385,19 +1386,45 @@ internal fun EquipmentPickerDialog(
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        Text(
-                                                            text = enhDetail,
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontFamily = WuxiaMonoFamily,
-                                                                fontSize = 8.6.sp,
-                                                                lineHeight = 11.sp
-                                                            ),
-                                                            color = if (enhPreview.canEnhance) {
-                                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                                            } else jade.inkMuted,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
+                                                        if (enhPreview.isMaxEnhance) {
+                                                            Text(
+                                                                text = "Đã đạt đỉnh",
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontFamily = WuxiaMonoFamily,
+                                                                    fontSize = 8.6.sp,
+                                                                    lineHeight = 11.sp
+                                                                ),
+                                                                color = enhDetailColor,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        } else {
+                                                            val matName = enhPreview.requiredMaterialDef?.name ?: "Khoáng"
+                                                            FlowRow(
+                                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "${enhPreview.ownedMaterialCount}/${enhPreview.requiredMaterialCount} $matName •",
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontFamily = WuxiaMonoFamily,
+                                                                        fontSize = 8.6.sp,
+                                                                        lineHeight = 11.sp
+                                                                    ),
+                                                                    color = enhDetailColor,
+                                                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                                                )
+                                                                InlineCurrencyWithIcons(
+                                                                    totalCopper = enhPreview.copperCost,
+                                                                    textColor = enhDetailColor,
+                                                                    iconSize = 9.5.dp,
+                                                                    fontSize = 8.6f,
+                                                                    fontWeight = FontWeight.Normal,
+                                                                    spacedBy = 2.dp,
+                                                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
 
@@ -1406,17 +1433,9 @@ internal fun EquipmentPickerDialog(
                                                 } else {
                                                     "Dung Hợp ${fusePreview.nextTier}P"
                                                 }
-                                                val fuseDetail = if (fusePreview.isMaxTier) {
-                                                    "Phẩm chất tối thượng"
-                                                } else {
-                                                    val blankName = fusePreview.requiredBlankDef?.name ?: "Phôi"
-                                                    val minName = fusePreview.requiredMineralDef?.name ?: "Khoáng"
-                                                    if (state.majorRealm.order < fusePreview.requiredRealm.order) {
-                                                        "Cần ${fusePreview.requiredRealm.displayName}"
-                                                    } else {
-                                                        "Phôi ${fusePreview.ownedBlankCount}/${fusePreview.requiredBlankCount} ($blankName) • Khoáng ${fusePreview.ownedMineralCount}/${fusePreview.requiredMineralCount} ($minName) • ${GameFormulas.formatCurrencyCompact(fusePreview.copperCost)}"
-                                                    }
-                                                }
+                                                val fuseDetailColor = if (fusePreview.canFuse) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else jade.inkMuted
 
                                                 Surface(
                                                     color = if (fusePreview.canFuse) {
@@ -1448,19 +1467,46 @@ internal fun EquipmentPickerDialog(
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        Text(
-                                                            text = fuseDetail,
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontFamily = WuxiaMonoFamily,
-                                                                fontSize = 8.6.sp,
-                                                                lineHeight = 11.sp
-                                                            ),
-                                                            color = if (fusePreview.canFuse) {
-                                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                                            } else jade.inkMuted,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
+                                                        if (fusePreview.isMaxTier || state.majorRealm.order < fusePreview.requiredRealm.order) {
+                                                            Text(
+                                                                text = if (fusePreview.isMaxTier) "Phẩm chất tối thượng" else "Cần ${fusePreview.requiredRealm.displayName}",
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontFamily = WuxiaMonoFamily,
+                                                                    fontSize = 8.6.sp,
+                                                                    lineHeight = 11.sp
+                                                                ),
+                                                                color = fuseDetailColor,
+                                                                maxLines = 2,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        } else {
+                                                            val blankName = fusePreview.requiredBlankDef?.name ?: "Phôi"
+                                                            val minName = fusePreview.requiredMineralDef?.name ?: "Khoáng"
+                                                            FlowRow(
+                                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "Phôi ${fusePreview.ownedBlankCount}/${fusePreview.requiredBlankCount} ($blankName) • Khoáng ${fusePreview.ownedMineralCount}/${fusePreview.requiredMineralCount} ($minName) •",
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontFamily = WuxiaMonoFamily,
+                                                                        fontSize = 8.6.sp,
+                                                                        lineHeight = 11.sp
+                                                                    ),
+                                                                    color = fuseDetailColor,
+                                                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                                                )
+                                                                InlineCurrencyWithIcons(
+                                                                    totalCopper = fusePreview.copperCost,
+                                                                    textColor = fuseDetailColor,
+                                                                    iconSize = 9.5.dp,
+                                                                    fontSize = 8.6f,
+                                                                    fontWeight = FontWeight.Normal,
+                                                                    spacedBy = 2.dp,
+                                                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1529,11 +1575,7 @@ internal fun EquipmentPickerDialog(
                                                         }
                                                     }
                                                     if (!eq.isDefaultEvolving) {
-                                                        val sellDetail = if (dismantlePreview.refundedMaterials.isNotEmpty()) {
-                                                            "+${GameFormulas.formatCurrencyCompact(eq.sellPriceCopper)} & 60% NL"
-                                                        } else {
-                                                            "Thu về ${GameFormulas.formatCurrencyCompact(eq.sellPriceCopper)}"
-                                                        }
+                                                        val hasRefundMats = dismantlePreview.refundedMaterials.isNotEmpty()
                                                         Surface(
                                                             color = jade.cinnabar.copy(alpha = if (jade.isDark) 0.16f else 0.09f),
                                                             shape = RectangleShape,
@@ -1558,16 +1600,15 @@ internal fun EquipmentPickerDialog(
                                                                     maxLines = 1,
                                                                     overflow = TextOverflow.Ellipsis
                                                                 )
-                                                                Text(
-                                                                    text = sellDetail,
-                                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                                        fontFamily = WuxiaMonoFamily,
-                                                                        fontSize = 8.5.sp,
-                                                                        lineHeight = 11.sp
-                                                                    ),
-                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                    maxLines = 2,
-                                                                    overflow = TextOverflow.Ellipsis
+                                                                InlineCurrencyWithIcons(
+                                                                    totalCopper = eq.sellPriceCopper,
+                                                                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    iconSize = 9.5.dp,
+                                                                    fontSize = 8.5f,
+                                                                    fontWeight = FontWeight.Normal,
+                                                                    spacedBy = 2.dp,
+                                                                    prefix = if (hasRefundMats) "+" else "Thu về ",
+                                                                    suffix = if (hasRefundMats) " & 60% NL" else null
                                                                 )
                                                             }
                                                         }
@@ -1750,15 +1791,23 @@ internal fun ConsumablesBagDialog(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = (if (pill.statTemperCapPct > 0.0) {
+                                                    text = if (pill.statTemperCapPct > 0.0) {
                                                         "+${GameFormulas.formatStatValue(statTemperGain)} 5 chỉ số (${pill.statTemperCapPct}% trần) • ${pill.description}"
                                                     } else {
                                                         pill.description
-                                                    }) + " • Giá bán: ${GameFormulas.formatCurrencyCompact(pill.sellPriceCopper)}",
+                                                    },
                                                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
                                                     color = jade.inkMuted,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis
+                                                )
+                                                InlineCurrencyWithIcons(
+                                                    totalCopper = pill.sellPriceCopper,
+                                                    textColor = jade.inkMuted,
+                                                    iconSize = 10.5.dp,
+                                                    fontSize = 10.5f,
+                                                    fontWeight = FontWeight.Medium,
+                                                    prefix = "Giá bán: "
                                                 )
                                             }
                                         }
@@ -1841,12 +1890,22 @@ internal fun ConsumablesBagDialog(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            Text(
-                                                text = "$statsLine • Giá bán: ${GameFormulas.formatCurrencyCompact(food.sellPriceCopper)}",
-                                                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
-                                                color = jade.inkMuted,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
+                                            if (statsLine.isNotEmpty()) {
+                                                Text(
+                                                    text = statsLine,
+                                                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 15.sp),
+                                                    color = jade.inkMuted,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            InlineCurrencyWithIcons(
+                                                totalCopper = food.sellPriceCopper,
+                                                textColor = jade.inkMuted,
+                                                iconSize = 10.5.dp,
+                                                fontSize = 10.5f,
+                                                fontWeight = FontWeight.Medium,
+                                                prefix = "Giá bán: "
                                             )
                                         }
                                         WuxiaBeveledButton(
@@ -1973,7 +2032,7 @@ internal fun BoNguyenTaiTaoDialog(
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = "Nền tảng Khí Huyết Phàm Trần: ${state.compressedQiBloodPeak.toInt()}/999 • Đang khóa +${GameFormulas.formatDecimal(state.lockedQiBloodBonusPct, 1)}%",
+                                text = "Nền tảng Khí Huyết Phàm Trần: ${state.compressedQiBloodPeak.toInt()}/999",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontWeight = FontWeight.Bold
@@ -1981,7 +2040,7 @@ internal fun BoNguyenTaiTaoDialog(
                                 color = jade.coinGold
                             )
                             Text(
-                                text = "Dùng kỳ trân dị thảo hoặc Huyết Đan để bồi đắp mốc Khí Huyết còn thiếu lên tối đa 999 (+89.9% vĩnh viễn).",
+                                text = "Dùng kỳ trân dị thảo hoặc Huyết Đan để bồi đắp mốc Khí Huyết nền tảng lên tối đa 999 (điều kiện Thập Tuyệt cảnh giới cao).",
                                 style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
                                 color = jade.inkMuted
                             )
@@ -1996,7 +2055,7 @@ internal fun BoNguyenTaiTaoDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Căn cơ Khí Huyết đã đạt viên mãn 999 (+89.9%)!",
+                                text = "Căn cơ Khí Huyết đã đạt viên mãn 999/999!",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = jade.statusSuccess,
                                 modifier = Modifier.padding(10.dp)

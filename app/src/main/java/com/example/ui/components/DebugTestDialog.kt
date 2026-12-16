@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +51,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -276,13 +280,11 @@ fun DebugTestDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = GameFormulas.formatCurrencyCompact(state.totalCopper),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = WuxiaMonoFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = jade.coinGold
+                                InlineCurrencyWithIcons(
+                                    totalCopper = state.totalCopper,
+                                    textColor = jade.coinGold,
+                                    iconSize = 11.5.dp,
+                                    fontSize = 11f
                                 )
                                 Text(
                                     text = "Cống Hiến: ${state.sectContribution.toInt()} • DV: ${state.reputation} • No: ${state.satiety.toInt()}/100",
@@ -318,7 +320,24 @@ fun DebugTestDialog(
                                     onClick = { onAddCurrency(10_000L) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("debug_add_10_silver")
+                                        .testTag("debug_add_10_silver"),
+                                    customContent = { textColor ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "+10",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = WuxiaMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = textColor
+                                            )
+                                            SilverIngotIcon(size = 13.dp)
+                                        }
+                                    }
                                 )
                                 DebugActionButton(
                                     label = "+10 Vàng",
@@ -326,7 +345,24 @@ fun DebugTestDialog(
                                     onClick = { onAddCurrency(10_000_000L) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("debug_add_10_gold")
+                                        .testTag("debug_add_10_gold"),
+                                    customContent = { textColor ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "+10",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = WuxiaMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = textColor
+                                            )
+                                            GoldIngotIcon(size = 13.dp)
+                                        }
+                                    }
                                 )
                                 DebugActionButton(
                                     label = "+1.000 Vàng",
@@ -334,7 +370,24 @@ fun DebugTestDialog(
                                     onClick = { onAddCurrency(1_000_000_000L) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .testTag("debug_add_1000_gold")
+                                        .testTag("debug_add_1000_gold"),
+                                    customContent = { textColor ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "+1.000",
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFamily = WuxiaMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = textColor
+                                            )
+                                            GoldIngotIcon(size = 13.dp)
+                                        }
+                                    }
                                 )
                             }
                             // Đặt chính xác Vàng / Bạc / Đồng
@@ -348,6 +401,7 @@ fun DebugTestDialog(
                                     onValueChange = { goldInput = it.filter(Char::isDigit).take(9) },
                                     label = "Vàng",
                                     isDecimal = false,
+                                    labelIcon = { GoldIngotIcon(size = 12.dp) },
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("debug_input_gold")
@@ -357,6 +411,7 @@ fun DebugTestDialog(
                                     onValueChange = { silverInput = it.filter(Char::isDigit).take(3) },
                                     label = "Bạc",
                                     isDecimal = false,
+                                    labelIcon = { SilverIngotIcon(size = 12.dp) },
                                     modifier = Modifier
                                         .weight(0.75f)
                                         .testTag("debug_input_silver")
@@ -366,6 +421,7 @@ fun DebugTestDialog(
                                     onValueChange = { copperInput = it.filter(Char::isDigit).take(3) },
                                     label = "Đồng",
                                     isDecimal = false,
+                                    labelIcon = { CopperCoinIcon(size = 11.5.dp) },
                                     modifier = Modifier
                                         .weight(0.75f)
                                         .testTag("debug_input_copper")
@@ -954,14 +1010,17 @@ private fun DebugNumberField(
     onValueChange: (String) -> Unit,
     label: String,
     isDecimal: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelIcon: (@Composable () -> Unit)? = null
 ) {
     val jade = JadeTheme.colors
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(6.dp),
         border = BorderStroke(0.9.dp, jade.borderBright.copy(alpha = 0.65f)),
-        modifier = modifier.heightIn(min = 48.dp)
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics { contentDescription = label }
     ) {
         Column(
             modifier = Modifier
@@ -969,16 +1028,25 @@ private fun DebugNumberField(
                 .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = jade.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (labelIcon != null) {
+                Box(
+                    modifier = Modifier.height(13.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    labelIcon()
+                }
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = jade.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.height(2.dp))
             Box(modifier = Modifier.fillMaxWidth()) {
                 if (value.isEmpty()) {
@@ -1040,7 +1108,8 @@ private fun DebugActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subLabel: String? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    customContent: (@Composable ColumnScope.(Color) -> Unit)? = null
 ) {
     val jade = JadeTheme.colors
     val bgColor = if (enabled) {
@@ -1059,6 +1128,7 @@ private fun DebugActionButton(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(btnShape)
+            .semantics { contentDescription = label }
             .clickable(enabled = true, onClick = onClick)
     ) {
         Column(
@@ -1068,17 +1138,21 @@ private fun DebugActionButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp
-                ),
-                color = textColor,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (customContent != null) {
+                customContent(textColor)
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp
+                    ),
+                    color = textColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (subLabel != null) {
                 Spacer(Modifier.height(1.dp))
                 Text(

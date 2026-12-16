@@ -251,30 +251,108 @@ class GameRepository(private val dao: GameSaveDao) {
             fun executeOfflineMatCycles(count: Int) {
                 if (count <= 0) return
                 totalCycles += count
-                if (parsed.majorRealm == MajorRealm.PHAM_TRAN) {
-                    if (parsed.hasCompletedKhaiMach) {
-                        val essenceGain = count * (49.5 + GameFormulas.voQuanTrainingBuff(parsed) * 20.0)
-                        val conv = GameFormulas.applyNutritionEssence(
-                            currentQiBlood = cultProgress,
-                            currentEssence = nutritionEssence,
-                            addedEssence = essenceGain,
-                            currentCompressedPeak = compressedPeak
-                        )
-                        cultProgress = conv.nextQiBlood
-                        nutritionEssence = conv.remainingEssence
-                        compressedPeak = conv.nextCompressedPeak
-                    }
-                } else {
+                if (parsed.majorRealm != MajorRealm.PHAM_TRAN) {
                     cultProgress += count * computed.cycleYieldEstimate
                 }
             }
 
-            if (isClosedLoopMat) {
+            if (isClosedLoopMat && parsed.majorRealm == MajorRealm.PHAM_TRAN && parsed.hasCompletedKhaiMach) {
+                var simHp = hpBeforeRegen
+                var simStam = stamBeforeRegen
+                var remTime = effectiveEfficiencySec
+                val passiveHpPerSec = computed.hpRegenPerSec * effRatio
+                val bedHpPerSec = (computed.hpRegenPerSec * bedHpMult * effRatio).coerceAtLeast(0.01)
+                val passiveStamPerSec = computed.staminaRegenPerSec * effRatio
+                val baseCycleSec = computed.chuThienDurationSec
+                val stamCost = computed.cycleStaminaCost.coerceAtLeast(0.0)
+                val hpCost = GameCatalog.QI_BLOOD_CYCLE_HP_COST
+                val yieldPerCycle = computed.cycleYieldEstimate.coerceAtLeast(1.0)
+
+                if (computed.maxHp < hpCost || cultProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) {
+                    courtyardActivity = CourtyardActivity.IDLE
+                    isCultivating = false
+                    nextSuspended = null
+                    cycleElapsed = 0.0
+                    simHp = min(computed.maxHp, simHp + passiveHpPerSec * remTime)
+                    simStam = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
+                } else {
+                    var guard = 0
+                    while (remTime > 1e-6 && cultProgress < GameCatalog.PHAM_TRAN_MAX_QI_BLOOD && guard < 1200) {
+                        guard++
+                        if (courtyardActivity == CourtyardActivity.RESTING_ON_BED) {
+                            val waitStam = maxOf(0.0, GameCatalog.AUTO_REST_RESUME_STAMINA - simStam) / bedStamPerSec
+                            val waitHp = maxOf(0.0, hpCost - simHp) / bedHpPerSec
+                            val waitSec = maxOf(waitStam, waitHp)
+                            if (remTime < waitSec) {
+                                simStam = min(computed.maxStamina, simStam + bedStamPerSec * remTime)
+                                simHp = min(computed.maxHp, simHp + bedHpPerSec * remTime)
+                                remTime = 0.0
+                                isCultivating = false
+                                nextSuspended = "MAT"
+                            } else {
+                                simStam = min(computed.maxStamina, simStam + bedStamPerSec * waitSec)
+                                simHp = min(computed.maxHp, simHp + bedHpPerSec * waitSec)
+                                remTime -= waitSec
+                                courtyardActivity = CourtyardActivity.MEDITATING_ON_MAT
+                                isCultivating = true
+                                cycleElapsed = 0.0
+                                nextSuspended = null
+                            }
+                        } else if (courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT) {
+                            val stepRemSec = ((baseCycleSec - cycleElapsed).coerceAtLeast(0.0) / speedMult).coerceAtLeast(0.01)
+                            if (remTime < stepRemSec) {
+                                simStam = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
+                                simHp = min(computed.maxHp, simHp + passiveHpPerSec * remTime)
+                                cycleElapsed += remTime * speedMult
+                                remTime = 0.0
+                            } else {
+                                val stamAfter = min(computed.maxStamina, simStam + passiveStamPerSec * stepRemSec)
+                                val hpAfter = min(computed.maxHp, simHp + passiveHpPerSec * stepRemSec)
+                                remTime -= stepRemSec
+                                cycleElapsed = 0.0
+                                if (stamAfter >= stamCost && hpAfter >= hpCost) {
+                                    simStam = (stamAfter - stamCost).coerceAtLeast(0.0)
+                                    simHp = (hpAfter - hpCost).coerceAtLeast(0.0)
+                                    totalCycles += 1
+                                    cultProgress = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, cultProgress + yieldPerCycle)
+                                    compressedPeak = maxOf(compressedPeak, cultProgress)
+                                    if (cultProgress >= GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) {
+                                        courtyardActivity = CourtyardActivity.IDLE
+                                        isCultivating = false
+                                        nextSuspended = null
+                                    }
+                                } else {
+                                    simStam = stamAfter
+                                    simHp = hpAfter
+                                    if (parsed.autoSustainEnabled) {
+                                        courtyardActivity = CourtyardActivity.RESTING_ON_BED
+                                        isCultivating = false
+                                        nextSuspended = "MAT"
+                                    } else {
+                                        courtyardActivity = CourtyardActivity.IDLE
+                                        isCultivating = false
+                                        nextSuspended = null
+                                        break
+                                    }
+                                }
+                            }
+                        } else {
+                            break
+                        }
+                    }
+                    if (remTime > 0.0 && courtyardActivity == CourtyardActivity.IDLE) {
+                        simStam = min(computed.maxStamina, simStam + passiveStamPerSec * remTime)
+                        simHp = min(computed.maxHp, simHp + passiveHpPerSec * remTime)
+                    }
+                }
+                newHp = simHp.coerceIn(0.0, computed.maxHp)
+                newStam = simStam.coerceIn(0.0, computed.maxStamina)
+            } else if (isClosedLoopMat) {
                 var simStam = stamBeforeRegen
                 var remTime = effectiveEfficiencySec
                 val passiveStamPerSec = computed.staminaRegenPerSec * effRatio
                 val baseCycleSec = computed.chuThienDurationSec
-                val matCycleSec = (baseCycleSec / speedMult).coerceAtLeast(0.1)
+                val matCycleSec = (baseCycleSec / speedMult).coerceAtLeast(0.01)
                 val stamCost = computed.cycleStaminaCost.coerceAtLeast(0.0)
 
                 if (courtyardActivity == CourtyardActivity.RESTING_ON_BED) {

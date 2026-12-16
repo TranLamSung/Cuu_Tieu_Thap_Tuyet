@@ -106,10 +106,7 @@ class ExpeditionFlowRobolectricTest {
                     onEquipOrUnequip = {},
                     onEnhanceEquipment = {},
                     onFuseEquipment = {},
-                    onUseConsumable = {},
-                    onUseConsumableBatch = { _, _ -> },
                     onUseBoNguyenTaiTao = { _, _ -> },
-                    onUseFood = {},
                     onGoToEquipmentShop = {},
                     onOpenExpedition = { openCount++ }
                 )

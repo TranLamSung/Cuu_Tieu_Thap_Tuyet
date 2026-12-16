@@ -351,18 +351,10 @@ object GameFormulas {
     }
 
     /**
-     * Active permanent +% bonus to all 5 base stats from compressing Khí Huyết (101..999).
-     * While Phàm Trần: calculated live from current cultivationProgress above 100.
-     * After breaking into Minh Kình+: permanently locked in [GameState.lockedQiBloodBonusPct].
+     * Nén Khí Huyết (101..999) chỉ quy đổi sang Nội Kình khi đột phá Minh Kình
+     * và ghi nhận mốc Thập Tuyệt; không cộng thêm % vào Ngũ Đại Căn Cốt.
      */
-    fun activeQiBloodBonusPercent(state: GameState): Double {
-        return if (state.majorRealm == MajorRealm.PHAM_TRAN) {
-            val extraPoints = max(0.0, floor(state.cultivationProgress) - GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN)
-            extraPoints * GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT
-        } else {
-            state.lockedQiBloodBonusPct
-        }
-    }
+    fun activeQiBloodBonusPercent(state: GameState): Double = 0.0
 
     /**
      * Exact breakthrough conversion from Phàm Trần to Minh Kình:
@@ -1985,7 +1977,6 @@ object GameFormulas {
             val gradeOk = maxSupportedRealm.order >= MajorRealm.MINH_KINH.order
             val curQi = if (unlocked) state.cultivationProgress else 0.0
             val converted = convertQiBloodToInternalForce(curQi)
-            val bonusPct = activeQiBloodBonusPercent(state)
             val missingQi = max(0.0, req - curQi)
             val conditions = listOf(
                 BreakthroughCondition(
@@ -2037,9 +2028,9 @@ object GameFormulas {
                     "Quy đổi: ${formatDecimal(curQi, 0)} Khí Huyết → ${formatDecimal(converted, 3)} Nội Kình khởi đầu (tỷ lệ 999 = 1 Nội Kình)."
                 },
                 bonusStatNote = if (curQi < GameCatalog.PHAM_TRAN_MAX_QI_BLOOD) {
-                    "Chốt vĩnh viễn +${formatDecimal(bonusPct, 1)}% cho 5 chỉ số căn cốt. Có thể tiếp tục nén đến 999 Khí Huyết (+89.9%) trước khi đột phá!"
+                    "Nén Khí Huyết chỉ quy đổi sang Nội Kình khởi đầu (không cộng 5 chỉ số căn cốt). Có thể tiếp tục nén đến 999 Khí Huyết (1.000 Nội Kình & mốc Thập Tuyệt)!"
                 } else {
-                    "CỰC HẠN 999! Chốt vĩnh viễn +${formatDecimal(bonusPct, 1)}% cho 5 chỉ số căn cốt và 1.000 Nội Kình nền tảng!"
+                    "CỰC HẠN 999! Quy đổi tròn 1.000 Nội Kình khởi đầu và đạt mốc Khí Huyết tối đa cho Thập Tuyệt!"
                 },
                 conditions = conditions,
                 requiresQiBloodWarning = unlocked && gradeOk && curQi >= req && curQi < GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
@@ -2246,7 +2237,6 @@ object GameFormulas {
 
         // Phàm Trần -> Minh Kình Nhất Trọng
         if (state.majorRealm == MajorRealm.PHAM_TRAN) {
-            val lockedPct = activeQiBloodBonusPercent(state)
             val convertedInternal = convertQiBloodToInternalForce(state.cultivationProgress)
             val peakCompressed = max(state.compressedQiBloodPeak, state.cultivationProgress)
             val (evolvedProfs, _) = evolveEligibleProfessions(state.professions, MajorRealm.MINH_KINH)
@@ -2254,7 +2244,7 @@ object GameFormulas {
                 majorRealm = MajorRealm.MINH_KINH,
                 subRealm = SubRealm.TRONG_1,
                 cultivationProgress = convertedInternal,
-                lockedQiBloodBonusPct = lockedPct,
+                lockedQiBloodBonusPct = 0.0,
                 compressedQiBloodPeak = peakCompressed,
                 nutritionEssence = 0.0,
                 professions = evolvedProfs,
@@ -2378,8 +2368,7 @@ object GameFormulas {
     fun canUseBoNguyenTaiTao(state: GameState): Boolean {
         return !state.isDeceased &&
             state.majorRealm.order >= MajorRealm.MINH_KINH.order &&
-            (state.compressedQiBloodPeak < GameCatalog.PHAM_TRAN_MAX_QI_BLOOD ||
-                state.lockedQiBloodBonusPct < 89.9 - 1e-6)
+            state.compressedQiBloodPeak < GameCatalog.PHAM_TRAN_MAX_QI_BLOOD
     }
 
     data class BoNguyenResult(
@@ -2403,22 +2392,19 @@ object GameFormulas {
         val owned = if (isConsumable) (state.consumables[itemId] ?: 0) else (state.crops[itemId] ?: 0)
         if (owned <= 0) return null
 
-        val currentPeakFromPct = GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN +
-            state.lockedQiBloodBonusPct / GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT
-        val effectivePeak = max(state.compressedQiBloodPeak, currentPeakFromPct)
-            .coerceAtMost(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD)
+        val effectivePeak = state.compressedQiBloodPeak.coerceIn(0.0, GameCatalog.PHAM_TRAN_MAX_QI_BLOOD)
         val missing = (GameCatalog.PHAM_TRAN_MAX_QI_BLOOD - effectivePeak).coerceAtLeast(0.0)
         if (missing <= 1e-6) {
             val fixedState = state.copy(
                 compressedQiBloodPeak = GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
-                lockedQiBloodBonusPct = 89.9
+                lockedQiBloodBonusPct = 0.0
             )
             return BoNguyenResult(
                 nextState = fixedState,
                 usedQty = 0,
                 gainedQiPoints = 0.0,
                 newPeak = GameCatalog.PHAM_TRAN_MAX_QI_BLOOD,
-                newLockedPct = 89.9
+                newLockedPct = 0.0
             )
         }
 
@@ -2426,10 +2412,6 @@ object GameFormulas {
         val usedQty = minOf(owned, requestedQty, neededUnits)
         val newPeak = min(GameCatalog.PHAM_TRAN_MAX_QI_BLOOD, effectivePeak + usedQty * gainPerUnit)
         val gainedPoints = (newPeak - effectivePeak).coerceAtLeast(0.0)
-        val newPct = min(
-            89.9,
-            max(0.0, floor(newPeak) - GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN) * GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT
-        )
 
         val nextConsumables = if (isConsumable) {
             state.consumables.toMutableMap().apply {
@@ -2452,14 +2434,14 @@ object GameFormulas {
             consumables = nextConsumables,
             crops = nextCrops,
             compressedQiBloodPeak = newPeak,
-            lockedQiBloodBonusPct = newPct
+            lockedQiBloodBonusPct = 0.0
         )
         return BoNguyenResult(
             nextState = nextState,
             usedQty = usedQty,
             gainedQiPoints = gainedPoints,
             newPeak = newPeak,
-            newLockedPct = newPct
+            newLockedPct = 0.0
         )
     }
 

@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Shield
@@ -90,7 +89,7 @@ import com.example.ui.theme.WuxiaMonoFamily
  * Tab 2 [Căn Cốt] — Thủy Mặc Cổ Phong & Giấy Tuyên Chỉ (vừa khít 1 màn hình, không cuộn dọc):
  * - Ngũ Đại Căn Cốt: thanh tiến trình bo tròn mượt + chỉ số gốc (+cộng thêm) + nút [>] xem nguồn chỉ số.
  * - Hồi Phục: 2 thẻ giấy dó nâng nổi hiển thị Hồi Sinh Lực & Hồi Thể Lực (chạm xem nguồn).
- * - Trang Bị Võ Lâm (7 ô): Bố cục 3 cột quanh kiếm khách thủy mặc đứng trên trận đồ Bát Quái, nút Túi Đồ & chấm báo đỏ.
+ * - Trang Bị Võ Lâm (7 ô): Bố cục 3 cột quanh kiếm khách thủy mặc đứng trên trận đồ Bát Quái.
  * - Kích Hoạt Bộ Trang Bị: Thẻ tổng hợp chân trang với nút ấn triện số bộ kích hoạt.
  */
 @Composable
@@ -100,10 +99,7 @@ fun StatsScreen(
     onEquipOrUnequip: (String) -> Unit,
     onEnhanceEquipment: (String) -> Unit,
     onFuseEquipment: (String) -> Unit,
-    onUseConsumable: (String) -> Unit,
-    onUseConsumableBatch: (String, Int) -> Unit,
     onUseBoNguyenTaiTao: (String, Int) -> Unit,
-    onUseFood: (String) -> Unit,
     onGoToEquipmentShop: () -> Unit,
     onOpenExpedition: () -> Unit = {},
     onDismantleEquipment: (String) -> Unit = {},
@@ -115,7 +111,6 @@ fun StatsScreen(
     var selectedStat by remember { mutableStateOf<StatRowData?>(null) }
     var regenPopupKind by remember { mutableStateOf<RegenPopupKind?>(null) }
     var showEquipmentSetsDialog by remember { mutableStateOf(false) }
-    var showConsumablesDialog by remember { mutableStateOf(false) }
     var showBoNguyenDialog by remember { mutableStateOf(false) }
 
     val statRows = remember(stats) {
@@ -166,20 +161,6 @@ fun StatsScreen(
                 color = Color(0xFF9C69C8)
             )
         )
-    }
-
-    val ownedPills = remember(state.consumables) {
-        state.consumables.entries.mapNotNull { (id, qty) ->
-            if (qty <= 0) null else GameCatalog.consumableById(id)?.let { it to qty }
-        }
-    }
-    val ownedFoods = remember(state.foods) {
-        state.foods.entries.mapNotNull { (id, qty) ->
-            if (qty <= 0) null else GameCatalog.foodById(id)?.let { it to qty }
-        }
-    }
-    val totalBagCount = remember(ownedPills, ownedFoods) {
-        ownedPills.sumOf { it.second } + ownedFoods.sumOf { it.second }
     }
 
     val capStr = GameFormulas.formatStatValue(stats.statCap)
@@ -470,30 +451,24 @@ fun StatsScreen(
                                     )
                                 }
                             }
-                    Box(contentAlignment = Alignment.TopEnd) {
-                                WuxiaBeveledButton(
-                                    text = "Túi ($totalBagCount) • ${state.equippedBySlot.size}/7 ô",
-                                    tone = WuxiaBevelTone.BRASS_GOLD,
-                                    leadingIcon = { iconTint ->
-                                        Icon(
-                                            imageVector = Icons.Filled.Inventory2,
-                                            contentDescription = "Mở Hành Trang",
-                                            tint = iconTint,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    },
-                                    fontSize = if (isTight) 9.4f else 10f,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    onClick = { showConsumablesDialog = true },
-                                    modifier = Modifier.testTag("consumables_bag_button")
+                            Box(
+                                modifier = Modifier
+                                    .clip(RectangleShape)
+                                    .background(jade.cardBottom)
+                                    .border(0.85.dp, jade.brassGold.copy(alpha = 0.65f), RectangleShape)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "${state.equippedBySlot.size}/7 ô",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = WuxiaMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = if (isTight) 9.0.sp else 9.6.sp
+                                    ),
+                                    color = jade.coinGold,
+                                    maxLines = 1
                                 )
-                                if (totalBagCount > 0) {
-                                    NotificationDot(
-                                        color = jade.cinnabar,
-                                        modifier = Modifier.offset(x = 2.dp, y = (-2).dp)
-                                    )
-                                }
-                            }        
+                            }
                         }
                     }
                 )
@@ -527,7 +502,7 @@ fun StatsScreen(
                         }
                     }
 
-                    // Cột Giữa: Kiếm Khách Thủy Mặc (2.05 phần) + [Phụ Kiện | Túi Đồ] (1 phần)
+                    // Cột Giữa: Kiếm Khách Thủy Mặc (2.05 phần) + Phụ Kiện (1 phần)
                     Column(
                         modifier = Modifier
                             .weight(1.52f)
@@ -545,52 +520,17 @@ fun StatsScreen(
                                 .fillMaxWidth()
                         )
 
-                        Row(
+                        EquipmentSlotCard(
+                            slot = EquipmentSlot.PHU_KIEN,
+                            state = state,
+                            equipped = state.equippedBySlot[EquipmentSlot.PHU_KIEN]?.let { GameCatalog.equipmentById(it) },
+                            ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == EquipmentSlot.PHU_KIEN },
+                            compact = isUltraTight || isTight,
+                            onClick = { pickingSlot = EquipmentSlot.PHU_KIEN },
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EquipmentSlotCard(
-                                slot = EquipmentSlot.PHU_KIEN,
-                                state = state,
-                                equipped = state.equippedBySlot[EquipmentSlot.PHU_KIEN]?.let { GameCatalog.equipmentById(it) },
-                                ownedCount = state.ownedEquipmentIds.count { GameCatalog.equipmentById(it)?.slot == EquipmentSlot.PHU_KIEN },
-                                compact = isUltraTight || isTight,
-                                onClick = { pickingSlot = EquipmentSlot.PHU_KIEN },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                contentAlignment = Alignment.Center
-                            ) {                                
-                                Box(contentAlignment = Alignment.TopEnd) {
-                                    WuxiaBeveledButton(
-                                        text = "Túi Đồ ($totalBagCount)",
-                                        tone = WuxiaBevelTone.BRASS_GOLD,
-                                        fontSize = if (isUltraTight) 9.6f else if (isTight) 10.2f else 11f,
-                                        contentPadding = PaddingValues(
-                                            horizontal = if (isUltraTight) 6.dp else 8.dp,
-                                            vertical = if (isUltraTight) 6.dp else 8.dp
-                                        ),
-                                        onClick = { showConsumablesDialog = true },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    if (totalBagCount > 0) {
-                                        NotificationDot(
-                                            color = jade.cinnabar,
-                                            modifier = Modifier.offset(x = 2.dp, y = (-2).dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                                .fillMaxWidth()
+                        )
                     }
 
                     // Cột Phải: Vũ Khí • Găng Tay • Giày
@@ -680,20 +620,7 @@ fun StatsScreen(
         )
     }
 
-    // Popup 5: Hành Trang dùng đan dược & thực phẩm đã mua
-    if (showConsumablesDialog) {
-        ConsumablesBagDialog(
-            state = state,
-            ownedPills = ownedPills,
-            ownedFoods = ownedFoods,
-            onUseConsumable = onUseConsumable,
-            onUseConsumableBatch = onUseConsumableBatch,
-            onUseFood = onUseFood,
-            onDismiss = { showConsumablesDialog = false }
-        )
-    }
-
-    // Popup 6: Bổ Nguyên Tái Tạo (bù Khí Huyết Phàm Trần từ Minh Kình+)
+    // Popup 5: Bổ Nguyên Tái Tạo (bù Khí Huyết Phàm Trần từ Minh Kình+)
     if (showBoNguyenDialog) {
         BoNguyenTaiTaoDialog(
             state = state,

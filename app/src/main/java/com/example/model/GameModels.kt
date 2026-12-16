@@ -1133,7 +1133,7 @@ data class GameState(
 fun defaultFarmPlots(): List<FarmPlot> = List(GameCatalog.TOTAL_FARM_PLOTS) { idx ->
     FarmPlot(
         index = idx,
-        unlocked = idx < 2,
+        unlocked = idx == 0,
         soilLevel = 1,
         isSpiritEye = false
     )

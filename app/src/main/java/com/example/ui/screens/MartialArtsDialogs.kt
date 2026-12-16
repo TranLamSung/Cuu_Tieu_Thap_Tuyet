@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,10 +77,13 @@ import com.example.model.MartialArtDef
 import com.example.model.MartialSetDef
 import com.example.model.MartialType
 import com.example.model.PermanentMasterySummary
+import com.example.ui.components.InlineCurrencyWithIcons
 import com.example.ui.components.JadeGlowButton
 import com.example.ui.components.OpenScriptureBookIcon
 import com.example.ui.components.RarityBadge
 import com.example.ui.components.RarityItemIconBox
+import com.example.ui.components.RichCurrencyText
+import com.example.ui.components.SilverIngotIcon
 import com.example.ui.components.WuxiaItemCategory
 import com.example.ui.components.ancientDoubleFrame
 import com.example.ui.components.ricePaperGrain
@@ -533,6 +538,34 @@ internal fun CoreBanMenhEvolutionDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("confirm_awaken_core_martial_button")
+                                .semantics { contentDescription = "Thức Tỉnh Công Pháp (10 Bạc)" },
+                            customContent = { tint ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Thức Tỉnh Công Pháp (10",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = tint,
+                                        maxLines = 1
+                                    )
+                                    SilverIngotIcon(size = 13.dp)
+                                    Text(
+                                        text = ")",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        ),
+                                        color = tint,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         )
                     } else if (preview.isMaxTier) {
                         Text(
@@ -569,7 +602,18 @@ internal fun CoreBanMenhEvolutionDialog(
 
                         JadeGlowButton(
                             text = "Tiến Hóa Bậc ${preview.nextTier}/10",
-                            subtitle = "Tiêu hao ${preview.requiredItemCount}x ${preview.requiredItemName} & ${GameFormulas.formatCurrencyCompact(preview.copperCost)}",
+                            subtitleContent = {
+                                InlineCurrencyWithIcons(
+                                    totalCopper = preview.copperCost,
+                                    textColor = if (preview.canUpgrade) jade.onGlowText else jade.inkMuted,
+                                    iconSize = 11.dp,
+                                    fontSize = 10.5f,
+                                    fontWeight = FontWeight.SemiBold,
+                                    spacedBy = 2.5.dp,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    prefix = "Tiêu hao ${preview.requiredItemCount}x ${preview.requiredItemName} & "
+                                )
+                            },
                             icon = Icons.Filled.AutoAwesome,
                             enabled = preview.canUpgrade,
                             clickableWhenDimmed = true,
@@ -619,15 +663,17 @@ private fun AwakenConditionRow(
             modifier = Modifier.size(16.dp)
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            RichCurrencyText(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                iconSize = 11.5.dp
             )
-            Text(
+            RichCurrencyText(
                 text = detail,
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                color = if (met) jade.statusSuccess else jade.inkMuted
+                color = if (met) jade.statusSuccess else jade.inkMuted,
+                iconSize = 10.5.dp
             )
         }
     }
@@ -635,6 +681,7 @@ private fun AwakenConditionRow(
 
 // ==================== POPUP 2: NÂNG CẤP ĐÀI TỰ ĐỘNG TREO ====================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PedestalUpgradeDialog(
     state: GameState,
@@ -778,21 +825,53 @@ internal fun PedestalUpgradeDialog(
                                         ),
                                         color = if (isCurrent) jade.coinGold else MaterialTheme.colorScheme.onSurface
                                     )
-                                    Text(
-                                        text = "${lvlDef.maxSlots} Ô • +${GameFormulas.formatXpValue(lvlDef.expPerSec)} EXP/s • -${GameFormulas.formatCurrencyCompact(lvlDef.costPerSecCopper.toLong())}/s/ô",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = WuxiaMonoFamily,
-                                            fontSize = 9.6.sp,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = jade.accentText
-                                    )
-                                    if (lvlDef.level > 1) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text(
-                                            text = "Yêu cầu: ${lvlDef.requiredRealm.displayName} • ${GameFormulas.formatCurrencyCompact(lvlDef.upgradeCostCopper)}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                                            color = jade.inkMuted
+                                            text = "${lvlDef.maxSlots} Ô • +${GameFormulas.formatXpValue(lvlDef.expPerSec)} EXP/s •",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontSize = 9.6.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = jade.accentText,
+                                            modifier = Modifier.align(Alignment.CenterVertically)
                                         )
+                                        InlineCurrencyWithIcons(
+                                            totalCopper = lvlDef.costPerSecCopper.toLong(),
+                                            textColor = jade.accentText,
+                                            iconSize = 10.dp,
+                                            fontSize = 9.6f,
+                                            fontWeight = FontWeight.Normal,
+                                            spacedBy = 2.dp,
+                                            prefix = "-",
+                                            suffix = "/s/ô",
+                                            modifier = Modifier.align(Alignment.CenterVertically)
+                                        )
+                                    }
+                                    if (lvlDef.level > 1) {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = "Yêu cầu: ${lvlDef.requiredRealm.displayName} •",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                                color = jade.inkMuted,
+                                                modifier = Modifier.align(Alignment.CenterVertically)
+                                            )
+                                            InlineCurrencyWithIcons(
+                                                totalCopper = lvlDef.upgradeCostCopper,
+                                                textColor = jade.inkMuted,
+                                                iconSize = 10.dp,
+                                                fontSize = 9.5f,
+                                                fontWeight = FontWeight.Normal,
+                                                spacedBy = 2.dp,
+                                                modifier = Modifier.align(Alignment.CenterVertically)
+                                            )
+                                        }
                                     }
                                 }
                                 Spacer(Modifier.width(6.dp))
@@ -820,12 +899,30 @@ internal fun PedestalUpgradeDialog(
                     }
 
                     if (nextDef != null) {
+                        val subColor = if (upgradeCheck.first) jade.onGlowText else jade.inkMuted
                         JadeGlowButton(
                             text = "Nâng lên Cấp ${nextDef.level} (${nextDef.maxSlots} Ô)",
-                            subtitle = if (upgradeCheck.first) {
-                                "Chi phí: ${GameFormulas.formatCurrencyCompact(nextDef.upgradeCostCopper)}"
-                            } else {
-                                upgradeCheck.second
+                            subtitleContent = {
+                                if (upgradeCheck.first) {
+                                    InlineCurrencyWithIcons(
+                                        totalCopper = nextDef.upgradeCostCopper,
+                                        textColor = subColor,
+                                        iconSize = 11.dp,
+                                        fontSize = 10.5f,
+                                        fontWeight = FontWeight.SemiBold,
+                                        spacedBy = 2.5.dp,
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        prefix = "Chi phí: "
+                                    )
+                                } else {
+                                    RichCurrencyText(
+                                        text = upgradeCheck.second,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = subColor,
+                                        iconSize = 10.5.dp,
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    )
+                                }
                             },
                             enabled = upgradeCheck.first,
                             clickableWhenDimmed = true,
