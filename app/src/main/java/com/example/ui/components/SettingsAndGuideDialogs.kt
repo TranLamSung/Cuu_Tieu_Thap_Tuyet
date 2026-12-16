@@ -525,7 +525,7 @@ fun MartialChronicleDialog(
                     ChronicleRuleLine("Vận Kình (Minh Kình → Đại Tông Sư): Tiêu hao Thể Lực (0–100) mỗi 9 giây để ngưng tụ Nội Kình / Hóa Kình.")
                     ChronicleRuleLine("Chu Thiên (Hậu Thiên & Tiên Thiên): Dẫn thiên địa linh khí hành đại chu thiên mỗi 9 giây để tích lũy Chân Khí.")
                     ChronicleRuleLine("Nén Khí Huyết (101–999): Đạt tối thiểu 100 Khí Huyết có thể đột phá sang Minh Kình; tối đa nén 999 Khí Huyết. Nén Khí Huyết chỉ quy đổi sang Nội Kình khởi đầu (999 Khí Huyết = 1.000 Nội Kình) và giữ mốc Thập Tuyệt, không cộng thêm vào Ngũ Đại Căn Cốt.")
-                    ChronicleRuleLine("Bế Quan & Độ No: Thanh Độ No (0–100) giảm dần mỗi ngày, hồi qua ẩm thực tại Tửu Quán hoặc linh thảo.")
+                    ChronicleRuleLine("Bế Quan & Độ No: Thanh Độ No (0–100) giảm đều từ 100 xuống 0 sau 7 ngày, hồi qua ẩm thực tại Tửu Quán hoặc linh thảo. Độ No < 30% giảm 70% tốc độ mọi hoạt động, < 20% giảm 85%, < 10% giảm 90%, < 5% giảm 99%.")
                 }
 
                 ChronicleSectionTitle("II. Võ Quán, Khai Mạch & Tiểu Viện 10 Cấp")

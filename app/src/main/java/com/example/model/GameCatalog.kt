@@ -30,12 +30,18 @@ object GameCatalog {
     const val DAYS_PER_YEAR: Int = DAYS_PER_MONTH * MONTHS_PER_YEAR // 360 ngày / năm
     const val STAMINA_MAX: Double = 100.0
     const val SATIETY_MAX: Double = 100.0
-    const val SATIETY_DECAY_PER_GAME_DAY: Double = 4.0      // Mặc định Phàm Trần: -4.0 Độ No / ngày game
-    const val SATIETY_SLOW_THRESHOLD: Double = 85.0         // Dưới 85% bắt đầu làm chậm mọi hoạt động
-    const val SATIETY_LOW_SPEED_MULTIPLIER: Double = 0.75   // Giảm 25% tốc độ khi Độ No < 85% (> 0%)
-    const val PHAM_TRAN_STAGE1_STAT_CAP: Double = 10.0      // Chặng 1 Phàm Nhân: rèn Ngũ Đại Căn Cốt tối đa 10.0
-    const val ESSENCE_PER_QI_BLOOD: Double = 99.0           // Chặng 2 Phàm Trần: 99 tinh chất = 1 Khí Huyết
-    const val STARVATION_RECOVERY_MULTIPLIER: Double = 0.01 // Đói (Độ No == 0): giảm 99% tốc độ mọi hoạt động (chỉ còn 1%)
+    const val SATIETY_DAYS_TO_ZERO: Double = 7.0
+    const val SATIETY_DECAY_PER_GAME_DAY: Double = SATIETY_MAX / SATIETY_DAYS_TO_ZERO // 100 -> 0 trong 7 ngày game
+    const val SATIETY_SLOW_THRESHOLD: Double = 30.0          // Dưới 30%: giảm 70% tốc độ mọi hoạt động
+    const val SATIETY_TIER_20_THRESHOLD: Double = 20.0       // Dưới 20%: giảm 85% tốc độ
+    const val SATIETY_TIER_10_THRESHOLD: Double = 10.0       // Dưới 10%: giảm 90% tốc độ
+    const val SATIETY_TIER_5_THRESHOLD: Double = 5.0         // Dưới 5%: giảm 99% tốc độ
+    const val SATIETY_LOW_SPEED_MULTIPLIER: Double = 0.30    // Dưới 30%: còn 30% tốc độ (-70%)
+    const val SATIETY_TIER_20_MULTIPLIER: Double = 0.15      // Dưới 20%: còn 15% tốc độ (-85%)
+    const val SATIETY_TIER_10_MULTIPLIER: Double = 0.10      // Dưới 10%: còn 10% tốc độ (-90%)
+    const val PHAM_TRAN_STAGE1_STAT_CAP: Double = 10.0       // Chặng 1 Phàm Nhân: rèn Ngũ Đại Căn Cốt tối đa 10.0
+    const val ESSENCE_PER_QI_BLOOD: Double = 99.0            // Chặng 2 Phàm Trần: 99 tinh chất = 1 Khí Huyết
+    const val STARVATION_RECOVERY_MULTIPLIER: Double = 0.01  // Dưới 5% (và 0%): giảm 99% tốc độ mọi hoạt động (chỉ còn 1%)
     const val STARVATION_DRAIN_AFTER_DAYS: Int = 0          // Chạm 0% là trừ HP theo mỗi ngày game
     const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 10.0 // Mức nền Phàm Trần: -10 HP/ngày
     const val BED_REST_HP_BASE_MULT: Double = 2.0        // Giường Nghỉ Ngơi: hệ số hồi Sinh Lực cơ bản
@@ -57,14 +63,22 @@ object GameCatalog {
     const val EXPEDITION_LOW_HP_STOP_THRESHOLD: Double = 0.15
     const val EXPEDITION_RESUME_HP_THRESHOLD: Double = 0.80
 
-    fun satietyDecayPerGameDay(majorRealm: MajorRealm): Double = when (majorRealm) {
-        MajorRealm.PHAM_TRAN -> 4.0
-        MajorRealm.MINH_KINH -> 4.5
-        MajorRealm.AM_KINH -> 8.0
-        MajorRealm.TONG_SU -> 6.0
-        MajorRealm.DAI_TONG_SU -> 4.0
-        MajorRealm.HAU_THIEN -> 2.0
-        MajorRealm.TIEN_THIEN -> 0.1
+    fun satietyDecayPerGameDay(majorRealm: MajorRealm): Double = SATIETY_DECAY_PER_GAME_DAY
+
+    fun satietySpeedMultiplier(satiety: Double): Double = when {
+        satiety < SATIETY_TIER_5_THRESHOLD -> STARVATION_RECOVERY_MULTIPLIER // < 5%: -99%
+        satiety < SATIETY_TIER_10_THRESHOLD -> SATIETY_TIER_10_MULTIPLIER    // < 10%: -90%
+        satiety < SATIETY_TIER_20_THRESHOLD -> SATIETY_TIER_20_MULTIPLIER    // < 20%: -85%
+        satiety < SATIETY_SLOW_THRESHOLD -> SATIETY_LOW_SPEED_MULTIPLIER     // < 30%: -70%
+        else -> 1.0
+    }
+
+    fun satietyPenaltyPercent(satiety: Double): Int = when {
+        satiety < SATIETY_TIER_5_THRESHOLD -> 99
+        satiety < SATIETY_TIER_10_THRESHOLD -> 90
+        satiety < SATIETY_TIER_20_THRESHOLD -> 85
+        satiety < SATIETY_SLOW_THRESHOLD -> 70
+        else -> 0
     }
 
     fun starvationHpDrainPerGameDay(majorRealm: MajorRealm): Double = when (majorRealm) {

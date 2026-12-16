@@ -1513,7 +1513,8 @@ object GameFormulas {
 
     /**
      * Tính tổng thời gian hiệu lực tương đương khi tích phân Độ No giảm dần qua các ngưỡng:
-     * >= 85%: 1.0x | (0%, 85%): 0.75x | == 0%: 0.01x (-99%).
+     * >= 30%: 1.0x | [20%, 30%): 0.30x (-70%) | [10%, 20%): 0.15x (-85%)
+     * | [5%, 10%): 0.10x (-90%) | < 5%: 0.01x (-99%).
      */
     fun effectiveActivitySeconds(
         satiety: Double,
@@ -1521,32 +1522,39 @@ object GameFormulas {
         satietyDecayMultiplier: Double,
         elapsedSec: Double
     ): Double {
-        if (elapsedSec <= 0.0) return 0.0
         val decayPerSec = (satietyDecayPerGameDay(majorRealm) * satietyDecayMultiplier) /
             GameCatalog.REAL_SECONDS_PER_GAME_DAY
+        return effectiveActivitySecondsForInterval(satiety, decayPerSec, elapsedSec)
+    }
+
+    fun effectiveActivitySecondsForInterval(
+        startSatiety: Double,
+        decayPerSec: Double,
+        elapsedSec: Double
+    ): Double {
+        if (elapsedSec <= 0.0) return 0.0
         if (decayPerSec <= 0.0) {
-            val mult = when {
-                satiety <= 0.0 -> GameCatalog.STARVATION_RECOVERY_MULTIPLIER
-                satiety < GameCatalog.SATIETY_SLOW_THRESHOLD -> GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
-                else -> 1.0
-            }
-            return elapsedSec * mult
+            return elapsedSec * GameCatalog.satietySpeedMultiplier(startSatiety)
         }
+        val bands = listOf(
+            GameCatalog.SATIETY_SLOW_THRESHOLD to 1.0,
+            GameCatalog.SATIETY_TIER_20_THRESHOLD to GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER,
+            GameCatalog.SATIETY_TIER_10_THRESHOLD to GameCatalog.SATIETY_TIER_20_MULTIPLIER,
+            GameCatalog.SATIETY_TIER_5_THRESHOLD to GameCatalog.SATIETY_TIER_10_MULTIPLIER
+        )
 
         var remaining = elapsedSec
-        var curSat = satiety.coerceIn(0.0, GameCatalog.SATIETY_MAX)
+        var curSat = startSatiety.coerceIn(0.0, GameCatalog.SATIETY_MAX)
         var weighted = 0.0
 
-        if (curSat > GameCatalog.SATIETY_SLOW_THRESHOLD) {
-            val timeFull = min(remaining, (curSat - GameCatalog.SATIETY_SLOW_THRESHOLD) / decayPerSec)
-            weighted += timeFull
-            remaining -= timeFull
-            curSat -= timeFull * decayPerSec
-        }
-        if (remaining > 0.0 && curSat > 0.0) {
-            val timeSlow = min(remaining, curSat / decayPerSec)
-            weighted += timeSlow * GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
-            remaining -= timeSlow
+        for ((floorThreshold, mult) in bands) {
+            if (remaining <= 0.0) break
+            if (curSat > floorThreshold) {
+                val timeInBand = min(remaining, (curSat - floorThreshold) / decayPerSec)
+                weighted += timeInBand * mult
+                remaining -= timeInBand
+                curSat -= timeInBand * decayPerSec
+            }
         }
         if (remaining > 0.0) {
             weighted += remaining * GameCatalog.STARVATION_RECOVERY_MULTIPLIER
@@ -1555,7 +1563,7 @@ object GameFormulas {
     }
 
     /**
-     * Giảm Độ No theo ngày trong game (giảm dần từ -10 ở Phàm Trần xuống -0.1 ở Tiên Thiên);
+     * Giảm Độ No theo ngày trong game (từ 100 xuống 0 sau 7 ngày game ở tốc độ nền);
      * khi Độ No == 0 sẽ tích lũy ngày đói và rút Sinh Lực theo từng ngày game (giữ tối thiểu 1.0 HP).
      */
     fun advanceSatietyAndStarvation(
@@ -1608,15 +1616,14 @@ object GameFormulas {
 
     /**
      * Hệ số hiệu suất theo Độ No:
-     * - 0%: Đói (-99% tốc độ mọi hoạt động -> 0.01x)
-     * - Dưới 85%: Làm chậm mọi hoạt động (0.75x)
-     * - Từ 85% trở lên: Bình thường (1.0x)
+     * - Dưới 5% (và 0%): -99% (0.01x)
+     * - Dưới 10%: -90% (0.10x)
+     * - Dưới 20%: -85% (0.15x)
+     * - Dưới 30%: -70% (0.30x)
+     * - Từ 30% trở lên: Bình thường (1.0x)
      */
-    fun effectiveRecoveryMultiplier(state: GameState): Double = when {
-        state.isStarving -> GameCatalog.STARVATION_RECOVERY_MULTIPLIER
-        state.isLowSatiety -> GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
-        else -> 1.0
-    }
+    fun effectiveRecoveryMultiplier(state: GameState): Double =
+        GameCatalog.satietySpeedMultiplier(state.satiety)
 
     fun bedRestHpMultiplier(estateLevel: Int): Double =
         GameCatalog.BED_REST_HP_BASE_MULT + (estateLevel.coerceIn(1, GameCatalog.MAX_ESTATE_LEVEL) - 1) * GameCatalog.BED_REST_HP_PER_ESTATE_LVL

@@ -346,21 +346,27 @@ fun FixedGameHeader(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                val satPenaltyPct = GameCatalog.satietyPenaltyPercent(state.satiety)
+                val isCriticalHunger = state.isStarving || state.satiety < GameCatalog.SATIETY_TIER_5_THRESHOLD
                 GlowingProgressBar(
                     progress = satRatio,
-                    startColor = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFF8C5D22) else Color(0xFFC87D32),
-                    endColor = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930) else Color(0xFFE3A659),
+                    startColor = if (isCriticalHunger) jade.statusDanger else if (jade.isDark) Color(0xFF8C5D22) else Color(0xFFC87D32),
+                    endColor = if (isCriticalHunger) jade.statusDanger else if (jade.isDark) Color(0xFFB37930) else Color(0xFFE3A659),
                     trackColor = if (jade.isDark) Color(0xFF1E1912) else Color(0xFFF3ECE0),
-                    borderColorOverride = if (state.isStarving) jade.statusDanger else if (jade.isDark) Color(0xFFB37930).copy(alpha = 0.5f) else Color(0xFFC87D32).copy(alpha = 0.35f),
+                    borderColorOverride = if (isCriticalHunger) jade.statusDanger else if (jade.isDark) Color(0xFFB37930).copy(alpha = 0.5f) else Color(0xFFC87D32).copy(alpha = 0.35f),
                     height = 14.5.dp,
-                    labelLeft = if (state.isStarving) "No • ĐÓI" else "Độ No",
+                    labelLeft = if (isCriticalHunger) "No • ĐÓI" else "Độ No",
                     labelRight = when {
                         state.isStarving -> "0/$satMaxStr (-99%)"
-                        state.isLowSatiety -> "$satCurStr/$satMaxStr (-25%)"
+                        satPenaltyPct > 0 -> "$satCurStr/$satMaxStr (-$satPenaltyPct%)"
                         else -> "$satCurStr/$satMaxStr"
                     },
-                    pulseRedBorder = state.isStarving,
-                    accessibleLabel = if (state.isStarving) "Độ no 0, đang đói giảm 99% tốc độ" else "Độ no $satCurStr trên $satMaxStr",
+                    pulseRedBorder = isCriticalHunger,
+                    accessibleLabel = when {
+                        state.isStarving -> "Độ no 0, đang đói giảm 99% tốc độ"
+                        satPenaltyPct > 0 -> "Độ no $satCurStr trên $satMaxStr, giảm $satPenaltyPct% tốc độ"
+                        else -> "Độ no $satCurStr trên $satMaxStr"
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("header_satiety_bar")

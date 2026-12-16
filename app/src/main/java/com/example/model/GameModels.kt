@@ -1125,6 +1125,12 @@ data class GameState(
 
         fun newGame(isDarkMode: Boolean = false, rng: Random = Random): GameState = GameState(
             isDarkMode = isDarkMode,
+            hp = 100.0,
+            maxHp = 100.0,
+            stamina = 100.0,
+            maxStamina = 100.0,
+            satiety = 100.0,
+            maxSatiety = 100.0,
             baseStats = StatBlock.randomStarter(rng)
         )
     }

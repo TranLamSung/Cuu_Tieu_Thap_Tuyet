@@ -93,7 +93,7 @@ class GameRepository(private val dao: GameSaveDao) {
 
             val decayPerDay = GameFormulas.satietyDecayPerGameDay(parsed.majorRealm) * computed.satietyDecayMultiplier
             val decayPerSec = decayPerDay / GameCatalog.REAL_SECONDS_PER_GAME_DAY
-            var timeAbove85 = 0.0
+            var effectiveEfficiencySec = 0.0
 
             if (decayPerSec <= 0.0) {
                 if (parsed.autoSustainEnabled && newSatiety < GameCatalog.AUTO_SUSTAIN_SATIETY_THRESHOLD) {
@@ -124,10 +124,10 @@ class GameRepository(private val dao: GameSaveDao) {
                         compressedPeak = eat.nextCompressedPeak
                     }
                 }
-                newSatiety = maxOf(1.0, newSatiety)
-                if (newSatiety >= GameCatalog.SATIETY_SLOW_THRESHOLD) {
-                    timeAbove85 = effectiveSec
+                if (parsed.satiety > 0.0) {
+                    newSatiety = maxOf(1.0, newSatiety)
                 }
+                effectiveEfficiencySec = effectiveSec * GameCatalog.satietySpeedMultiplier(newSatiety)
             } else {
                 var remSatSec = effectiveSec
                 var eatGuard = 0
@@ -171,23 +171,32 @@ class GameRepository(private val dao: GameSaveDao) {
                     val secUntilStop = ((newSatiety - nextStopSat) / decayPerSec).coerceAtLeast(0.0)
                     val stepSec = min(remSatSec, secUntilStop)
                     if (stepSec <= 1e-9) {
-                        newSatiety = maxOf(1.0, newSatiety - decayPerSec * remSatSec)
+                        effectiveEfficiencySec += GameFormulas.effectiveActivitySecondsForInterval(
+                            startSatiety = newSatiety,
+                            decayPerSec = decayPerSec,
+                            elapsedSec = remSatSec
+                        )
+                        newSatiety = if (parsed.satiety <= 0.0) 0.0 else maxOf(1.0, newSatiety - decayPerSec * remSatSec)
                         remSatSec = 0.0
                         break
                     }
-                    if (newSatiety > GameCatalog.SATIETY_SLOW_THRESHOLD) {
-                        timeAbove85 += min(stepSec, (newSatiety - GameCatalog.SATIETY_SLOW_THRESHOLD) / decayPerSec)
-                    }
-                    newSatiety = maxOf(1.0, newSatiety - decayPerSec * stepSec)
+                    effectiveEfficiencySec += GameFormulas.effectiveActivitySecondsForInterval(
+                        startSatiety = newSatiety,
+                        decayPerSec = decayPerSec,
+                        elapsedSec = stepSec
+                    )
+                    newSatiety = if (parsed.satiety <= 0.0) 0.0 else maxOf(1.0, newSatiety - decayPerSec * stepSec)
                     remSatSec -= stepSec
                 }
                 if (remSatSec > 0.0) {
-                    newSatiety = maxOf(1.0, newSatiety - decayPerSec * remSatSec)
+                    effectiveEfficiencySec += GameFormulas.effectiveActivitySecondsForInterval(
+                        startSatiety = newSatiety,
+                        decayPerSec = decayPerSec,
+                        elapsedSec = remSatSec
+                    )
+                    newSatiety = if (parsed.satiety <= 0.0) 0.0 else maxOf(1.0, newSatiety - decayPerSec * remSatSec)
                 }
             }
-
-            val remLowSatSec = (effectiveSec - timeAbove85).coerceAtLeast(0.0)
-            val effectiveEfficiencySec = timeAbove85 + remLowSatSec * GameCatalog.SATIETY_LOW_SPEED_MULTIPLIER
 
             // Cooking speed buff weighted average & decay across offline duration
             val activeCookPct = if (parsed.cookingSpeedBuffRemainingSec > 0.0) parsed.cookingSpeedBuffPct else 0.0
@@ -244,8 +253,7 @@ class GameRepository(private val dao: GameSaveDao) {
             var autoCultivate = parsed.autoCultivate
             var autoRemaining = parsed.autoCultivateRemainingSec
 
-            val effRatio = if (effectiveSec > 0.0) (effectiveEfficiencySec / effectiveSec).coerceIn(0.5, 1.0) else 1.0
-            val bedStamPerSec = (computed.staminaRegenPerSec * GameFormulas.bedRestStaminaMultiplier(parsed.estateLevel) * effRatio).coerceAtLeast(0.05)
+            val bedStamPerSec = (computed.staminaRegenPerSec * GameFormulas.bedRestStaminaMultiplier(parsed.estateLevel)).coerceAtLeast(0.05)
 
             // 3. Tiến độ Bồ Đoàn Hành Công / Chu kỳ Luân Phiên (Bồ Đoàn <-> Giường Nghỉ) khi Offline
             fun executeOfflineMatCycles(count: Int) {
@@ -260,9 +268,9 @@ class GameRepository(private val dao: GameSaveDao) {
                 var simHp = hpBeforeRegen
                 var simStam = stamBeforeRegen
                 var remTime = effectiveEfficiencySec
-                val passiveHpPerSec = computed.hpRegenPerSec * effRatio
-                val bedHpPerSec = (computed.hpRegenPerSec * bedHpMult * effRatio).coerceAtLeast(0.01)
-                val passiveStamPerSec = computed.staminaRegenPerSec * effRatio
+                val passiveHpPerSec = computed.hpRegenPerSec
+                val bedHpPerSec = (computed.hpRegenPerSec * bedHpMult).coerceAtLeast(0.01)
+                val passiveStamPerSec = computed.staminaRegenPerSec
                 val baseCycleSec = computed.chuThienDurationSec
                 val stamCost = computed.cycleStaminaCost.coerceAtLeast(0.0)
                 val hpCost = GameCatalog.QI_BLOOD_CYCLE_HP_COST
@@ -350,7 +358,7 @@ class GameRepository(private val dao: GameSaveDao) {
             } else if (isClosedLoopMat) {
                 var simStam = stamBeforeRegen
                 var remTime = effectiveEfficiencySec
-                val passiveStamPerSec = computed.staminaRegenPerSec * effRatio
+                val passiveStamPerSec = computed.staminaRegenPerSec
                 val baseCycleSec = computed.chuThienDurationSec
                 val matCycleSec = (baseCycleSec / speedMult).coerceAtLeast(0.01)
                 val stamCost = computed.cycleStaminaCost.coerceAtLeast(0.0)
@@ -607,7 +615,8 @@ class GameRepository(private val dao: GameSaveDao) {
                     val t2 = maxOf(waterActiveSec, fertActiveSec)
                     val multBoth = (1.0 + waterBonusFactor) * (1.0 + fertBonusFactor)
                     val multMid = if (waterActiveSec >= fertActiveSec) (1.0 + waterBonusFactor) else (1.0 + fertBonusFactor)
-                    val effectiveGrowSec = baseMult * (t1 * multBoth + (t2 - t1) * multMid + (effectiveSec - t2))
+                    val effGrowRatio = if (effectiveSec > 0.0) (effectiveEfficiencySec / effectiveSec).coerceIn(0.0, 1.0) else 1.0
+                    val effectiveGrowSec = baseMult * (t1 * multBoth + (t2 - t1) * multMid + (effectiveSec - t2)) * effGrowRatio
 
                     plot.copy(
                         elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + effectiveGrowSec),
@@ -975,7 +984,7 @@ class GameRepository(private val dao: GameSaveDao) {
 
             if (hasOfflineExpedition) {
                 val startWon = parsed.activeExpedition?.battlesWon ?: 0
-                val bedHpPerSec = (computed.hpRegenPerSec * GameFormulas.bedRestHpMultiplier(parsed.estateLevel) * effRatio).coerceAtLeast(0.05)
+                val bedHpPerSec = (computed.hpRegenPerSec * GameFormulas.bedRestHpMultiplier(parsed.estateLevel)).coerceAtLeast(0.05)
                 val expSeedState = parsed.copy(
                     hp = hpBeforeRegen,
                     stamina = stamBeforeRegen,

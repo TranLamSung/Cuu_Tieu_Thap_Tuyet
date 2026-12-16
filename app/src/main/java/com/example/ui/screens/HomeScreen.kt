@@ -772,8 +772,10 @@ private fun CultivatorRingStage(
 
         // Top-left Swallowtail Status Ribbon (`Tích Lũy Khí Huyết` / dynamic state)
         val postureActive = state.courtyardActivity != CourtyardActivity.IDLE
+        val satPenaltyPct = GameCatalog.satietyPenaltyPercent(state.satiety)
+        val isSevereHunger = state.isStarving || satPenaltyPct >= 85
         val ribbonBg = when {
-            state.isDeceased || state.isStarving -> jade.cinnabar
+            state.isDeceased || isSevereHunger -> jade.cinnabar
             state.courtyardActivity == CourtyardActivity.RESTING_ON_BED -> jade.pineNavSurface
             state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> jade.cinnabar
             !state.hasJoinedSect -> jade.cinnabar
@@ -814,18 +816,18 @@ private fun CultivatorRingStage(
                         text = when {
                             state.isDeceased -> "Đã Tọa Hóa"
                             state.courtyardActivity == CourtyardActivity.RESTING_ON_BED ->
-                                if (state.isStarving) "Nghỉ Giường • ĐÓI" else "Đang Nghỉ Trên Giường"
+                                if (satPenaltyPct >= 99) "Nghỉ Giường • ĐÓI" else "Đang Nghỉ Trên Giường"
                             state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT -> when {
-                                state.isStarving -> "Hành Công • ĐÓI (-99%)"
-                                state.isLowSatiety -> "Hành Công • Hơi Đói (-25%)"
+                                satPenaltyPct >= 99 -> "Hành Công • ĐÓI (-99%)"
+                                satPenaltyPct > 0 -> "Hành Công • Đói (-$satPenaltyPct%)"
                                 state.majorRealm == MajorRealm.PHAM_TRAN && !state.hasCompletedKhaiMach -> "Luyện Bát Đoạn Cẩm"
                                 state.majorRealm == MajorRealm.PHAM_TRAN -> "Tích Lũy Khí Huyết"
                                 state.majorRealm == MajorRealm.MINH_KINH || state.majorRealm == MajorRealm.AM_KINH ||
                                     state.majorRealm == MajorRealm.TONG_SU || state.majorRealm == MajorRealm.DAI_TONG_SU -> "Đang Vận Kình"
                                 else -> "Hành Chu Thiên"
                             }
-                            state.isStarving -> "Đang Đói (-99%)"
-                            state.isLowSatiety -> "Hơi Đói (-25%)"
+                            satPenaltyPct >= 99 -> "Đang Đói (-99%)"
+                            satPenaltyPct > 0 -> "Đói (-$satPenaltyPct%)"
                             !state.hasJoinedSect -> "Phàm Nhân Chặng 1"
                             isLocked -> "Chờ Khai Mạch"
                             state.isPeakPartOne -> "Tiên Thiên Đỉnh Phong"

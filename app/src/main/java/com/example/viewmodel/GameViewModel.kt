@@ -541,8 +541,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val seed = if (isActivePlot) plot.plantedSeedId?.let { GameCatalog.seedById(it) } else null
                 if (seed != null && plot.elapsedSeconds < seed.growSeconds) {
                     val speedBonus = GameFormulas.effectivePlotSpeedMultiplier(plot, current.isFarmUnifiedSpiritEye)
+                    val activityMult = GameFormulas.effectiveRecoveryMultiplier(current)
                     plot.copy(
-                        elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + dt * speedBonus),
+                        elapsedSeconds = min(seed.growSeconds, plot.elapsedSeconds + dt * speedBonus * activityMult),
                         waterRemainingSec = nextWater,
                         fertilizerId = nextFertId,
                         fertilizerRemainingSec = nextFert
@@ -3504,7 +3505,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
             val reachedCap = nextElapsedDays >= maxDays && maxDays > 0.0
             reachedLifespan = reachedCap
 
-            // 1. Tiêu hao Độ No theo cảnh giới (<85% làm chậm 25%, 0% giảm 99% tốc độ)
+            // 1. Tiêu hao Độ No (100 -> 0 trong 7 ngày; <30% -70%, <20% -85%, <10% -90%, <5% -99%)
             val effectiveEfficiencySec = GameFormulas.effectiveActivitySeconds(
                 satiety = s.satiety,
                 majorRealm = s.majorRealm,
@@ -3814,9 +3815,8 @@ fun withdrawPedestalFund(amountCopper: Long) {
             var finalAutoExpDebug = s.isAutoExpedition
             var finalSuspendedDebug = s.suspendedActivityForRest
             if (!reachedCap && (finalActiveExpDebug != null || finalSuspendedDebug?.startsWith("EXPEDITION:") == true)) {
-                val effRatio = if (effectiveSec > 0.0) (effectiveEfficiencySec / effectiveSec).coerceIn(0.5, 1.0) else 1.0
-                val bedHpPerSec = (stats.hpRegenPerSec * GameFormulas.bedRestHpMultiplier(s.estateLevel) * effRatio).coerceAtLeast(0.05)
-                val bedStamPerSec = (stats.staminaRegenPerSec * GameFormulas.bedRestStaminaMultiplier(s.estateLevel) * effRatio).coerceAtLeast(0.05)
+                val bedHpPerSec = (stats.hpRegenPerSec * GameFormulas.bedRestHpMultiplier(s.estateLevel)).coerceAtLeast(0.05)
+                val bedStamPerSec = (stats.staminaRegenPerSec * GameFormulas.bedRestStaminaMultiplier(s.estateLevel)).coerceAtLeast(0.05)
                 val expSeed = s.copy(
                     hp = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && finalSuspendedDebug?.startsWith("EXPEDITION:") == true) s.hp else finalHpDebug,
                     stamina = if (courtyardActivity == CourtyardActivity.RESTING_ON_BED && finalSuspendedDebug?.startsWith("EXPEDITION:") == true) s.stamina else finalStamDebug,

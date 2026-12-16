@@ -584,22 +584,22 @@ class GameFormulasTest {
             lastUpdatedEpochMs = startMs
         )
 
-        // Advance 240 seconds -> offline aging is 15% speed: (240 / 24) * 0.15 = 1.5 game days
-        val (caughtUp, effectiveSec) = GameRepository.applyOfflineCatchup(state, startMs + 240_000L)
-        assertEquals(240.0, effectiveSec, 0.0001)
-        assertEquals(1.5, caughtUp.inGameElapsedDays, 0.0001)
+        // Advance 96 seconds -> offline aging is 15% speed: (96 / 24) * 0.15 = 0.6 game days
+        val (caughtUp, effectiveSec) = GameRepository.applyOfflineCatchup(state, startMs + 96_000L)
+        assertEquals(96.0, effectiveSec, 0.0001)
+        assertEquals(0.6, caughtUp.inGameElapsedDays, 0.0001)
         assertFalse(caughtUp.isDeceased)
-        // Satiety decays 4/day in PHAM_TRAN across 10 real-day-equivalents -> 100 - 4 * 10 = 60
-        assertEquals(60.0, caughtUp.satiety, 0.0001)
+        // Satiety decays 100/7 per game day across 4 real-day-equivalents -> 100 - 4 * (100/7) = 42.857 (>= 30% -> 1.0x speed)
+        assertEquals(100.0 - 4.0 * GameCatalog.SATIETY_DECAY_PER_GAME_DAY, caughtUp.satiety, 0.0001)
         // Farm plot advanced up to growSeconds
-        assertEquals(minOf(firstSeed.growSeconds, 240.0), caughtUp.plots[0].elapsedSeconds, 0.0001)
-        // Pending business income: biz_tea_stall = 15/sec * 240 = 3600 copper
-        assertEquals(15.0 * 240.0, caughtUp.pendingBusinessCopper, 0.1)
-        // 1 cycle completed offline (since effectiveSec = 240s >= 9s)
+        assertEquals(minOf(firstSeed.growSeconds, 96.0), caughtUp.plots[0].elapsedSeconds, 0.0001)
+        // Pending business income: biz_tea_stall = 15/sec * 96 = 1440 copper
+        assertEquals(15.0 * 96.0, caughtUp.pendingBusinessCopper, 0.1)
+        // 1 cycle completed offline (since effectiveSec = 96s >= 9s)
         assertEquals(1, caughtUp.totalCyclesCompleted)
         assertTrue(caughtUp.cultivationProgress > 0.0)
         // Job completed: grants wage + corresponding root stat + profession XP (NO rep/consumables/seeds)
-        if (240.0 >= firstJob.durationSeconds) {
+        if (96.0 >= firstJob.durationSeconds) {
             assertEquals(null, caughtUp.activeJob)
             assertEquals(500L + 1L, caughtUp.totalCopper)
             assertEquals(state.baseStats.lucDao + 0.1, caughtUp.baseStats.lucDao, 0.0001)
@@ -750,9 +750,17 @@ class GameFormulasTest {
 
     @Test
     fun satietyStarvation_courtyardBedAndMat_estateAndLibraryGates_workAccurately() {
-        // Satiety decay per realm: PHAM_TRAN -4/day, MINH_KINH -4.5/day, TIEN_THIEN -0.1/day
-        val fedTick = GameFormulas.advanceSatietyAndStarvation(
-            satiety = 20.0,
+        // Initial newGame stats: HP = 100, Stamina = 100, Satiety = 100
+        val freshGame = GameState.newGame(rng = kotlin.random.Random(1))
+        assertEquals(100.0, freshGame.hp, 0.0001)
+        assertEquals(100.0, freshGame.maxHp, 0.0001)
+        assertEquals(100.0, freshGame.stamina, 0.0001)
+        assertEquals(100.0, freshGame.maxStamina, 0.0001)
+        assertEquals(100.0, freshGame.satiety, 0.0001)
+
+        // Satiety decays linearly from 100 -> 0 in 7 game days across all realms
+        val fedOneDay = GameFormulas.advanceSatietyAndStarvation(
+            satiety = 100.0,
             hp = 100.0,
             starvingDays = 0,
             starvingElapsedSec = 0.0,
@@ -760,20 +768,20 @@ class GameFormulasTest {
             satietyDecayMultiplier = 1.0,
             majorRealm = MajorRealm.PHAM_TRAN
         )
-        assertEquals(16.0, fedTick.nextSatiety, 0.0001)
-        assertEquals(0, fedTick.nextStarvingDays)
-        assertEquals(100.0, fedTick.nextHp, 0.0001)
+        assertEquals(100.0 - 100.0 / 7.0, fedOneDay.nextSatiety, 0.0001)
+        assertEquals(0, fedOneDay.nextStarvingDays)
+        assertEquals(100.0, fedOneDay.nextHp, 0.0001)
 
-        val tienThienFed = GameFormulas.advanceSatietyAndStarvation(
+        val sevenDaysDrain = GameFormulas.advanceSatietyAndStarvation(
             satiety = 100.0,
             hp = 5000.0,
             starvingDays = 0,
             starvingElapsedSec = 0.0,
-            elapsedSec = GameCatalog.REAL_SECONDS_PER_GAME_DAY,
+            elapsedSec = GameCatalog.REAL_SECONDS_PER_GAME_DAY * 7.0,
             satietyDecayMultiplier = 1.0,
             majorRealm = MajorRealm.TIEN_THIEN
         )
-        assertEquals(99.9, tienThienFed.nextSatiety, 0.0001)
+        assertEquals(0.0, sevenDaysDrain.nextSatiety, 0.0001)
 
         // Start starving at 0 satiety for 3 full game days -> drains HP daily (PHAM_TRAN -10/day)
         val starveTick = GameFormulas.advanceSatietyAndStarvation(
@@ -801,17 +809,23 @@ class GameFormulasTest {
         )
         assertEquals(1.0, extremeStarve.nextHp, 0.0001)
 
-        // Satiety thresholds: >= 85% -> 1.0x | < 85% -> 0.75x | 0% -> 0.01x (-99%)
+        // Satiety thresholds: >= 30% -> 1.0x | < 30% -> 0.30x (-70%) | < 20% -> 0.15x (-85%) | < 10% -> 0.10x (-90%) | < 5% -> 0.01x (-99%)
         val fullState = GameState(
             estateLevel = 5,
-            satiety = 90.0,
+            satiety = 30.0,
             courtyardActivity = com.example.model.CourtyardActivity.RESTING_ON_BED
         )
-        val lowSatietyState = fullState.copy(satiety = 80.0)
+        val tier30State = fullState.copy(satiety = 25.0)
+        val tier20State = fullState.copy(satiety = 15.0)
+        val tier10State = fullState.copy(satiety = 7.0)
+        val tier5State = fullState.copy(satiety = 3.0)
         val starvingState = fullState.copy(satiety = 0.0)
         val stats5 = GameFormulas.computeStats(fullState)
         assertEquals(1.0, GameFormulas.effectiveRecoveryMultiplier(fullState), 0.0001)
-        assertEquals(0.75, GameFormulas.effectiveRecoveryMultiplier(lowSatietyState), 0.0001)
+        assertEquals(0.30, GameFormulas.effectiveRecoveryMultiplier(tier30State), 0.0001)
+        assertEquals(0.15, GameFormulas.effectiveRecoveryMultiplier(tier20State), 0.0001)
+        assertEquals(0.10, GameFormulas.effectiveRecoveryMultiplier(tier10State), 0.0001)
+        assertEquals(0.01, GameFormulas.effectiveRecoveryMultiplier(tier5State), 0.0001)
         assertEquals(0.01, GameFormulas.effectiveRecoveryMultiplier(starvingState), 0.0001)
         assertEquals(
             GameCatalog.BED_REST_HP_BASE_MULT + 4 * GameCatalog.BED_REST_HP_PER_ESTATE_LVL,
@@ -1409,12 +1423,12 @@ class GameFormulasTest {
             ownedMartialArts = mapOf("cp_duong_sinh_quyet" to OwnedMartialArt("cp_duong_sinh_quyet", GameFormulas.MASTERY_MAX_XP)),
             lastUpdatedEpochMs = startMs
         )
-        // Advance 3,600s -> without floor this would hit 0 satiety and starve; with floor it stops at 1.0 & completes closed-loop mat cycles
+        // Advance 3,600s -> without floor this would hit 0 satiety and starve; with floor it stops at 1.0 & completes closed-loop mat cycles (slowed by hunger tiers)
         val (afterLongMat, _) = GameRepository.applyOfflineCatchup(hungryMeditator, startMs + 3_600_000L)
         assertEquals(1.0, afterLongMat.satiety, 0.0001)
         assertEquals(0, afterLongMat.starvingDays)
         assertTrue(afterLongMat.hp >= 200.0)
-        assertTrue(afterLongMat.totalCyclesCompleted >= 20)
+        assertTrue(afterLongMat.totalCyclesCompleted >= 2)
         assertTrue(afterLongMat.cultivationProgress > 0.0)
 
         // 2. Auto-Repeat Village Job offline simulates closed loop (Job <-> Bed Rest) and stops when Lv 10 tier-locked
@@ -1734,7 +1748,7 @@ class GameFormulasTest {
             satiety = 100.0,
             ownedMartialArts = mapOf("vk_bat_doan_cam" to OwnedMartialArt("vk_bat_doan_cam")),
             baseStats = StatBlock(lucDao = 5_000.0, thePhach = 5_000.0, thanPhap = 5_000.0, ngoTinh = 5_000.0, canCo = 5_000.0),
-            lastUpdatedEpochMs = nowMs - 3_600_000L // 1 giờ = ~600+ Chu Thiên
+            lastUpdatedEpochMs = nowMs - 200_000_000L // ~2.3 ngày đủ để > 200 Chu Thiên dù bị giảm tốc vì đói
         )
         val matComp = GameFormulas.computeStats(matBase)
         val matReport = GameRepository.applyOfflineCatchupWithReport(
@@ -1754,6 +1768,7 @@ class GameFormulasTest {
             totalCopper = 1_000_000L,
             satiety = 100.0,
             stamina = 100.0,
+            foods = mapOf("food_tea" to 20),
             lastUpdatedEpochMs = nowMs - 600_000L // 10 phút
         )
         val examReport = GameRepository.applyOfflineCatchupWithReport(examBase, nowMs)
