@@ -2,7 +2,7 @@
 
 > **Dự án:** Cửu Tiêu Thập Tuyệt (Tu Tiên / Võ Hiệp Cổ Phong RPG)  
 > **Nền tảng & Công nghệ UI thực tế:** Native Android — **Kotlin + Jetpack Compose + Material 3** (tài liệu này ánh xạ đầy đủ các token màu Hex, thang Typography, Shape, Modifier tùy chỉnh và cấu trúc Composable tương đương khái niệm Design Tokens / Components / Modals trong hệ thống thiết kế UI).  
-> **Nguồn tham chiếu mã nguồn:** `ui/theme/` (`Color.kt`, `Theme.kt`, `Type.kt`), `ui/components/` (`JadeHeaderAndNav.kt`, `JadeComponents.kt`, `AncientWuxiaArt.kt`, `SettingsAndGuideDialogs.kt`, `AppUpdateDialog.kt`, `DebugTestDialog.kt`), `ui/screens/` (`HomeScreen.kt`, `HomeDialogs.kt`, `StatsScreen.kt`, `StatsDialogs.kt`, `MartialArtsScreen.kt`, `MartialArtsDialogs.kt`, `FarmScreen.kt`, `FarmDialogs.kt`, `AncientMapView.kt`, `TownScreen.kt`, `TownShopsContent.kt`), và `MainActivity.kt`.
+> **Nguồn tham chiếu mã nguồn:** `ui/theme/` (`Color.kt`, `Theme.kt`, `Type.kt`), `ui/components/` (`JadeHeaderAndNav.kt`, `JadeComponents.kt`, `AncientWuxiaArt.kt`, `SettingsAndGuideDialogs.kt`, `AppUpdateDialog.kt`, `DebugTestDialog.kt`), `ui/screens/` (`HomeScreen.kt`, `HomeDialogs.kt`, `StatsScreen.kt`, `StatsDialogs.kt`, `MartialArtsScreen.kt`, `MartialArtsDialogs.kt`, `FarmScreen.kt`, `FarmDialogs.kt`, `AncientMapView.kt`, `TownScreen.kt`, `TownShopsContent.kt`, `ExpeditionDialog.kt`), và `MainActivity.kt`.
 
 ---
 
@@ -148,7 +148,7 @@
 - **`JadeGlowButton`:** Nút CTA chính chiều cao tối thiểu `50.dp` (`46.dp` ở `AppUpdateDialog`), nền gradient ngang (`glowStart` -> `glowEnd`), bọc `ancientDoubleFrame` (`8.dp`), có bóng đổ nhẹ và hiệu ứng gợn sóng Material Ripple.
 - **`WuxiaBeveledButton` / `TownBeveledActionButton`:** Nút hành động dạng khối nổi 3D giả cổ, có viền sáng đỉnh (`0.8.dp` white specular highlight) và gờ vát tối phía đáy (`2.dp`–`2.2.dp`), hỗ trợ 4 tông màu (`CINNABAR`, `BRASS_GOLD`, `STONE`, `PINE_JADE`).
 - **`pressScale(0.97f)`:** Khi người dùng nhấn giữ nút hoặc thẻ tương tác, toàn khối thu nhỏ mượt về `97%` rồi bật lại khi thả tay.
-- **Đóng Modal:** Mọi hộp thoại đều bật `dismissOnClickOutside = true` (chạm vùng tối bên ngoài để đóng) và nút Back hệ thống; không đặt nút `Đóng` / `X` dư thừa ở 4 hộp thoại hệ thống (`SettingsDialog`, `MartialChronicleDialog`, `AppUpdateDialog`, `DebugTestDialog`).
+- **Đóng Modal:** Mọi hộp thoại đều bật `dismissOnClickOutside = true` (chạm vùng tối bên ngoài để đóng) và nút Back hệ thống. Theo mã nguồn thực tế, **13 dialog nội dung/danh sách** có nút `✕` thu gọn góc trên-phải (`DialogCloseXButton`, `testTag = "dialog_close_button"`), còn **12 dialog còn lại** (nhóm hệ thống `SettingsDialog`, `MartialChronicleDialog`, `AppUpdateDialog`, `DebugTestDialog`, `BreakthroughDialog`, `RenameCharacterDialog`, cùng `KitchenCookingDialog`, `ConsumablesBagDialog`, `BoNguyenTaiTaoDialog`, `ExpeditionDialog`, `BusinessDetailDialog`, `KhaiMachItemDetailDialog`) và `MilestoneSealOverlay` chỉ đóng qua chạm vùng tối bên ngoài, nút hành động/Back hệ thống.
 
 #### C. Thanh Tiến Trình & Biểu Đồ Tròn (Progress Bars & Rings)
 - **`GlowingProgressBar`:** Dạng viên thuốc (`999.dp`), hoạt ảnh chuyển dịch mượt `120ms`, vệt sáng mảnh dọc mép trên, hỗ trợ:
@@ -207,10 +207,10 @@ Hiển thị xuyên suốt ở mọi tab chính (riêng khi mở `TownBuildingDe
      - Trạng thái khóa: Nút vàng `Thức Tỉnh (10 Bạc)`. Trạng thái đã thức tỉnh: Nút `Tiến Hóa` -> mở `CoreBanMenhEvolutionDialog`.
   2. **Phần giữa — Bàn Tự Động Tu Luyện (`AutoPedestalCard`):**
      - Tiêu đề + Cấp Đài (`Cấp 1..10`) + Nút `Nâng Đài` (-> `PedestalUpgradeDialog`).
-     - Thanh thông tin `Quỹ Đài Đồng` + hàng 4 nút vát cạnh phân vùng an toàn: cụm nạp Bạc (`+1 Bạc`, `+10 Bạc`) tách biệt bằng vạch ngăn dọc khỏi nút **`+1 Vàng`** (trang bị cơ chế xác nhận 2 chạm `Nạp 1V?` / tự hủy sau `3.5s` chống bấm nhầm tiêu Vàng) và nút `Rút Quỹ`.
+     - Thanh thông tin `Quỹ Đài Đồng` + hàng 4 nút vát cạnh phân vùng an toàn: cụm nạp Bạc (`+1 Bạc`, `+10 Bạc`) tách biệt bằng vạch ngăn dọc khỏi nút **`+1 Vàng`** (trang bị cơ chế xác nhận 2 chạm `Nạp 1V?` / tự hủy sau `3.5s` chống bấm nhầm tiêu Vàng) và nút `Rút Quỹ` (hoàn 100%).
      - Hàng 3 khe bí tịch tự động (`Slot 1..3`):
        - Khe mở trống: Viền nét đứt (`dashedAncientCellFrame`), chạm để mở `PedestalManualPickerPopup`.
-       - Khe đang chạy: Tên bí tịch, tiến độ chuyển hóa, nút `Tháo` (hoặc chạm để đổi); bí tịch phẩm `10 Thập Tuyệt` có viền & shimmer Huyết Kim.
+       - Khe đang chạy: Tên bí tịch, tiến độ chuyển hóa, nút `Tháo` (hoàn `50%` phần quỹ chia cho ô đó, giữ phần quỹ còn lại cho các ô đang chạy); bí tịch phẩm `10 Thập Tuyệt` có viền & shimmer Huyết Kim.
        - Khe khóa: Hiển thị cấp Đài yêu cầu để mở.
   3. **Phần đáy — 2 Thẻ Tiện Ích Ngang Bằng (`Row` 50/50):**
      - Trái: Thẻ **`Khắc Cốt`** (số bí tịch đã khắc vĩnh viễn / bộ chiêu thức) -> mở `MartialHeritageSetsDialog`.
@@ -221,28 +221,30 @@ Hiển thị xuyên suốt ở mọi tab chính (riêng khi mở `TownBuildingDe
   1. **Khối trên — Thẻ `Ngũ Đại Căn Cốt`:**
      - Gồm 5 hàng `StatPillBar` có thể chạm từng hàng: `Lực Đạo`, `Thân Pháp`, `Thể Phách`, `Ngộ Tính`, `Căn Cơ`.
      - Mỗi hàng hiển thị tên, thanh màu định danh, giá trị gốc `(+cộng thêm)`, và biểu tượng chỉ dẫn `(i)` `12.dp` màu `inkMuted` ở mép phải để nhận biết có thể chạm -> mở `StatSourceDialog` giải thích nguồn cộng.
-  2. **Khối giữa-trên — Cụm `Hồi Phục` (2 Thẻ ngang):**
-     - Trái: `Hồi Sinh Lực` (`/s`) kèm icon `(i)` `12.dp` `inkMuted` ở mép phải -> chạm mở `RegenSourceDialog` (tab Sinh Lực).
-     - Phải: `Hồi Thể Lực` (`/s`) kèm icon `(i)` `12.dp` `inkMuted` ở mép phải -> chạm mở `RegenSourceDialog` (tab Thể Lực).
+  2. **Khối giữa-trên — Cụm `Hồi Phục` & `Bổ Nguyên Tái Tạo`:**
+     - Trái: `Hồi Sinh Lực` (`/s`) kèm icon `(i)` `12.dp` `inkMuted` -> chạm mở `RegenSourceDialog` (tab Sinh Lực).
+     - Phải: `Hồi Thể Lực` (`/s`) kèm icon `(i)` `12.dp` `inkMuted` -> chạm mở `RegenSourceDialog` (tab Thể Lực).
+     - Hàng nút **`Bổ Nguyên Tái Tạo`** (`bo_nguyen_button`, hiện khi `Minh Kình+` & `compressedQiBloodPeak < 999`) -> chạm mở `BoNguyenTaiTaoDialog`.
   3. **Khối giữa-dưới — `Trang Bị Võ Lâm` (Bố cục 3 cột đối xứng):**
      - **Cột Trái (3 ô dọc):** `Mũ`, `Áo`, `Quần`.
-     - **Cột Giữa:** Thẻ trung tâm `CultivatorPaperDollCard` hiển thị bóng võ giả thủy mặc (`InkWashCultivatorSilhouette`), tổng lực chiến/chỉ số bộ, và 2 nút dưới chân: `[Phụ Kiện]` (ô trang bị thứ 7) & `[Túi Đồ]` (-> `ConsumablesBagDialog`).
+     - **Cột Giữa:** Thẻ trung tâm `CultivatorPaperDollCard` hiển thị bóng võ giả thủy mặc (`InkWashCultivatorSilhouette`), tổng chỉ số, và 2 nút dưới chân: `[Phụ Kiện]` (ô trang bị thứ 7) & `[Túi Đồ]` (-> `ConsumablesBagDialog`).
      - **Cột Phải (3 ô dọc):** `Vũ Khí`, `Găng Tay`, `Giày`.
      - *Tương tác & Chấm báo:* Mỗi ô trang bị chạm vào sẽ mở `EquipmentPickerDialog` lọc đúng loại ô đó; ô nào đang trống nhưng trong túi có món mặc được sẽ hiện chấm đỏ `!`.
-  4. **Phần đáy — Thanh hành động Footer:**
-     - Nút rộng toàn chiều ngang: **`Kích Hoạt Bộ Trang Bị`** -> mở `EquipmentSetsCatalogDialog` (xem các bộ kích hoạt hiệu ứng).
+  4. **Phần đáy — Khối `Thí Luyện & Chiến Lực` & `Kích Hoạt Bộ Trang Bị`:**
+     - Thẻ **`Thí Luyện & Chiến Lực`** hiển thị tóm tắt ATK/DEF/Bạo/Né & trạng thái khu vực đang chạy -> chạm nút **`Lịch Luyện`** (`open_expedition_button`) để mở `ExpeditionDialog`.
+     - Nút **`Kích Hoạt Bộ Trang Bị`** -> mở `EquipmentSetsCatalogDialog` (xem các bộ kích hoạt hiệu ứng).
 
 #### 3. Tab `Tiểu Viện` (`HomeScreen.kt`)
 - **Bố cục tổng thể (từ trên xuống, không cuộn dọc):**
   1. **Vùng trung tâm lớn — Sân Tu Luyện (`CultivatorRingStage`):**
      - Nền ảnh sân cổ trang + lá trúc thủy mặc vẽ góc.
-     - **Góc trên-trái:** Dải cờ đuôi én (Swallowtail Ribbon) hiển thị trạng thái hiện tại (`Nhàn Rỗi`, `Đang Luyện Thể`, `Đang Hành Công`, `Đang Ngồi Nghỉ`, `Tọa Hóa`...).
-     - **Góc trên-phải:** Nút vàng đồng **`Tiểu Viện C[X]`** (cấp tiểu viện hiện tại) -> mở `EstateUpgradeDialog`.
+     - **Góc trên-trái:** Dải cờ đuôi én (Swallowtail Ribbon) hiển thị trạng thái hiện tại (`Nhàn Rỗi`, `Đang Luyện Thể`, `Đang Hành Công`, `Đang Ngồi Nghỉ`, `Tọa Hóa`...), kèm badge bật/tắt nhanh **`Tự Ăn/Nghỉ`** (`toggle_auto_sustain`) và **`Buff Bếp Lửa`** (`cooking_buff_badge`) khi đang có hiệu lực `+15%..+50%` tốc độ tu luyện.
+     - **Góc trên-phải:** Cụm nút **`Hành Trang`** (`consumables_bag_button` -> mở `ConsumablesBagDialog`) và nút vàng đồng **`Tiểu Viện C[X]`** (`open_estate_dialog` -> mở `EstateUpgradeDialog`).
      - **Chính giữa:** Vòng tròn Bát Quái `ChuThienCircularProgressRing` bao quanh bóng võ giả thiền định; khi đang tu luyện sẽ phát hiệu ứng `RisingFloatingGainBadge` (chữ `+Khí/+Kình` bay lên rồi mờ dần).
-     - **Dưới vòng tròn:** Tên Cảnh giới lớn (`displaySmall` / `headlineSmall`) + dòng Tên Công Pháp đang vận hành.
+     - **Dưới vòng tròn:** Tên Cảnh giới lớn (`home_realm_title`) + dòng Tên Công Pháp đang vận hành (`home_technique_info`).
      - **Thao tác chính trên sân:** Chạm vào vòng tròn/sân để bật/tắt trạng thái tu luyện chính (Hành Công / Luyện Thể) tùy cảnh giới.
   2. **Hàng 3 Nút Trạm Chức Năng (`CourtyardStationCardButton`):**
-     - Nút 1: **`Bếp Lửa`** (hiển thị số món ăn/nguyên liệu sẵn sàng) -> mở `KitchenCookingDialog`.
+     - Nút 1: **`Bếp Lửa`** (hiển thị số công thức nấu được trong **8 công thức**) -> mở `KitchenCookingDialog`.
      - Nút 2: **`Giường Nghỉ`** (chuyển sang trạng thái nghỉ ngơi hồi Sinh Lực & Thể Lực nhanh).
      - Nút 3: **Nút Hành Động Chính** (thay đổi nhãn linh hoạt theo trạng thái/cảnh giới: `Luyện Thể`, `Hành Công`, `Đang Ngồi`, hoặc `Tọa Hóa` khi đã mất).
   3. **Phần đáy — Cuộn Thư Đột Phá (`BreakthroughScrollBanner`):**
@@ -255,7 +257,7 @@ Hiển thị xuyên suốt ở mọi tab chính (riêng khi mở `TownBuildingDe
      - Hiển thị **`Linh Điền (9 Ô)`** (hoặc **`Đại Linh Nhãn`** khi đã hợp nhất 9 ô), kèm tóm tắt số ô đang trồng / đã chín / độ ẩm.
   2. **Khu Vực Canh Tác Trung Tâm (2 chế độ hiển thị):**
      - **Chế độ mặc định — Lưới `3x3` (`FarmGridCell`):**
-       - *Ô bị khóa:* Hiện biểu tượng khóa + giá bạc mở khóa (chạm để mua mở ô).
+       - *Ô bị khóa (`Ô 2..9` lúc khởi đầu; chỉ `Ô 1` mở sẵn `0 Đ`):* Hiện biểu tượng khóa + giá bạc mở khóa (chạm để mua mở ô).
        - *Ô trống đã mở:* Viền nét đứt cổ phong, chạm mở `PlotDetailDialog` (chọn hạt giống).
        - *Ô đang phát triển:* Tên thảo dược, đồng hồ đếm ngược, thanh `GlowingProgressBar`, badge `Đủ Ẩm` / `Cần Tưới` & badge `Phân Bón`.
        - *Ô đã chín:* Viền sáng thành công, nhãn **`Thu Hoạch`**, chạm thu ngay hoặc mở chi tiết.
@@ -275,87 +277,93 @@ Hiển thị xuyên suốt ở mọi tab chính (riêng khi mở `TownBuildingDe
   - Toàn màn hình là bản đồ giấy Tuyên Thành vẽ tay không cuộn dọc:
     - **Góc trên-trái:** Ấn triện đỏ hình vuông **`ĐỊA ĐỒ`**.
     - **Vùng nền:** Hình mờ La Bàn Bát Quái, tường thành & cổng **`THANH KHÊ MÔN`** phân chia 2 khu vực có bảng hiệu thư pháp: **`Thanh Khê Thành`** (nửa trên) và **`Thôn Thanh Khê`** (nửa dưới).
-    - **9 Điểm Đánh Dấu Công Trình (`AncientMapLocationMarker` với `MiniatureBuildingArt`):**
-      - Khu vực *Thanh Khê Thành*: `Võ Quán`, `Tàng Thư Các`, `Đan Dược Đường`, `Thần Binh Phố`, `Sản Nghiệp`, `Tửu Quán`, `Thương Thị`.
-      - Khu vực *Thôn Thanh Khê*: `Tiểu Viện` (chạm để chuyển nhanh về Tab `Tiểu Viện`), `Làm Thuê Thôn`.
-      - *Badge động trên bản đồ:* Sản Nghiệp hiện badge số đồng chờ thu; Làm Thuê Thôn hiện chỉ báo khi đang làm việc.
+    - **10 Điểm Đánh Dấu Công Trình (`AncientMapLocationMarker` với `MiniatureBuildingArt`):**
+      - Khu vực *Thanh Khê Thành* (`7` điểm): `Võ Quán`, `Tàng Thư Các`, `Đan Dược Đường`, `Thần Binh Phố`, `Sản Nghiệp`, `Tửu Quán`, `Thương Thị`.
+      - Khu vực *Thôn Thanh Khê* (`3` điểm): `Tiểu Viện` (`map_marker_home`, chuyển nhanh về Tab `Tiểu Viện`), `Làm Thuê Thôn` (`VILLAGE_JOBS`), và **`Lịch Luyện`** (`map_marker_expedition`, mở trực tiếp `ExpeditionDialog` săn khoáng/phôi/đan/thịt & Danh Vọng).
+      - *Badge động trên bản đồ:* Sản Nghiệp hiện badge số đồng chờ thu; Làm Thuê Thôn và Lịch Luyện hiện chỉ báo khi đang hoạt động tự động.
 
 ---
 
 ### 2.3. Màn Hình Chi Tiết Công Trình Địa Đồ (`TownBuildingDetailScreen` — `TownScreen.kt` & `TownShopsContent.kt`)
 
-Khi chạm vào 1 trong 8 công trình dịch vụ trên Bản Đồ (`Tiểu Viện` chuyển thẳng về Tab `HOME`), màn hình chuyển sang chế độ chi tiết công trình gồm:
+Khi chạm vào 1 trong 8 công trình dịch vụ trên Bản Đồ (`Tiểu Viện` chuyển thẳng về Tab `HOME`; `Lịch Luyện` mở thẳng `ExpeditionDialog`), màn hình chuyển sang chế độ chi tiết công trình gồm:
 - **Header công trình:** Nút mũi tên quay lại (Back Arrow) + Tiêu đề tên công trình *(riêng `Làm Thuê Thôn` ẩn tiêu đề ở header để nhường chỗ cho thẻ trạng thái nghề nghiệp)*.
 - **Thanh điều khiển ghim cố định (`StickyBuildingControlsBar`):** Chứa tab con, dropdown lọc, hoặc banner thu tiền tùy từng tòa nhà.
 - **Thân danh sách (`LazyColumn`):** Cuộn dọc các thẻ vật phẩm / cấp bậc / công việc.
 
 | # | Công trình (`BuildingType`) | Thanh ghim trên (`Sticky Controls`) | Nội dung thân & Thao tác người dùng |
 | :--- | :--- | :--- | :--- |
-| **1** | **Võ Quán** (`MARTIAL_HALL`) | Không dùng filter; mở thẳng nội dung | • Thẻ **Thanh Vân Võ Quán**: Nút `Nhập Môn (10 Bạc)` hoặc tiến độ `Khảo Hạch (9 Bạc)` và huy hiệu 10 bậc đệ tử.<br>• Thẻ **Bộ Vật Phẩm Khai Mạch**: Hiển thị 3 vật phẩm bắt buộc để đả thông kinh mạch + nút `Đả Thông Kinh Mạch`.<br>• Thẻ **Học Phí / Bổng Lộc / Bậc Đàn Anh**.<br>• Lộ trình danh sách 10 bậc trong Võ Quán. |
+| **1** | **Võ Quán** (`MARTIAL_HALL`) | Không dùng filter; mở thẳng nội dung | • Thẻ **Thanh Vân Võ Quán**: Nút `Nhập Môn (10 Bạc)`, tiến độ `Khảo Hạch (9 Bạc, 30 TL, 10s)`, công tắc lặp tự động **`Tự lặp Khảo Hạch`** (`toggle_auto_exam`) và huy hiệu 10 bậc đệ tử.<br>• Thẻ **Bộ Vật Phẩm Khai Mạch**: Hiển thị 3 vật phẩm (chạm mở `KhaiMachItemDetailDialog`) + nút `Đả Thông Kinh Mạch`.<br>• Thẻ **Học Phí / Bổng Lộc / Bậc Đàn Anh** + danh sách 10 bậc Võ Quán. |
 | **2** | **Tàng Thư Các** (`MANUAL_SHOP`) | • Dải tab ngang **Tầng 1–10** (Tầng 10 nhãn `T10 Cấm Địa`).<br>• Banner Danh Vọng / điều kiện mở tầng.<br>• Dropdown **`Lọc`** (Tất cả / Chưa học / Đã học...). | • Danh sách bí tịch theo tầng đang chọn.<br>• Mỗi thẻ: Tên, phẩm chất, hệ phái, chỉ số cộng, giá Bạc/Vàng -> Nút **`Mua`** / **`Đã Sở Hữu`**. |
 | **3** | **Đan Dược Đường** (`ALCHEMY_SHOP`) | • Dropdown **`Cảnh Giới`** (lọc đan dược theo tầng tu vi). | • Thẻ đan dược: Tên, tác dụng (hồi HP/Thể Lực/tăng tu vi/bảo vệ đột phá), tồn kho -> Nút **`Mua x1`** / **`Mua x5`**. |
-| **4** | **Thần Binh Phố** (`EQUIPMENT_SHOP`) | • 2 Tab chuyển: **`Trang Bị`** / **`Phôi & Khoáng`**.<br>• 3 Dropdown lọc: **`Loại`**, **`Cảnh`**, **`Hệ Phái`**. | • Tab Trang Bị: Thẻ vũ khí/giáp/phụ kiện -> Nút **`Mua`**.<br>• Tab Phôi & Khoáng: Đá cường hóa, phôi dung hợp -> Nút **`Mua x1`** / **`Mua x5`**. |
+| **4** | **Thần Binh Phố** (`EQUIPMENT_SHOP`) | • 2 Tab chuyển: **`Trang Bị`** / **`Phôi & Khoáng`**.<br>• 3 Dropdown lọc: **`Loại`**, **`Cảnh`**, **`Hệ Phái`**. | • Tab Trang Bị: Thẻ vũ khí/giáp/phụ kiện -> Nút **`Mua`**.<br>• Tab Phôi & Khoáng: Đá cường hóa, phôi dung hợp -> Nút **`Mua x1`** / **`Mua x10`**. |
 | **5** | **Tửu Quán** (`INN`) | • Dropdown **`Thực Phổ`** (lọc theo món ăn hồi Độ No/Sinh Lực/Buff). | • Thẻ món ăn & rượu thuốc -> Nút **`Mua`** / **`x5`** (hoặc dùng ngay tùy loại). |
-| **6** | **Sản Nghiệp** (`ESTATE`) | • Banner **`Chờ Thu`** hiển thị tổng Xu Đồng tích lũy + Nút **`Thu Hoạch`**.<br>• Dropdown **`Phạm Vi`** (lọc theo khu vực/cấp). | • Danh sách 10 tầng sản nghiệp thương mại & sản nghiệp tông môn -> Nút **`Mua`** / **`Nâng Cấp`**. |
-| **7** | **Thương Thị** (`MARKET`) | • 4 Tab bar: **`Hạt Giống`**, **`Bếp Lửa`**, **`Phân Bón`**, **`Bán (N)`**.<br>• Trên tab `Hạt Giống` có thêm Dropdown **`Cấp Đất`**. | • 3 Tab mua: Hạt giống linh thảo, nguyên liệu nấu bếp, phân bón -> Nút **`Mua x1`** / **`Mua x5`**.<br>• Tab **`Bán (N)`**: Nút **`Bán Tất Cả`** ở đầu + danh sách vật phẩm thu hoạch -> Nút **`Bán 1`** / **`Bán Hết`**. |
-| **8** | **Làm Thuê Thôn** (`VILLAGE_JOBS`) | • Thẻ trạng thái việc đang làm ghim cố định: Hoạt ảnh `JobWorkingAnimation` (Canvas), tên nghề, cấp độ, thanh `GlowingProgressBar`, tiền công & nút **`Nghỉ Việc`**. | • Danh sách 5 nghề thôn dã (Đốn củi, Gánh nước, Dược đồng, Thợ rèn, Giữ cửa).<br>• Mỗi thẻ: Tên nghề, cấp nghề, mức lương, nút chi tiết **`!`** (-> `JobDetailDialog`) & nút **`Làm Việc`** / **`Đang Làm`** / Tiến hóa bậc nghề. |
+| **6** | **Sản Nghiệp** (`ESTATE`) | • Banner **`Chờ Thu`** hiển thị tổng Xu Đồng tích lũy + Nút **`Thu Hoạch`**.<br>• Dropdown **`Phạm Vi`** (lọc theo khu vực/cấp). | • Danh sách 11 cơ nghiệp (10 tầng thương mại + Thanh Vân Võ Quán) -> Chạm thẻ mở **`BusinessDetailDialog`**, nút **`Mua`** / **`Nâng Cấp`**. |
+| **7** | **Thương Thị** (`MARKET`) | • 4 Tab bar: **`Hạt Giống`**, **`Bếp Lửa`**, **`Phân Bón`**, **`Bán (N)`**.<br>• Trên tab `Hạt Giống` có thêm Dropdown **`Cấp Đất`**. | • 3 Tab mua: Hạt giống linh thảo, nguyên liệu nấu bếp, phân bón -> Nút **`Mua x1`** / **`Mua x5`**.<br>• Tab **`Bán (N)`**: Hỗ trợ bán **8 nhóm vật phẩm** (Nông sản 100%, Hạt giống 50%, Trang bị 50% + hoàn 60% NL nâng cấp, Phôi/Khoáng 50%, Đan dược 50%, Thức ăn 50%, Nguyên liệu bếp 50%, Phân bón 50%), kèm nút **`Bán Tất Cả`** ở đầu và **`Bán 1` / `Bán Hết`**. |
+| **8** | **Làm Thuê Thôn** (`VILLAGE_JOBS`) | • Thẻ trạng thái việc đang làm ghim cố định: Hoạt ảnh `JobWorkingAnimation` (Canvas), tên nghề, cấp độ, thanh `GlowingProgressBar`, công tắc **`Auto-Loop`**, tiền công & nút **`Nghỉ Việc`**. | • Danh sách 5 nghề thôn dã (Đốn củi, Truyền tin, Gánh nước, Chép kinh, Thủ lò).<br>• Mỗi thẻ: Tên nghề, cấp nghề, mức lương, nút chi tiết **`!`** (-> `JobDetailDialog`) & nút **`Làm Việc`** / **`Đang Làm`** / Tiến hóa bậc nghề. |
 
 ---
 
-### 2.4. Toàn Bộ 21 Cửa Sổ Bật Lên (Modals / Dialogs)
+### 2.4. Toàn Bộ 25 Cửa Sổ Bật Lên (Modals / Dialogs) & 1 Overlay Toàn Màn Hình
 
-Tất cả Modal đều đóng được khi chạm vùng tối bên ngoài (`dismissOnClickOutside = true`) hoặc bấm Back.
+Tất cả Modal đều đóng được khi chạm vùng tối bên ngoài (`dismissOnClickOutside = true`) hoặc bấm Back. Cột **Nút `✕`** ghi rõ dialog nào gắn `DialogCloseXButton` góc trên-phải (`13` dialog) và dialog nào bỏ nút `✕` dư thừa (`12` dialog + `1` overlay).
 
 #### Nhóm A: Modal Hệ Thống & Toàn Cục (`MainActivity.kt`, `SettingsAndGuideDialogs.kt`, `AppUpdateDialog.kt`, `DebugTestDialog.kt`)
 
-| # | Tên Dialog | Hình dáng & Chrome | Cấu trúc nội dung & Thao tác |
-| :--- | :--- | :--- | :--- |
-| **1** | `SettingsDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Header tên game & phiên bản -> Công tắc Theme (**Thủy Mặc Cổ Phong** / **Dạ Ngọc**) -> Nút mở **`Biên Niên Sử Cảnh Giới`** -> Cụm nút **`Kiểm Tra Cập Nhật`**, **`Chế Độ Debug`**, **`Lưu Trữ / Xuất Nhập Save`**, **`Chơi Lại Từ Đầu`** (có bước xác nhận). |
-| **2** | `MartialChronicleDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Danh sách cuộn dọc toàn bộ lịch sử cảnh giới, các mốc tu luyện và hệ thống bách khoa hướng dẫn cơ chế game. |
-| **3** | `AppUpdateDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Hiển thị phiên bản hiện tại vs phiên bản mới (`releaseNotes`), thanh tiến trình tải APK (`GlowingProgressBar`), cảnh báo cấp quyền cài đặt nguồn ngoài, và nút CTA `JadeGlowButton` (`46.dp`): `Tải Xuống` / `Cài Đặt` / `Thử Lại`. |
-| **4** | `DebugTestDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, không nút `✕` | Công cụ kiểm thử nhanh (cộng Vàng/Bạc/Xu Đồng, chỉnh Độ No/Sinh Lực/Năng Lượng, mở khóa cảnh giới, tua nhanh thời gian). |
-| **5** | `BreakthroughDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) + `ancientDoubleFrame`, có nút `✕` | **2 Tab chuyển đổi:** `Đột Phá Chuẩn` vs `Thập Tuyệt (Độ Khó Cao / Phần Thưởng Cực Phẩm)`. Hiển thị tỷ lệ thành công, danh sách điều kiện đạt/chưa đạt (màu xanh/đỏ), ô chọn **Đan Dược Hộ Pháp**, nút **`Đột Phá`** hoặc **`Phá Hạn Thập Tuyệt`**. |
-| **6** | `RenameCharacterDialog` | `RoundedCornerShape(8.dp)` (`JadeCardShape`) | Ô nhập liệu `OutlinedTextField` cho tên đạo hiệu mới (giới hạn 20 ký tự) + nút **`Xác Nhận`** (lưu và cập nhật ngay lên Header). |
+| # | Tên Dialog | Nút `✕` | Hình dáng & Chrome | Cấu trúc nội dung & Thao tác |
+| :--- | :--- | :--- | :--- | :--- |
+| **1** | `SettingsDialog` | Không `✕` | `JadeCardShape` (`8.dp`) + `ancientDoubleFrame` | Header tên game & phiên bản -> Đúng **5 điều khiển chính**: công tắc Theme (**Thủy Mặc Cổ Phong** / **Dạ Ngọc**, `theme_mode_switch`), công tắc **`Tự Ăn/Nghỉ (Auto-Sustain)`** (`auto_sustain_switch`), nút mở **`Biên Niên Sử Cảnh Giới`** (`open_martial_chronicle_button`), nút **`Kiểm Tra Cập Nhật`** (`check_update_button`), nút **`Chế Độ Debug`** (`open_debug_panel_button`). |
+| **2** | `MartialChronicleDialog` | Không `✕` | `JadeCardShape` (`8.dp`) + `ancientDoubleFrame` | Danh sách cuộn dọc toàn bộ lịch sử 7 Đại Cảnh Giới, các mốc tu luyện và hệ thống bách khoa hướng dẫn cơ chế game. |
+| **3** | `AppUpdateDialog` | Không `✕` | `JadeCardShape` (`8.dp`) + `ancientDoubleFrame` | Hiển thị phiên bản hiện tại vs phiên bản mới (`releaseNotes`), thanh tiến trình tải APK (`GlowingProgressBar`), cảnh báo cấp quyền cài đặt nguồn ngoài, nút CTA `JadeGlowButton` (`46.dp`) và `dismiss_update_button`. |
+| **4** | `DebugTestDialog` | Không `✕` | `JadeCardShape` (`8.dp`) + `ancientDoubleFrame` | Công cụ kiểm thử nhanh (cộng Vàng/Bạc/Xu Đồng, chỉnh Độ No/Sinh Lực/Năng Lượng, nhảy cảnh giới, tua nhanh thời gian, và nút **`Reset toàn bộ (Chơi lại từ đầu)`**). |
+| **5** | `BreakthroughDialog` | Không `✕` | `JadeCardShape` (`8.dp`) + `ancientDoubleFrame` | **2 Tab chuyển đổi:** `Đột Phá Chuẩn` vs `Thập Tuyệt (Độ Khó Cao / Phần Thưởng Cực Phẩm)`. Hiển thị điều kiện đạt/chưa đạt, cảnh báo Khí Huyết Phàm Trần (`< 999`), ô chọn **Đan Dược Hộ Pháp**, nút **`Đột Phá`** / **`Phá Hạn Thập Tuyệt`** và `dismiss_breakthrough_button`. |
+| **6** | `RenameCharacterDialog` | Không `✕` | `JadeCardShape` (`8.dp`) | Ô nhập liệu `OutlinedTextField` cho tên đạo hiệu mới (giới hạn 20 ký tự) + nút **`Xác Nhận`** (lưu và cập nhật ngay lên Header). |
 
 #### Nhóm B: Modal của Tab `Tiểu Viện` (`HomeDialogs.kt`)
 
-| # | Tên Dialog | Cấu trúc nội dung & Thao tác |
-| :--- | :--- | :--- |
-| **7** | `KitchenCookingDialog` | Chọn công thức nấu từ nguyên liệu bếp (hiển thị số lượng nguyên liệu đang có vs yêu cầu) -> Nút **`Nấu Ăn`** để tạo món ăn; nếu thiếu nguyên liệu có nút điều hướng sang **`Thương Thị`** (`MARKET` tab `Bếp Lửa`). |
-| **8** | `EstateUpgradeDialog` | Hiển thị cấp Tiểu Viện hiện tại (`Cấp 1..10`), các quyền lợi mở khóa (tốc độ tu luyện, giới hạn hồi phục, hiệu suất nghỉ), chi phí nâng cấp (Bạc/Vàng/Điều kiện) -> Nút **`Nâng Cấp Tiểu Viện`**. |
+| # | Tên Dialog | Nút `✕` | Cấu trúc nội dung & Thao tác |
+| :--- | :--- | :--- | :--- |
+| **7** | `KitchenCookingDialog` | Không `✕` | Danh sách **8 công thức nấu** (4 món cơ bản + 4 món buff Ngũ Phẩm -> Cửu Phẩm dùng nông sản Linh Điền & thịt thú quý, `+15%..+50%` tốc độ tu luyện `300s`, cộng dồn tới `600s`) -> Nút **`Nấu Ăn`**; nếu thiếu nguyên liệu có nút sang **`Thương Thị`** (`MARKET` tab `Bếp Lửa`). |
+| **8** | `EstateUpgradeDialog` | Có `✕` | Hiển thị cấp Tiểu Viện hiện tại (`Cấp 1..10`), quyền lợi mở khóa (tốc độ tu luyện, hồi phục, giảm hao Độ No, hiệu suất Giường nghỉ), chi phí nâng cấp -> Nút **`Nâng Cấp Tiểu Viện`**. |
 
 #### Nhóm C: Modal của Tab `Tàng Kinh` (`MartialArtsDialogs.kt`)
 
-| # | Tên Dialog | Cấu trúc nội dung & Thao tác |
-| :--- | :--- | :--- |
-| **9** | `CoreBanMenhEvolutionDialog` | Chi tiết tuyệt học bản mệnh `Cửu Tiêu Thập Tuyệt Quyết`, hiển thị tầng hiện tại vs tầng kế tiếp, điều kiện linh khí/vật phẩm/cảnh giới -> Nút **`Tiến Hóa Tầng Kế`**. |
-| **10** | `PedestalUpgradeDialog` | Hiển thị cấp Bàn Tự Động (`1..10`), số khe tối đa, tốc độ vận công tự động hiện tại vs cấp sau, chi phí nâng cấp -> Nút **`Nâng Cấp Đài`**. |
-| **11** | `PedestalManualPickerPopup` | Danh sách bí tịch đã sở hữu phù hợp đặt vào khe Bàn Tự Động (kèm tốc độ tu luyện/giá vận hành) -> Chạm để **`Đặt Vào Khe`**. |
-| **12** | `OwnedManualsLibraryPopup` | Toàn bộ Kho Bí Tịch đang sở hữu (lọc/xem theo phẩm chất), tiến độ thông hiểu, hiệu quả bị động & chủ động -> Chạm để **`Trang Bị / Vận Hành`** hoặc xem chi tiết. |
-| **13** | `MartialHeritageSetsDialog` | Danh sách **Khắc Cốt / Bộ Chiêu Thức Truyền Thừa** (tiến độ thu thập các bí tịch trong bộ và chỉ số ẩn kích hoạt khi đủ bộ). |
+| # | Tên Dialog | Nút `✕` | Cấu trúc nội dung & Thao tác |
+| :--- | :--- | :--- | :--- |
+| **9** | `CoreBanMenhEvolutionDialog` | Có `✕` | Chi tiết tuyệt học bản mệnh `Cửu Tiêu Thập Tuyệt Quyết`, hiển thị Bậc hiện tại vs Bậc kế tiếp (`1..10`), điều kiện đan dược/căn cốt/viên mãn -> Nút **`Tiến Hóa Tầng Kế`**. |
+| **10** | `PedestalUpgradeDialog` | Có `✕` | Hiển thị cấp Đài Tự Động (`1..10`), số khe tối đa (`1..3`), EXP/s, hao phí Đồng/s -> Nút **`Nâng Cấp Đài`**. |
+| **11** | `PedestalManualPickerPopup` | Có `✕` | Danh sách bí tịch đã sở hữu phù hợp đặt vào khe Bàn Tự Động -> Chạm để **`Đặt Vào Khe`**. |
+| **12** | `OwnedManualsLibraryPopup` | Có `✕` | Toàn bộ Kho Bí Tịch đang sở hữu theo phẩm chất, tiến độ thuần thục (`40M EXP` Viên Mãn), hiệu quả cộng chỉ số -> Chạm để **`Treo Lên Đài`** hoặc xem chi tiết. |
+| **13** | `MartialHeritageSetsDialog` | Có `✕` | Danh sách **Khắc Cốt / Bộ Võ Học Truyền Thừa** (tiến độ Viên Mãn từng môn trong bộ và `+5%..+35%` tổng 5 chỉ số khi hoàn thành). |
 
-#### Nhóm D: Modal của Tab `Căn Cốt` (`StatsDialogs.kt`)
+#### Nhóm D: Modal của Tab `Căn Cốt` (`StatsDialogs.kt` & `ExpeditionDialog.kt`)
 
-| # | Tên Dialog | Cấu trúc nội dung & Thao tác |
-| :--- | :--- | :--- |
-| **14** | `StatSourceDialog` | Phân tích chi tiết 1 trong 5 chỉ số Căn Cốt đang chạm: điểm nền `Trần`, điểm từ Bí Tịch, Trang Bị, Tiểu Viện, Cảnh Giới, Đan Dược -> Tổng chỉ số cuối. |
-| **15** | `RegenSourceDialog` | Có 2 tab (`Hồi Sinh Lực` / `Hồi Thể Lực`): liệt kê từng nguồn đóng góp tốc độ hồi `/s` và trạng thái nhân hệ số khi nghỉ trên Giường. |
-| **16** | `EquipmentSetsCatalogDialog` | Danh mục toàn bộ Bộ Trang Bị Võ Lâm (ví dụ: 2 món / 4 món / 7 món), hiển thị món đã mặc/chưa mặc và dòng chỉ số kích hoạt bộ. |
-| **17** | `EquipmentPickerDialog` | Liệt kê tất cả trang bị thuộc ô đang chọn (Mũ/Áo/Quần/Vũ Khí/Găng/Giày/Phụ Kiện). Có nút **`Trang Bị / Tháo`**, tích hợp trực tiếp 2 khu vực thao tác nâng cấp tại chỗ: **`Cường Hóa (+1..+10)`** (tiêu phôi/bạc) và **`Dung Hợp (1..10 Phẩm)`**. Nếu danh sách trống, có nút điều hướng sang **`Thần Binh Phố`**. |
-| **18** | `ConsumablesBagDialog` | Túi Đồ chứa Đan Dược, Thức Ăn, Hộp Quà/Vật Phẩm Tiêu Hao -> Nút **`Dùng 1`** / **`Dùng Nhiều`** (cập nhật ngay Độ No, HP, Thể Lực, Năng Lượng). |
+| # | Tên Dialog | Nút `✕` | Cấu trúc nội dung & Thao tác |
+| :--- | :--- | :--- | :--- |
+| **14** | `StatSourceDialog` | Có `✕` | Phân tích chi tiết 1 trong 5 chỉ số Căn Cốt đang chạm (`Gốc`, `Trang Bị`, `Bộ Trang Bị`, `Võ Học`, `% statCap`, `Bộ Võ Học %`) -> Tổng chỉ số cuối. |
+| **15** | `RegenSourceDialog` | Có `✕` | Có 2 tab (`Hồi Sinh Lực` / `Hồi Thể Lực`): liệt kê từng nguồn đóng góp tốc độ hồi `/s` và hệ số khi nằm Giường Nghỉ. |
+| **16** | `EquipmentSetsCatalogDialog` | Có `✕` | Danh mục toàn bộ 9 Bộ Trang Bị Võ Lâm (`2 / 4 / 6 / 7` món), hiển thị món đã mặc/chưa mặc, chỉ số phẳng và `% statCap` kích hoạt bộ. |
+| **17** | `EquipmentPickerDialog` | Có `✕` | Liệt kê trang bị theo ô (Mũ/Áo/Quần/Vũ Khí/Găng/Giày/Phụ Kiện). Hỗ trợ **`Trang Bị / Tháo`**, **`Cường Hóa (+1..+10)`**, **`Dung Hợp (1..10 Phẩm)`**, **`Phân Giải`** (`dismantle_eq_`, hoàn 60% phôi/khoáng) và **`Bán`** (`sell_eq_`, trả 50% giá gốc + 60% NL nâng cấp). |
+| **18** | `ConsumablesBagDialog` | Không `✕` | Túi Đồ chứa Đan Dược, Thịt Thú Quý, Thức Ăn, Nông Sản ăn được -> Nút **`Dùng 1` / `x10` / `Max`**. |
+| **19** | `BoNguyenTaiTaoDialog` | Không `✕` | Nghi thức **`Bổ Nguyên Tái Tạo`** (`bo_nguyen_dialog`): liệt kê Đan Tẩy Tủy cao cấp (`5P/6P/9P`) & Linh Dược/Tiên Thảo `10P` hiện có để bù chỉ số Nén Khí Huyết (`compressedQiBloodPeak`) tới mốc `999`. |
+| **20** | `ExpeditionDialog` | Không `✕` | Hệ thống **`Lịch Luyện & Thí Luyện`** (`expedition_dialog`): hiển thị 5 Chỉ số Chiến Đấu (ATK, DEF, HP, SPD, Crit/Dodge), 7 khu vực chiến đấu theo cảnh giới (`15s`/trận), báo cáo trận gần nhất (`lastReport`), bật/tắt **`Tự Lặp (Auto-Loop)`** và bắt đầu/dừng Lịch Luyện. |
 
 #### Nhóm E: Modal của Tab `Linh Điền` (`FarmDialogs.kt`)
 
-| # | Tên Dialog | Cấu trúc nội dung & Thao tác |
-| :--- | :--- | :--- |
-| **19** | `PlotDetailDialog` | Chi tiết 1 ô đất hoặc Đại Linh Nhãn: tiến độ mọc, độ ẩm, hiệu lực phân bón. Nếu đất trống: chọn hạt giống đang có để **`Gieo Hạt`** (hoặc nút đi tới `Thương Thị` mua hạt). Nếu đang mọc: nút **`Tưới Nước`**, **`Bón Phân`**, **`Nhổ Bỏ`**. Nếu chín: **`Thu Hoạch`**. |
-| **20** | `FarmWarehouseDialog` | Kho Linh Dược hiển thị tất cả thảo dược thu hoạch được, phân loại phẩm chất, giá trị sử dụng/bán -> Nút điều hướng sang **`Thương Thị (Tab Bán)`** hoặc dùng chế tác/tiêu thụ. |
+| # | Tên Dialog | Nút `✕` | Cấu trúc nội dung & Thao tác |
+| :--- | :--- | :--- | :--- |
+| **21** | `PlotDetailDialog` | Có `✕` | Chi tiết 1 ô đất hoặc Đại Linh Nhãn: tiến độ mọc, độ ẩm, phân bón -> **`Gieo Hạt`**, **`Tưới Nước`**, **`Bón Phân`**, **`Nhổ Bỏ`**, **`Thu Hoạch`**. |
+| **22** | `FarmWarehouseDialog` | Có `✕` | Kho Linh Dược hiển thị toàn bộ thảo dược thu hoạch được, giá bán và nút **`Dùng 1 / x10 / Max`** hoặc nhảy sang **`Thương Thị (Tab Bán)`**. |
 
 #### Nhóm F: Modal của Tab `Địa Đồ` (`TownShopsContent.kt`)
 
-| # | Tên Dialog | Cấu trúc nội dung & Thao tác |
-| :--- | :--- | :--- |
-| **21** | `JobDetailDialog` | Chi tiết 1 trong 5 nghề làm thuê tại thôn: mô tả công việc, bậc nghề hiện tại, điểm kinh nghiệm nghề cần để thăng bậc, mức thu nhập Chuẩn vs Sau Tiến Hóa, tác động tiêu hao Thể Lực/Độ No -> Nút **`Bắt Đầu Làm`** / **`Nghỉ Việc`**. |
+| # | Tên Dialog | Nút `✕` | Cấu trúc nội dung & Thao tác |
+| :--- | :--- | :--- | :--- |
+| **23** | `JobDetailDialog` | Có `✕` | Chi tiết 1 trong 5 nghề làm thuê tại thôn: Bậc nghề (`1..7`), Cấp (`1..10`), EXP thăng cấp, thu nhập theo Bậc/Cấp & Lực Đạo -> Nút **`Bắt Đầu Làm`** / **`Nghỉ Việc`**. |
+| **24** | `BusinessDetailDialog` | Không `✕` | Chi tiết 1 trong 11 cơ nghiệp trong `Sản Nghiệp`: sản lượng `/giây` & `/phút`, cấp độ `1..10`, chi phí nâng cấp kế tiếp -> Nút **`Mua` / `Nâng Cấp`**. |
+| **25** | `KhaiMachItemDetailDialog` | Không `✕` | Chi tiết từng món trong Bộ Vật Phẩm Khai Mạch tại `Võ Quán`: mô tả dược tính, giá mua `1,500 / 3,500 / 2,000 Đ`, trạng thái sở hữu -> Nút **`Mua`**. |
+
+> **Ngoài 25 Dialog trên**, `MainActivity.kt` còn quản lý **`MilestoneSealOverlay`** (Overlay toàn màn hình `zIndex = 30f` đóng ấn khi Đột Phá / Thức Tỉnh Bản Mệnh / Tiến Hóa Bậc 10).
 
 ---
 
@@ -374,28 +382,31 @@ Tất cả Modal đều đóng được khi chạm vùng tối bên ngoài (`dis
 #### B. Luồng Điều Hướng Chéo (Cross-Screen & Quick Jump)
 - **Từ Header -> Tiện ích:**
   - Bấm `Tên nhân vật + BrushPenIcon` (Header Tầng 2) -> Mở `RenameCharacterDialog` -> Bấm `Xác Nhận` -> Cập nhật tên trên Header.
-  - Bấm `BaguaSealIcon` (Header Tầng 1) -> Mở `SettingsDialog` -> Đổi Theme (`Thủy Mặc` <-> `Dạ Ngọc`) -> Toàn bộ cây giao diện đổi màu ngay lập tức; hoặc bấm `Biên Niên Sử` -> Mở `MartialChronicleDialog`.
+  - Bấm `BaguaSealIcon` (Header Tầng 1) -> Mở `SettingsDialog` -> Đổi Theme (`Thủy Mặc` <-> `Dạ Ngọc`), bật/tắt `Tự Ăn/Nghỉ`, mở `Biên Niên Sử`, kiểm tra cập nhật, hoặc vào `Chế Độ Debug`.
 - **Từ Tiểu Viện (`HOME`):**
   - Bấm `Tiểu Viện C[X]` (góc trên-phải sân) -> Mở `EstateUpgradeDialog` -> Bấm `Nâng Cấp` -> Cập nhật cấp Tiểu Viện và chỉ số hồi phục ở `Căn Cốt`.
-  - Bấm `Bếp Lửa` -> Mở `KitchenCookingDialog` -> Nếu thiếu nguyên liệu, bấm nút đi chợ -> Nhảy thẳng sang `Tab Địa Đồ -> Thương Thị (Tab Bếp Lửa)`.
+  - Bấm `Hành Trang` (cạnh nút Tiểu Viện) -> Mở `ConsumablesBagDialog`; bấm `Tự Ăn/Nghỉ` -> Bật/tắt nhanh `autoSustainEnabled`.
+  - Bấm `Bếp Lửa` -> Mở `KitchenCookingDialog` -> Nấu ăn (nếu là 4 món cao cấp sẽ kích hoạt `cooking_buff_badge` `+15%..+50%` tốc độ tu luyện); nếu thiếu nguyên liệu, bấm nút đi chợ -> Nhảy thẳng sang `Tab Địa Đồ -> Thương Thị (Tab Bếp Lửa)`.
 - **Từ Tàng Kinh (`MARTIAL`):**
   - Bấm `Thức Tỉnh` / `Tiến Hóa` trên Cuộn Thư Bản Mệnh -> Mở `CoreBanMenhEvolutionDialog` -> Nâng tầng -> Cập nhật tầng & hiệu lực trên Cuộn Thư.
   - Bấm `Nâng Đài` -> Mở `PedestalUpgradeDialog`; Bấm ô trống nét đứt -> Mở `PedestalManualPickerPopup` -> Chọn bí tịch -> Khe chuyển sang trạng thái đang chạy; Bấm `+1 Bạc`/`+10 Bạc`/`+1 Vàng` -> Nạp vào `Quỹ Đài Đồng`.
   - Bấm `Khắc Cốt` -> `MartialHeritageSetsDialog`; Bấm `Kho Bí Tịch` -> `OwnedManualsLibraryPopup`.
 - **Từ Căn Cốt (`STATS`):**
   - Bấm 1 trong 5 hàng `Ngũ Đại Căn Cốt` -> Mở `StatSourceDialog`.
-  - Bấm thẻ `Hồi Sinh Lực` / `Hồi Thể Lực` -> Mở `RegenSourceDialog`.
-  - Bấm 1 trong 7 ô trang bị -> Mở `EquipmentPickerDialog` -> Bấm `Trang Bị` / `Cường Hóa` / `Dung Hợp` -> Cập nhật ngay icon/chỉ số trên `CultivatorPaperDollCard` & 5 thanh Căn Cốt; nếu chưa có đồ, bấm nút cửa hàng -> Nhảy sang `Tab Địa Đồ -> Thần Binh Phố`.
-  - Bấm `Túi Đồ` -> Mở `ConsumablesBagDialog` -> Dùng đan/thức ăn -> Cập nhật trực tiếp 4 thanh sinh tồn trên Header.
+  - Bấm thẻ `Hồi Sinh Lực` / `Hồi Thể Lực` -> Mở `RegenSourceDialog`; bấm **`Bổ Nguyên Tái Tạo`** (từ Minh Kình+) -> Mở `BoNguyenTaiTaoDialog`.
+  - Bấm 1 trong 7 ô trang bị -> Mở `EquipmentPickerDialog` -> Bấm `Trang Bị` / `Cường Hóa` / `Dung Hợp` / `Phân Giải` / `Bán` -> Cập nhật ngay icon/chỉ số trên `CultivatorPaperDollCard` & 5 thanh Căn Cốt; nếu chưa có đồ, bấm nút cửa hàng -> Nhảy sang `Tab Địa Đồ -> Thần Binh Phố`.
+  - Bấm `Túi Đồ` -> Mở `ConsumablesBagDialog` -> Dùng đan/thức ăn (`x1 / x10 / Max`) -> Cập nhật trực tiếp 4 thanh sinh tồn trên Header.
+  - Bấm **`Lịch Luyện`** tại thẻ `Thí Luyện & Chiến Lực` -> Mở `ExpeditionDialog` -> Chọn khu vực & bật tự lặp chiến đấu săn khoáng/phôi/đan/thịt & Danh Vọng.
   - Bấm `Kích Hoạt Bộ Trang Bị` -> Mở `EquipmentSetsCatalogDialog`.
 - **Từ Linh Điền (`FARM`):**
   - Bấm ô đất trống -> Mở `PlotDetailDialog` -> Chọn hạt giống & bấm `Gieo Hạt` (hoặc nhảy sang `Thương Thị -> Hạt Giống` nếu hết hạt) -> Ô đất chuyển sang trạng thái đang mọc kèm thanh tiến trình.
   - Bấm `Tưới` / `Gieo Nhanh` / `Thu` -> Thực thi hàng loạt cho toàn bộ lưới `3x3` (hoặc `Đại Linh Nhãn`).
-  - Bấm `Kho Linh Dược` -> Mở `FarmWarehouseDialog` -> Nhảy sang `Thương Thị -> Tab Bán` khi cần quy đổi ra Bạc/Xu Đồng.
+  - Bấm `Kho Linh Dược` -> Mở `FarmWarehouseDialog` -> Dùng trực tiếp hoặc nhảy sang `Thương Thị -> Tab Bán` khi cần quy đổi ra Bạc/Xu Đồng.
 - **Từ Địa Đồ (`TOWN`):**
   - Chạm `Tiểu Viện` trên bản đồ -> Chuyển trực tiếp sang Tab `HOME`.
-  - Chạm 1 trong 8 công trình còn lại -> Mở `TownBuildingDetailScreen` tương ứng -> Bấm mũi tên Back (hoặc Back hệ thống) -> Quay lại bản đồ `AncientWorldMapView`.
-  - Trong `Sản Nghiệp`: Bấm `Thu Hoạch` ở Sticky Banner -> Cộng tiền vào Header Tầng 2 & tắt chấm báo trên `BottomNav`.
+  - Chạm `Lịch Luyện` trên bản đồ -> Mở trực tiếp `ExpeditionDialog`.
+  - Chạm 1 trong 8 công trình dịch vụ còn lại -> Mở `TownBuildingDetailScreen` tương ứng -> Bấm mũi tên Back (hoặc Back hệ thống) -> Quay lại bản đồ `AncientWorldMapView`.
+  - Trong `Sản Nghiệp`: Bấm thẻ cơ nghiệp để mở `BusinessDetailDialog`, hoặc bấm `Thu Hoạch` ở Sticky Banner -> Cộng tiền vào Header Tầng 2 & tắt chấm báo trên `BottomNav`.
 
 ---
 
@@ -407,8 +418,8 @@ Tất cả Modal đều đóng được khi chạm vùng tối bên ngoài (`dis
 | **Thiếu tài nguyên / Chưa đủ điều kiện** | Không đủ Vàng/Bạc/Xu Đồng, chưa đạt Cảnh Giới, thiếu Danh Vọng tầng Tàng Thư Các, hoặc hết ô túi | Nút hành động giảm độ nổi / chuyển trạng thái không khả dụng hoặc khi bấm sẽ hiện Toast báo rõ nguyên nhân thiếu gì (ví dụ: thiếu bạc, thiếu nguyên liệu, chưa mở khóa tầng); mục khóa hiển thị nhãn `inkMuted` + icon ổ khóa. |
 | **Độ No về `0` (Trạng thái Đói)** | Chỉ số Độ No tụt xuống `0` | Thanh `Độ No` trên Header mất vạch màu, hiện chữ **`ĐÓI`** màu đỏ `statusDanger` và viền nhấp nháy đỏ liên tục (`pulseRedBorder`, chu kỳ `580ms`). |
 | **Thọ nguyên cạn / Tọa hóa (`Deceased`)** | Nhân vật hết thọ nguyên hoặc sinh lực rơi vào trạng thái tọa hóa | Header hiện tag `(Cạn)` cạnh tuổi thọ; nút trạm thứ 3 trên sân `Tiểu Viện` đổi nhãn thành `Tọa Hóa`, khóa hành động tu luyện thông thường. |
-| **Đang Tu Luyện / Đang Làm Thuê (Active Progress)** | Đang `Hành Công`, `Luyện Thể`, `Ngồi Nghỉ`, trồng cây, vận hành `Bàn Tự Động`, hoặc `Làm Thuê` | • **Tiểu Viện:** Dải cờ góc trái đổi tên hoạt động, vòng `ChuThienCircularProgressRing` chạy cung sáng, chữ `+Khí/+Kình` (`RisingFloatingGainBadge`) bay lên và mờ dần.<br>• **Làm Thuê Thôn:** Thẻ ghim chạy hoạt ảnh Canvas nghề nghiệp (`JobWorkingAnimation`) + thanh `GlowingProgressBar` tăng dần.<br>• **Linh Điền:** Thanh `GlowingProgressBar` + bộ đếm giây `tnum` nhảy ổn định từng giây. |
+| **Đang Tu Luyện / Làm Thuê / Lịch Luyện (Active Progress)** | Đang `Hành Công`, `Luyện Thể`, `Ngồi Nghỉ`, trồng cây, vận hành `Bàn Tự Động`, `Làm Thuê`, hoặc `Lịch Luyện` | • **Tiểu Viện:** Dải cờ góc trái đổi tên hoạt động, vòng `ChuThienCircularProgressRing` chạy cung sáng, chữ `+Khí/+Kình` (`RisingFloatingGainBadge`) bay lên và mờ dần.<br>• **Làm Thuê Thôn:** Thẻ ghim chạy hoạt ảnh Canvas nghề nghiệp (`JobWorkingAnimation`) + thanh `GlowingProgressBar` tăng dần.<br>• **Linh Điền:** Thanh `GlowingProgressBar` + bộ đếm giây `tnum` nhảy ổn định từng giây.<br>• **Lịch Luyện (`ExpeditionDialog`):** Thanh tiến trình trận `15s` + nhật ký chiến đấu & phần thưởng cập nhật liên tục. |
 | **Sẵn sàng Đột Phá / Nâng Cấp / Thu Hoạch** | Năng lượng đạt mốc đột phá, cây chín, tiền Sản Nghiệp `>= 1`, ô trang bị trống có đồ trong túi | • Hiện `Diamond Dot` trên `BottomNav` (`HOME`, `FARM`, `TOWN`).<br>• Hiện chấm đỏ `!` trên ô trang bị trống ở `Căn Cốt`.<br>• Cuộn thư đáy `BreakthroughScrollBanner` và thanh `GlowingProgressBar` kích hoạt hiệu ứng vệt sáng quét (`showShimmer`, chu kỳ `900ms`). |
-| **Thao tác Nâng Cấp / Nhận Thưởng** | Khi nâng cấp Tiểu Viện, Bàn Tự Động, Cường Hóa/Dung Hợp trang bị, Thu hoạch Nông Trại/Sản Nghiệp | Số liệu trên thanh Header & Căn Cốt cập nhật mượt (`120ms` ở thanh tiến trình), phát Toast phản hồi kết quả, badge nguồn lực/cấp độ tăng cấp tức thì. |
+| **Thao tác Nâng Cấp / Phân Giải / Nhận Thưởng** | Khi nâng cấp Tiểu Viện, Bàn Tự Động, Cường Hóa/Dung Hợp/Phân Giải trang bị, Thu hoạch Nông Trại/Sản Nghiệp | Số liệu trên thanh Header & Căn Cốt cập nhật mượt (`120ms` ở thanh tiến trình), phát Toast phản hồi kết quả, badge nguồn lực/cấp độ tăng cấp tức thì. |
 | **Cột Mốc Trọng Đại (`MilestoneSealOverlay`)** | Khi **Đột Phá Cảnh Giới thành công**, **Thức Tỉnh Cửu Tiêu Thập Tuyệt Quyết**, hoặc **Tiến Hóa Bậc 10 Thập Tuyệt** | Hiển thị Overlay ăn mừng toàn màn hình trong `1.8s` (chạm để bỏ qua ngay): nền tối mờ, vòng khí lan tỏa, bảng chữ thư pháp tên Cảnh Giới / Tuyệt Học và hoạt ảnh **Ấn Triện Đỏ (`BreakthroughSealIcon`) đóng dấu** xuống góc dưới phải kèm sóng chấn động. |
 | **Cập nhật Ứng Dụng (`AppUpdateStatus`)** | Kiểm tra phiên bản mới từ `AppUpdateManager` | `AppUpdateDialog` chuyển đổi tuần tự các trạng thái: *Đang kiểm tra* -> *Có bản mới (`releaseNotes`)* -> *Đang tải APK (thanh % tiến trình)* -> *Yêu cầu quyền cài đặt gói lạ* -> *Sẵn sàng cài đặt* hoặc *Thông báo lỗi kèm nút Thử Lại*. |

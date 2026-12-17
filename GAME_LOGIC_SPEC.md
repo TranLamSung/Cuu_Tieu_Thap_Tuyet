@@ -39,8 +39,8 @@
 | **Nguyên Liệu Bếp (`rawIngredients`)** | `ing_lua_gao: 4`, `ing_rau_cu: 3`, `ing_thit_thu: 1` | Không trần | Mua tại Thương Thị hoặc thu hoạch nông sản. |
 | **Hạt Giống (`seeds`)** | `seed_barley: 3`, `seed_blood_grass: 2` | Không trần | Mua tại Thương Thị. |
 | **Trang Bị (`ownedEquipmentIds`)** | 7 món Bộ Mặc Định (`eq_default_*`), chưa mặc | Sở hữu duy nhất 1 bản/ID | Mua tại Thần Binh Phố; nâng cấp qua Cường Hóa & Dung Hợp; cộng thêm `% statCap` từ Phẩm 3+. |
-| **Đất Linh Điền (`plots`)** | 9 ô (Ô `0, 1` mở khóa ở `soilLevel = 1`; Ô `2..8` khóa) | 9 ô tối đa Đất Cấp `10`, có thể hợp nhất thành 1 **Đại Linh Nhãn** | Cây tự lớn theo giây thực tế * hệ số Đất * Linh Nhãn * Nước * Phân Bón. |
-| **Buff Tốc Độ Tu Luyện Bếp Lửa (`cookingSpeedBuffPct` / `cookingSpeedBuffRemainingSec`)** | `0.0% / 0.0s` | Cộng dồn thời gian tối đa `600s` (ghi đè `%` cao hơn) | Kích hoạt khi dùng 4 món ăn cao cấp Ngũ Phẩm -> Cửu Phẩm (kéo dài `300s`/lần dùng). |
+| **Đất Linh Điền (`plots`)** | 9 ô (`Ô 1` mở sẵn `0 Đ`; `Ô 2` khóa với giá `1.5 Bạc`, `Ô 3..9` khóa) | 9 ô tối đa Đất Cấp `10`, có thể hợp nhất thành 1 **Đại Linh Nhãn** | Cây tự lớn theo giây thực tế * hệ số Đất * Linh Nhãn * Nước * Phân Bón. |
+| **Buff Tốc Độ Tu Luyện Bếp Lửa (`cookingSpeedBuffPct` / `cookingSpeedBuffRemainingSec`)** | `0.0% / 0.0s` | Cộng dồn thời gian tối đa `600s` (`COOKING_SPEED_BUFF_MAX_SEC`), giữ `%` cao hơn (`max(activePct, recipePct)`) | Kích hoạt khi nấu/dùng 4 công thức cao cấp Ngũ Phẩm -> Cửu Phẩm (`+15% / +25% / +35% / +50%`, `+300s`/lần). |
 
 ---
 
@@ -64,7 +64,7 @@
   - Lưu ý: Mọi hành động tăng chỉ số gốc (`Làm Thuê`, `Ăn Linh Thảo`, `Uống Đan Tẩy Tủy`, `Đột Phá`) đều bị chặn không vượt quá `statCap` của cảnh giới hiện tại (`min(cap, base + gain)`).
 
 #### B. Công thức tính Chỉ số Tổng (`GameFormulas.computeStats`)
-> *Ghi chú kiến trúc:* Từ bản nâng cấp chống lạm phát `33x`, sức mạnh tổng hợp của nhân vật (`total`) kết hợp **chỉ số gốc (`clampedBase`)**, **chỉ số phẳng (`flatBonus`)**, **thưởng `% statCap` từ Trang Bị / Bộ Trang Bị**, **thưởng `% Khí Huyết nén`**, và **thưởng `% tổng chỉ số` từ Bộ Võ Học (`martialSets`)**. Các chỉ số tổng này được quy đổi trực tiếp thành **5 Chỉ số Chiến Đấu (ATK, DEF, HP, Né Tránh, Bạo Kích)** phục vụ hệ thống **Lịch Luyện & Thí Luyện (Mục 2.10)**.
+> *Ghi chú kiến trúc:* Từ bản nâng cấp chống lạm phát `33x`, sức mạnh tổng hợp của nhân vật (`total`) kết hợp **chỉ số gốc (`clampedBase`)**, **chỉ số phẳng (`flatBonus`)**, **thưởng `% statCap` từ Trang Bị / Bộ Trang Bị**, và **thưởng `% tổng chỉ số` từ Bộ Võ Học (`martialSets`)**. Các chỉ số tổng này được quy đổi trực tiếp thành **5 Chỉ số Chiến Đấu (ATK, DEF, HP, Né Tránh, Bạo Kích)** phục vụ hệ thống **Lịch Luyện & Thí Luyện (Mục 2.10)**. *(Lưu ý: `QI_BLOOD_BONUS_PCT_PER_POINT = 0.0`, nên Nén Khí Huyết và Bổ Nguyên Tái Tạo chỉ quy đổi Nội Kình khởi đầu `qiBlood / 999.0` và tích lũy `compressedQiBloodPeak` mở khóa Thập Tuyệt Trọng 10, không cộng thêm `%` vào Ngũ Đại Căn Cốt.)*
 
 ```text
 1. clampedBase = min(baseStats, statCap)
@@ -80,18 +80,13 @@
      Σ (statCap * EquipmentEquipped.effectiveStatCapPct(tier, enhanceLevel) / 100.0)
    + Σ (statCap * EquipmentSetTier.statCapBonusPct / 100.0)
 
-4. qiBloodPercentBonus (%):
-   - Nếu đang ở PHAM_TRAN: max(0.0, floor(cultivationProgress) - 100.0) * 0.1%
-     (Ví dụ: 100 Khí Huyết -> +0.0%; 500 Khí Huyết -> +40.0%; tối đa 999 Khí Huyết -> +89.9%)
-   - Từ MINH_KINH trở đi: giữ tại giá trị lockedQiBloodBonusPct đã chốt lúc đột phá (và có thể bù tới tối đa 89.9% bằng cơ chế Bổ Nguyên Tái Tạo — xem Mục 2.2.6).
+4. qiBloodPercentBonus = 0.0%   // GameCatalog.QI_BLOOD_BONUS_PCT_PER_POINT = 0.0 (nén Khí Huyết không cộng % chỉ số)
 
-5. qiStatBonus = clampedBase * (qiBloodPercentBonus / 100.0)
+5. preSetTotal = clampedBase + flatBonus + equipmentStatCapBonus
 
-6. preSetTotal = clampedBase + flatBonus + equipmentStatCapBonus + qiStatBonus
+6. martialSetTotalPctBonus = Σ CompletedMartialSet.totalStatsBonusPct (+5% .. +35%, cộng dồn tối đa theo các bộ đã Viên Mãn)
 
-7. martialSetTotalPctBonus = Σ CompletedMartialSet.totalStatsBonusPct (+5% .. +35%, cộng dồn tối đa theo các bộ đã Viên Mãn)
-
-8. total = preSetTotal * (1.0 + martialSetTotalPctBonus / 100.0)
+7. total = preSetTotal * (1.0 + martialSetTotalPctBonus / 100.0)
 ```
 
 ---
@@ -138,25 +133,28 @@ staminaRegenPerSec = 0.09 (BASE_STAMINA_REGEN_PER_SEC)
   - Ngược lại (`IDLE` / `MEDITATING_ON_MAT`): `bedMult = 1.0`.
   - **Tốc độ hồi thực tế = `regenPerSec * bedMult * effectiveRecoveryMultiplier(state)`**.
 
-#### C. Độ No (`satiety`), Phạt Đói & Rút Sinh Lực (`advanceSatietyAndStarvation`)
+#### C. Độ No (`satiety`), Phạt Đói 5 Mốc & Rút Sinh Lực (`advanceSatietyAndStarvation`)
 - **Hệ số giảm tiêu hao Độ No từ Tiểu Viện:**
   `satietyDecayMultiplier = (1.0 - estate.satietyDecayReductionPct / 100.0).coerceIn(0.2, 1.0)`
 - **Tốc độ tụt Độ No gốc theo ngày game (`satietyDecayPerGameDay`) & Rút HP khi đói (`starvationHpDrainPerGameDay`):**
+  - `SATIETY_DAYS_TO_ZERO = 7.0` -> Độ No tụt đồng nhất **`100.0 / 7.0 ≈ 14.2857 / ngày game`** *(~`0.5952 / giây` trước hệ số Tiểu Viện)* ở **tất cả 7 Đại Cảnh Giới** (từ 100 xuống 0 sau đúng 7 ngày game ở Tiểu Viện Cấp 1).
 
 | Đại Cảnh Giới | Tụt Độ No / ngày game (24s thực) | Hút Sinh Lực / ngày game khi Độ No = 0 (chỉ Online, giữ tối thiểu `1.0 HP`) |
 | :--- | :--- | :--- |
-| **Phàm Trần** | **`-4.0`** *(giảm từ `-10.0`)* | `-10.0 HP` |
-| **Minh Kình** | **`-4.5`** *(giảm từ `-9.0`)* | `-20.0 HP` |
-| **Ám Kình** | `-8.0` | `-40.0 HP` |
-| **Tông Sư** | `-6.0` | `-80.0 HP` |
-| **Đại Tông Sư** | `-4.0` | `-150.0 HP` |
-| **Hậu Thiên** | `-2.0` | `-300.0 HP` |
-| **Tiên Thiên** | `-0.1` | `-600.0 HP` |
+| **Phàm Trần** | `-14.2857` (`100 / 7`) | `-10.0 HP` |
+| **Minh Kình** | `-14.2857` (`100 / 7`) | `-20.0 HP` |
+| **Ám Kình** | `-14.2857` (`100 / 7`) | `-40.0 HP` |
+| **Tông Sư** | `-14.2857` (`100 / 7`) | `-80.0 HP` |
+| **Đại Tông Sư** | `-14.2857` (`100 / 7`) | `-150.0 HP` |
+| **Hậu Thiên** | `-14.2857` (`100 / 7`) | `-300.0 HP` |
+| **Tiên Thiên** | `-14.2857` (`100 / 7`) | `-600.0 HP` |
 
-- **Hệ số hiệu suất hoạt động theo Độ No (`effectiveRecoveryMultiplier`):**
-  - `satiety >= 85.0`: **`1.0x`** (100% hiệu suất).
-  - `0.0 < satiety < 85.0`: **`0.75x`** (giảm `25%` tốc độ hồi phục, Chu Thiên, Làm Thuê, Khảo Hạch, Đài Treo).
-  - `satiety <= 0.0` (`ĐÓI` — chỉ xảy ra khi Online nếu người chơi tắt Auto-Sustain và hết sạch lương thực): **`0.01x`** (giảm `99%` tốc độ mọi hoạt động kể trên). *(Khi Offline, Độ No bị khóa tối thiểu `1.0` — không bao giờ tụt xuống `0.0` và không bị phạt `0.01x` hay trừ HP.)*
+- **Hệ số hiệu suất hoạt động 5 mốc theo Độ No (`satietySpeedMultiplier` / `effectiveRecoveryMultiplier`):**
+  - `satiety >= 30.0%`: **`1.00x`** (100% hiệu suất bình thường — phạt `0%`).
+  - `20.0% <= satiety < 30.0%`: **`0.30x`** (giảm `70%` tốc độ hồi phục, Chu Thiên, Làm Thuê, Khảo Hạch, Đài Treo, Lịch Luyện).
+  - `10.0% <= satiety < 20.0%`: **`0.15x`** (giảm `85%` tốc độ).
+  - `5.0% <= satiety < 10.0%`: **`0.10x`** (giảm `90%` tốc độ).
+  - `satiety < 5.0%` (bao gồm `0.0%` `ĐÓI`): **`0.01x`** (giảm `99%` tốc độ mọi hoạt động kể trên). *(Khi Offline, Độ No bị khóa tối thiểu `1.0` nếu trước đó `> 0`, không tụt về `0.0` và không bị trừ HP đói; hiệu suất tích phân chính xác qua từng dải `[30, 20, 10, 5]` bằng `effectiveActivitySecondsForInterval`.)*
 
 #### D. Cơ Chế Tự Động Sinh Tồn & Lặp Việc (`Auto-Sustain` & `Auto-Loop`)
 Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất khi Nhập Môn Võ Quán):
@@ -182,7 +180,7 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
       (1.0 + (permMastery.cultivationSpeedBonusPct + estate.cultivationSpeedBonusPct + activeCookingSpeedBuffPct) / 100.0)
       * effectiveRecoveryMultiplier
   ```
-  *(Trong đó `activeCookingSpeedBuffPct` nhận được khi dùng các món ăn Ngũ Phẩm -> Cửu Phẩm của Bếp Lửa, duy trì `300s`.)*
+  *(Trong đó `activeCookingSpeedBuffPct` nhận được khi nấu 4 món ăn Ngũ Phẩm -> Cửu Phẩm của Bếp Lửa: `300s`/lần, cộng dồn tối đa `COOKING_SPEED_BUFF_MAX_SEC = 600s` và lấy `max(activePct, recipePct)`.)*
 - **Thể Lực tiêu hao mỗi Chu Thiên (`cycleStaminaCost`):**
   - Gốc theo Đại Cảnh Giới: Phàm Trần (Bồ Đoàn): `4.0` (ngoài Bồ Đoàn: `0.0`) | Minh Kình: `5.0` | Ám Kình: `7.0` | Tông Sư: `9.0` | Đại Tông Sư: `12.0` | Hậu Thiên: `15.0` | Tiên Thiên: `18.0`.
   - Giảm theo tỷ lệ đạt trần Thể Phách: `cycleStaminaDiscountPct = 25.0 * clamp(total.thePhach / statCap, 0.0, 1.0)` -> **`cycleStaminaCost = baseCost * (1.0 - cycleStaminaDiscountPct / 100.0)`** (giảm tối đa `-25%`).
@@ -247,11 +245,10 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
    - **Khai Mạch (`completeKhaiMach`):** Đã nhập môn + `Bát Đoạn Cẩm` đạt Cấp 2 Thuần Thục (`1,000 EXP`) + sở hữu đủ 3 món trong `Bộ Vật Phẩm Khai Mạch` (`Huyết Mạch Thảo`, `Thông Khiếu Khai Mạch Đan`, `Tĩnh Tâm Ngưng Khí Hương` — tổng `7,000 Đồng`). Tiêu hao cả 3 món để mở thanh **Khí Huyết (`0..999`)**.
 2. **Phàm Trần -> Minh Kình Nhất Trọng (Cảnh báo Nén Khí Huyết & Thập Tuyệt):**
    - Điều kiện: Đã Khai Mạch + Có ít nhất 1 Tâm Pháp (`CONG_PHAP`) và sở hữu bí tịch/Bản Mệnh đạt từ **Nhị Phẩm** trở lên + `Khí Huyết >= 100`.
-   - **Quy tắc Cảnh Báo Trước Đột Phá (`requiresQiBloodWarning = cultivationProgress < 999.0`):** Trước khi xác nhận đột phá khỏi Phàm Trần khi Khí Huyết chưa đạt `999`, giao diện **bắt buộc hiển thị cảnh báo chi tiết**:
-     - Mỗi điểm Khí Huyết nén trên `100` khóa vĩnh viễn `+0.1%` cả 5 chỉ số (tối đa `+89.9%` tại `999`).
-     - Giá trị `compressedQiBloodPeak` là điều kiện mở **Thập Tuyệt (Trọng 10)** ở các cảnh giới sau (`150 / 300 / 500 / 700 / 850 / 999`).
-     - Nếu đột phá sớm, vẫn có thể cứu vãn ở cảnh giới sau thông qua cơ chế **Bổ Nguyên Tái Tạo** (Mục 2.2.6).
-   - Quy đổi: Chốt `lockedQiBloodBonusPct = (floor(qiBlood) - 100) * 0.1%` (tối đa `+89.9%` tại `999`) và `compressedQiBloodPeak = max(compressedQiBloodPeak, floor(qiBlood))`, quy đổi `Nội Kình khởi đầu = qiBlood / 999.0` (tối đa `1.000 Nội Kình`), `+50 Danh Vọng`, hồi đầy HP/TL, tự động tiến hóa các Nghề đủ điều kiện.
+   - **Quy tắc Cảnh Báo Trước Đột Phá (`requiresQiBloodWarning = cultivationProgress < 999.0`):** Trước khi xác nhận đột phá khỏi Phàm Trần khi Khí Huyết chưa đạt `999`, giao diện **bắt buộc hiển thị cảnh báo**:
+     - Mỗi `999 Khí Huyết` quy đổi tối đa thành `1.000 Nội Kình` khởi đầu (`qiBlood / 999.0`), và giá trị `compressedQiBloodPeak` là điều kiện bắt buộc để mở **Thập Tuyệt (Trọng 10)** ở các cảnh giới sau (`150 / 300 / 500 / 700 / 850 / 999`). *(Theo `QI_BLOOD_BONUS_PCT_PER_POINT = 0.0`, Khí Huyết không cộng `%` vào 5 chỉ số Căn Cốt.)*
+     - Nếu đột phá sớm, vẫn có thể bù mốc `compressedQiBloodPeak` ở cảnh giới sau thông qua cơ chế **Bổ Nguyên Tái Tạo** (Mục 2.2.6).
+   - Quy đổi: Chốt `lockedQiBloodBonusPct = 0.0` và `compressedQiBloodPeak = max(compressedQiBloodPeak, floor(qiBlood))`, quy đổi `Nội Kình khởi đầu = qiBlood / 999.0` (tối đa `1.000 Nội Kình`), `+50 Danh Vọng`, hồi đầy HP/TL, tự động tiến hóa các Nghề đủ điều kiện.
 3. **Đột phá Tiểu Cảnh Giới (`Trọng 1 -> Trọng 9` cùng Đại Cảnh Giới):**
    - Điều kiện: `Tu Vi >= effectiveBreakthroughReq` *(được giảm tối đa `-20%` nhờ Lực Đạo: `req * (1.0 - 0.20 * clamp(total.lucDao / statCap, 0.0, 1.0))`)* + Phẩm cấp bí tịch hỗ trợ Đại Cảnh Giới hiện tại.
    - Kết quả: Trừ `effectiveBreakthroughReq` Tu Vi (giữ phần dư), `+2.0` cả 5 chỉ số gốc (chặn trần mới), `+20 Danh Vọng`, hồi đầy HP/TL.
@@ -274,18 +271,18 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
 | **Tiên Thiên** | `5,283,278,055` | `12` môn • Thập Tuyệt | Bậc `9+` | `>= 999` | `2x Thái Ất Quy Chân Đan` | `+1,174,061,790` |
 
 6. **Cơ Chế "Bổ Nguyên Tái Tạo" (Cứu vãn Nén Khí Huyết ở Cảnh Giới Sau):**
-   - Áp dụng khi `majorRealm >= MINH_KINH` và `compressedQiBloodPeak < 999.0` (hoặc `lockedQiBloodBonusPct < 89.9%`).
-   - Người chơi sử dụng **Đan Tẩy Tủy Cực Phẩm** hoặc **Linh Dược Thập Tuyệt** trực tiếp trong mục *Bổ Nguyên Tái Tạo* để bù đắp chỉ số Nén Khí Huyết còn thiếu (chỉ tiêu hao đúng số lượng cần tới khi chạm mốc tối đa `999.0` / `89.9%`):
-     - `compressedQiBloodPeak = min(999.0, compressedQiBloodPeak + qiRestorePoints)`
-     - `lockedQiBloodBonusPct = min(89.9, max(0.0, floor(compressedQiBloodPeak) - 100.0) * 0.1)`
+   - Áp dụng khi `majorRealm >= MINH_KINH` và `compressedQiBloodPeak < 999.0`.
+   - Người chơi sử dụng **Đan Tẩy Tủy Cực Phẩm** hoặc **Linh Dược Thập Tuyệt** trực tiếp trong dialog *Bổ Nguyên Tái Tạo* (mở từ màn `Căn Cốt`) để bù đắp chỉ số Nén Khí Huyết `compressedQiBloodPeak` còn thiếu phục vụ mở khóa **Thập Tuyệt Trọng 10** (tự cắt lượng dùng đúng mức chạm trần `999.0`):
+     - `compressedQiBloodPeak = min(999.0, compressedQiBloodPeak + usedQty * gainPerUnit)`
+     - `lockedQiBloodBonusPct = 0.0` *(chỉ bù mốc Khí Huyết nén mở khóa Thập Tuyệt, không cộng `%` chỉ số)*.
 
-| Vật phẩm sử dụng cho Bổ Nguyên Tái Tạo | Phân loại | Bù Nén Khí Huyết (`compressedQiBloodPeak`) | Tăng `lockedQiBloodBonusPct` tương ứng |
+| Vật phẩm sử dụng cho Bổ Nguyên Tái Tạo | Phân loại | Bù Nén Khí Huyết (`compressedQiBloodPeak`) | Ghi chú |
 | :--- | :--- | :--- | :--- |
-| `pill_tay_tuy_kim` — **Tẩy Tủy Kim Đan** | Đan Tẩy Tủy (5P) | `+30` điểm | Tối đa `+3.0%` |
-| `pill_thien_dia_tay_tuy` — **Thiên Địa Tạo Hóa Tẩy Tủy Đan** | Đan Tẩy Tủy (6P) | `+60` điểm | Tối đa `+6.0%` |
-| `pill_cuu_tieu_can_cot` — **Cửu Tiêu Căn Cốt Thần Đan** | Đan Tẩy Tủy (9P) | `+120` điểm | Tối đa `+12.0%` |
-| `crop_tu_kim_lien` — **Tử Kim Đạo Liên** | Linh Dược Thập Tuyệt (10P) | `+150` điểm | Tối đa `+15.0%` |
-| `crop_tien_thao_tu_tien` — **Tiên Thảo Tu Tiên** | Tiên Thảo Thập Tuyệt (10P) | `+300` điểm | Tối đa `+30.0%` |
+| `pill_tay_tuy_kim` — **Tẩy Tủy Kim Đan** | Đan Tẩy Tủy (5P) | `+30` điểm/viên | Tích hợp cắt trần tại `999.0` |
+| `pill_thien_dia_tay_tuy` — **Thiên Địa Tạo Hóa Tẩy Tủy Đan** | Đan Tẩy Tủy (6P) | `+60` điểm/viên | Tích hợp cắt trần tại `999.0` |
+| `pill_cuu_tieu_can_cot` — **Cửu Tiêu Căn Cốt Thần Đan** | Đan Tẩy Tủy (9P) | `+120` điểm/viên | Tích hợp cắt trần tại `999.0` |
+| `crop_tu_kim_lien` — **Tử Kim Đạo Liên** | Linh Dược Thập Tuyệt (10P) | `+150` điểm/cây | Tích hợp cắt trần tại `999.0` |
+| `crop_tien_thao_tu_tien` — **Tiên Thảo Tu Tiên** | Tiên Thảo Thập Tuyệt (10P) | `+300` điểm/cây | Tích hợp cắt trần tại `999.0` |
 
 ---
 
@@ -308,9 +305,10 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
   expPerSec = (pedestalDef.expPerSec * mindFactor) / manual.rarity.masteryXpScale
   ```
   *(Trong đó `masteryXpScale` từ 1->10 Phẩm lần lượt là: `1.0, 1.15, 1.35, 1.55, 1.8, 2.1, 2.5, 2.9, 3.5, 4.2` — giúp một cuốn bí tịch mất từ ~5 phút ở sơ cấp đến ~2–4 giờ ở Thập Tuyệt để đạt Viên Mãn).*
-- **Chi phí Đồng mỗi giây & Cơ chế Hoàn Quỹ `50%`:**
+- **Chi phí Đồng mỗi giây & Cơ chế Hoàn Quỹ `50%` (Tháo / Hết Quỹ) vs `100%` (Rút Quỹ):**
   - Chi phí mỗi giây: `số_ô_đang_treo * pedestalDef.costPerSecCopper` (trừ dần từ `pedestalFundCopper`).
-  - **Hoàn Quỹ 50% (`refundedCopper = floor(pedestalFundCopper * 0.5)`):** Khi người chơi tự tháo toàn bộ bí tịch (không còn môn nào treo trên Đài) hoặc khi hết quỹ tự động dừng treo (còn phần dư lẻ `< 1 giây`), hệ thống hoàn trả **`50%` số quỹ Đồng chưa tiêu thụ hết** của chu kỳ hiện tại vào `totalCopper`.
+  - **Tháo thủ công từng bí tịch (`unmountPedestalManual`):** Chia đều phần quỹ hiện tại theo số bí tịch đang treo (`slotShare = pedestalFundCopper / hungCount`), **hoàn trả `50%` (`floor(slotShare * 0.5)`)** vào `totalCopper` và giữ lại `pedestalFundCopper - slotShare` cho các ô còn lại tiếp tục chạy.
+  - **Hết quỹ tự động dừng hoặc tự tháo khi hết tiền:** Hoàn trả `50%` phần quỹ lẻ còn dư; riêng nút **`Rút Quỹ`** khi tháo hết hoàn trả **`100%`** quỹ chưa dùng.
 
 | Cấp | Tên Đài | Số Ô | EXP Nền / giây | Hao Đồng / s / ô | Phí Nâng Cấp (từ cấp trước) | Yêu Cầu Cảnh Giới |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -456,15 +454,15 @@ Mở khóa ngay từ **Tiểu Viện Cấp 1** (và áp dụng đồng nhất kh
 | **9 Phẩm** | Tiên Thiên | `Hậu Thiên Tiên Phôi` | `4x Tử Kim Khoáng` | `414 Bạc` | `3` | `23` *(+17, +13)* (`+1.75% / +1.26% / +0.96% statCap`) |
 | **10 Phẩm** | Tiên Thiên | `Thập Tuyệt Nguyên Phôi` | `4x Thập Tuyệt Thần Thạch` | `2 Vàng 340 Bạc` | `5` *(4 cho đồ khác)* | `32` *(+23, +18, +13, +11)* (`+2.00%..+0.70% statCap`) |
 
-#### D. Phân Giải Trang Bị Đã Cường Hóa / Dung Hợp (`dismantleEquipmentPreview`)
-- Áp dụng cho mọi trang bị thuộc sở hữu đã nâng vượt phẩm gốc (`curTier > eq.rarity.tier`) hoặc đã cường hóa (`curEnhance > 0`).
-- Hệ thống cộng dồn toàn bộ **Phôi Rèn** (`1` cái/bậc dung hợp) và **Khoáng Thạch** (cả phần dung hợp các bậc lẫn phần cường hóa `+1..+curEnhance` tại `curTier`) đã tiêu hao, sau đó hoàn trả **`60%` (`floor(qty * 0.6)`)** mỗi loại nguyên liệu vào túi đồ (yêu cầu tổng hoàn `>= 1` vật liệu).
+#### D. Phân Giải & Bán Trang Bị (`dismantleEquipment` & `sellEquipment`)
+- **Phân Giải (`dismantleEquipmentPreview`):** Áp dụng cho mọi trang bị thuộc sở hữu đã nâng vượt phẩm gốc (`curTier > eq.rarity.tier`) hoặc đã cường hóa (`curEnhance > 0`). Cộng dồn toàn bộ **Phôi Rèn** (`1` cái/bậc dung hợp) và **Khoáng Thạch** (dung hợp + cường hóa `+1..+curEnhance` tại `curTier`), hoàn trả **`60%` (`floor(qty * 0.6)`)** mỗi loại nguyên liệu vào túi đồ (yêu cầu tổng hoàn `>= 1` vật liệu) và đưa trang bị về phẩm gốc `+0` (vẫn giữ trang bị).
+- **Bán Trang Bị (`sellEquipment`):** Không áp dụng cho đồ Bộ Mặc Định (`isDefaultEvolving`). Xóa trang bị khỏi sở hữu (tự tháo nếu đang mặc), trả **`def.sellPriceCopper`** (`50%` giá mua gốc) **kèm toàn bộ nguyên liệu hoàn `60%`** từ `dismantleEquipmentPreview` nếu món đồ đã được Cường Hóa / Dung Hợp.
 
 ---
 
 ### 2.7. Linh Điền 9 Ô, Nâng Cấp Đất 1..10 & Cửu Điền Quy Nhất
 
-- **Mở khóa 9 ô đất (`plotUnlockCosts`):** Ô 1–2: `0 Đ` (mở sẵn) | Ô 3: `4.2 Bạc` | Ô 4: `12.5 Bạc` | Ô 5: `38 Bạc` | Ô 6: `110 Bạc` | Ô 7: `260 Bạc` | Ô 8: `620 Bạc` | Ô 9: `1 Vàng 400 Bạc`.
+- **Mở khóa 9 ô đất (`plotUnlockCosts`):** Ô 1 (`plot_0`): `0 Đ` (mở sẵn) | Ô 2: `1.5 Bạc` (`1,500 Đ`) | Ô 3: `4.2 Bạc` | Ô 4: `12.5 Bạc` | Ô 5: `38 Bạc` | Ô 6: `110 Bạc` | Ô 7: `260 Bạc` | Ô 8: `620 Bạc` | Ô 9: `1 Vàng 400 Bạc`.
 - **Nâng cấp Đất Cấp `1..10` (`soilUpgradeCost`, `soilSpeedMultiplier`, `soilYieldBonus`):**
   - Tốc độ Đất: `soilSpeedMultiplier = 1.0 + (soilLevel - 1) * 0.15` (mỗi cấp `+15%`).
   - Sản lượng cộng thêm: Cấp `1..3`: `+0` | Cấp `4..6`: `+1` | Cấp `7..9`: `+2` | Cấp `10`: `+3`.
@@ -951,9 +949,9 @@ Kích hoạt tự động cả khi **mở app (Cold Boot)** và **quay lại t�
 - **Trần thời gian treo máy & An toàn Thọ Nguyên:**
   - `effectiveSec = rawElapsedSec.coerceIn(0.0, MAX_OFFLINE_CATCHUP_SEC)` (`MAX_OFFLINE_CATCHUP_SEC = 604,800.0 giây` = **7 ngày thực tế**).
   - **Không Tọa Hóa khi Offline:** Tuổi thọ trôi với tốc độ **`15%`**: `offlineAgeDays = (effectiveSec / 24.0) * 0.15`, và **khóa tối đa tại `max(parsed.inGameElapsedDays, maxLifespanElapsedDays - 360.0)`** (giữ lại ít nhất **`1.0 năm`** trước ngưỡng Tọa Hóa; không đặt `isDeceased = true` trong offline catchup).
-- **Offline Auto-Eat (`Auto-Sustain`), Xóa phạt `0.01x` & khóa Độ No `>= 1.0`:**
-  - Nếu `autoSustainEnabled == true`: mô phỏng từng bước giảm Độ No tới ngưỡng `< 30.0`, tự động gọi `tryAutoEatCheapestFood` tiêu thụ vật phẩm hồi Độ No rẻ nhất trong túi (đếm vào `autoAteCount`), giúp duy trì trạng thái no `>= 85%` lâu hơn và tích phân chính xác thời gian `1.0x` (`timeAbove85`) so với `0.75x`.
-  - Khóa `newSatiety = max(1.0, newSatiety)` (không cho tụt về `0.0`, không trừ HP đói, không tăng `starvingDays`). Toàn bộ thời gian ở `[1.0%, 85%)` chỉ tính **`0.75x`** — **không còn khoảng `0.01x`**.
+- **Offline Auto-Eat (`Auto-Sustain`), Tích Phân Độ No 5 Mốc & Khóa Sàn `>= 1.0`:**
+  - Nếu `autoSustainEnabled == true`: mô phỏng từng bước giảm Độ No tới ngưỡng `< 30.0`, tự động gọi `tryAutoEatCheapestFood` tiêu thụ vật phẩm hồi Độ No rẻ nhất trong túi (đếm vào `autoAteCount`), sau đó dùng `effectiveActivitySecondsForInterval` tích phân chính xác thời gian hoạt động hiệu dụng qua 4 dải ngưỡng (`>= 30%: 1.0x`, `20–30%: 0.30x`, `10–20%: 0.15x`, `5–10%: 0.10x`, `< 5%: 0.01x`).
+  - Nếu trước đó `parsed.satiety > 0.0`, khóa `newSatiety = max(1.0, newSatiety)` (không để tụt về `0.0`, không trừ HP đói, không tăng `starvingDays` khi đang đóng app).
 - **Quy trình bù tiến độ khi ngoại tuyến:**
   1. **Hồi HP & Thể Lực (không cộng trùng):** Chỉ cộng hồi phục nhàn rỗi cho HP khi **không** chạy Lịch Luyện Offline, và chỉ cộng hồi phục Thể Lực nhàn rỗi khi **không** tự quản Thể Lực bởi Bồ Đoàn / Làm Thuê / Khảo Hạch / Lịch Luyện (`managesOwnStamina`).
   2. **Đài Tự Động Treo Multi-Slot (`advancePedestal` theo từng mốc sự kiện):**
