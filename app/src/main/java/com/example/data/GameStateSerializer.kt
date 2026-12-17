@@ -391,11 +391,14 @@ object GameStateSerializer {
             tuitionMonthsPaid = root.optInt("tuitionMonthsPaid", 0),
             tuitionCooldownSec = root.optDouble("tuitionCooldownSec", 0.0).coerceAtLeast(0.0),
             tuitionDebtMonths = root.optInt("tuitionDebtMonths", 0).coerceAtLeast(0),
-            totalCopper = root.optLong("totalCopper", 100L).coerceAtLeast(0L),
+            totalCopper = root.optLong("totalCopper", 30L).coerceAtLeast(0L),
             hp = root.optDouble("hp", 100.0).coerceAtLeast(0.0),
             maxHp = root.optDouble("maxHp", major.baseMaxHp).coerceAtLeast(1.0),
-            stamina = root.optDouble("stamina", GameCatalog.STAMINA_MAX).coerceIn(0.0, GameCatalog.STAMINA_MAX),
-            maxStamina = root.optDouble("maxStamina", GameCatalog.STAMINA_MAX).coerceAtLeast(1.0),
+            maxStamina = root.optDouble("maxStamina", GameCatalog.STAMINA_MAX).coerceAtLeast(GameCatalog.STAMINA_MAX),
+            stamina = root.optDouble("stamina", GameCatalog.STAMINA_MAX).coerceIn(
+                0.0,
+                root.optDouble("maxStamina", GameCatalog.STAMINA_MAX).coerceAtLeast(GameCatalog.STAMINA_MAX)
+            ),
             satiety = root.optDouble("satiety", GameCatalog.SATIETY_MAX).coerceIn(0.0, GameCatalog.SATIETY_MAX),
             maxSatiety = root.optDouble("maxSatiety", GameCatalog.SATIETY_MAX).coerceAtLeast(1.0),
             cultivationProgress = cultivationProgress,

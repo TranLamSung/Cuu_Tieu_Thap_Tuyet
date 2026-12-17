@@ -338,6 +338,8 @@ data class MartialArtDef(
     val statBonus: StatBlock,
     val hpRegenBonus: Double = 0.0,
     val staminaRegenBonus: Double = 0.0,
+    val maxHpBonus: Double = 0.0,
+    val maxStaminaBonus: Double = 0.0,
     val description: String,
     val isSectStarter: Boolean = false,
     val grade: MartialGrade = MartialGrade.fromRarity(rarity),
@@ -372,6 +374,8 @@ data class PermanentMasterySummary(
     val statBonus: StatBlock = StatBlock(),
     val hpRegenBonus: Double = 0.0,
     val staminaRegenBonus: Double = 0.0,
+    val maxHpBonus: Double = 0.0,
+    val maxStaminaBonus: Double = 0.0,
     val cultivationSpeedBonusPct: Double = 0.0,
     val maxHpBonusPct: Double = 0.0,
     val maxStaminaBonusPct: Double = 0.0,
@@ -982,7 +986,7 @@ data class GameState(
     val tuitionMonthsPaid: Int = 0,
     val tuitionCooldownSec: Double = 0.0,
     val tuitionDebtMonths: Int = 0,
-    val totalCopper: Long = 100L, // Khởi đầu 100 đồng
+    val totalCopper: Long = 30L, // Khởi đầu 30 đồng
     // 4 thanh chỉ số độc lập
     val hp: Double = 100.0,
     val maxHp: Double = 100.0,
@@ -1034,10 +1038,7 @@ data class GameState(
         "ing_rau_cu" to 3,
         "ing_thit_thu" to 1
     ),
-    val seeds: Map<String, Int> = mapOf(
-        "seed_barley" to 3,
-        "seed_blood_grass" to 2
-    ),
+    val seeds: Map<String, Int> = emptyMap(),
     val crops: Map<String, Int> = emptyMap(),
     val plots: List<FarmPlot> = defaultFarmPlots(),
     val isFarmUnifiedSpiritEye: Boolean = false,

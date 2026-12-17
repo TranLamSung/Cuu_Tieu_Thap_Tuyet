@@ -2,12 +2,12 @@ package com.example.model
 
 object GameCatalog {
     const val SECT_ENTRY_FEE_COPPER: Long = 10_000L       // 10 Bạc nhập môn
-    const val SECT_MONTHLY_TUITION_BASE: Long = 3_000L    // 3 Bạc / tháng
+    const val SECT_MONTHLY_TUITION_BASE: Long = 5_000L    // 5 Bạc / tháng
     const val MAX_TUITION_DEBT_MONTHS: Int = 3            // Nợ quá 3 tháng bị trục xuất
     const val SECT_MONTH_COOLDOWN_SEC: Double = 90.0      // Chu kỳ Học Phí / Phát Đan Dược: 90 giây thực tế
     const val CHU_THIEN_DURATION_SEC: Double = 9.0        // Chu thiên chuẩn 9 giây
-    const val BASE_HP_REGEN_PER_SEC: Double = 0.09        // Hồi 0.09 HP/s
-    const val BASE_STAMINA_REGEN_PER_SEC: Double = 0.09   // Hồi 0.09 Thể lực/s
+    const val BASE_HP_REGEN_PER_SEC: Double = 0.0000000001        // Mặc định hồi 0.0000000001 HP/s
+    const val BASE_STAMINA_REGEN_PER_SEC: Double = 0.0000000001   // Mặc định hồi 0.0000000001 Thể lực/s
     const val CORE_MARTIAL_ID: String = "cp_cuu_tieu_thap_tuyet_quyet"
     const val MAX_CORE_MARTIAL_TIER: Int = 10
     const val MAX_PEDESTAL_LEVEL: Int = 10
@@ -30,8 +30,8 @@ object GameCatalog {
     const val DAYS_PER_YEAR: Int = DAYS_PER_MONTH * MONTHS_PER_YEAR // 360 ngày / năm
     const val STAMINA_MAX: Double = 100.0
     const val SATIETY_MAX: Double = 100.0
-    const val SATIETY_DAYS_TO_ZERO: Double = 7.0
-    const val SATIETY_DECAY_PER_GAME_DAY: Double = SATIETY_MAX / SATIETY_DAYS_TO_ZERO // 100 -> 0 trong 7 ngày game
+    const val SATIETY_DAYS_TO_ZERO: Double = 5.0
+    const val SATIETY_DECAY_PER_GAME_DAY: Double = SATIETY_MAX / SATIETY_DAYS_TO_ZERO // 100 -> 0 trong 5 ngày game
     const val SATIETY_SLOW_THRESHOLD: Double = 30.0          // Dưới 30%: giảm 70% tốc độ mọi hoạt động
     const val SATIETY_TIER_20_THRESHOLD: Double = 20.0       // Dưới 20%: giảm 85% tốc độ
     const val SATIETY_TIER_10_THRESHOLD: Double = 10.0       // Dưới 10%: giảm 90% tốc độ
@@ -43,7 +43,7 @@ object GameCatalog {
     const val ESSENCE_PER_QI_BLOOD: Double = 99.0            // Chặng 2 Phàm Trần: 99 tinh chất = 1 Khí Huyết
     const val STARVATION_RECOVERY_MULTIPLIER: Double = 0.01  // Dưới 5% (và 0%): giảm 99% tốc độ mọi hoạt động (chỉ còn 1%)
     const val STARVATION_DRAIN_AFTER_DAYS: Int = 0          // Chạm 0% là trừ HP theo mỗi ngày game
-    const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 10.0 // Mức nền Phàm Trần: -10 HP/ngày
+    const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 20.0 // Mức nền Phàm Trần: -20 HP/ngày
     const val BED_REST_HP_BASE_MULT: Double = 2.0        // Giường Nghỉ Ngơi: hệ số hồi Sinh Lực cơ bản
     const val BED_REST_HP_PER_ESTATE_LVL: Double = 0.25    // Mỗi cấp Tiểu Viện tăng +25% hiệu suất Giường
     const val BED_REST_STAMINA_BASE_MULT: Double = 2.2
@@ -82,13 +82,13 @@ object GameCatalog {
     }
 
     fun starvationHpDrainPerGameDay(majorRealm: MajorRealm): Double = when (majorRealm) {
-        MajorRealm.PHAM_TRAN -> 10.0
-        MajorRealm.MINH_KINH -> 20.0
-        MajorRealm.AM_KINH -> 40.0
-        MajorRealm.TONG_SU -> 80.0
-        MajorRealm.DAI_TONG_SU -> 150.0
-        MajorRealm.HAU_THIEN -> 300.0
-        MajorRealm.TIEN_THIEN -> 600.0
+        MajorRealm.PHAM_TRAN -> 20.0
+        MajorRealm.MINH_KINH -> 40.0
+        MajorRealm.AM_KINH -> 80.0
+        MajorRealm.TONG_SU -> 160.0
+        MajorRealm.DAI_TONG_SU -> 300.0
+        MajorRealm.HAU_THIEN -> 600.0
+        MajorRealm.TIEN_THIEN -> 1_200.0
     }
 
     private fun StatBlock(
@@ -116,7 +116,7 @@ object GameCatalog {
     const val MAX_SECT_RANK: Int = 10
     const val SECT_PRACTICE_CONTRIB_GAIN: Double = 10.0   // Khảo hạch: thưởng duy nhất +10 Cống Hiến
     const val SECT_PRACTICE_STAMINA_COST: Double = 30.0   // Khảo hạch: tiêu hao 30 Thể Lực
-    const val SECT_PRACTICE_COST_COPPER: Long = 9_000L    // Khảo hạch: 9 Bạc / lần
+    const val SECT_PRACTICE_COST_COPPER: Long = 15_000L   // Khảo hạch: 15 Bạc / lần
     const val SECT_EXAM_DURATION_SEC: Double = 10.0       // Thời gian hoàn thành 1 lần Khảo Hạch (giây)
     const val PROFESSION_MAX_TIER: Int = 7
     const val PROFESSION_MAX_LEVEL: Int = 10
@@ -126,49 +126,49 @@ object GameCatalog {
             rank = 1,
             title = "Ký Danh Đệ Tử",
             requiredContribution = 0.0,
-            monthlyTuitionCopper = 3_000L, // 3 Bạc
+            monthlyTuitionCopper = 5_000L, // 5 Bạc
             rewardConsumableIds = listOf("pill_khi_huyet_so" to 1),
-            summaryNote = "Đóng 3 Bạc/90s • +1 Tráng Cốt Khí Huyết Đan"
+            summaryNote = "Đóng 5 Bạc/90s • +1 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 2,
             title = "Ngoại Môn Đệ Tử",
             requiredContribution = 60.0,
-            monthlyTuitionCopper = 5_000L, // 5 Bạc
+            monthlyTuitionCopper = 8_000L, // 8 Bạc
             rewardConsumableIds = listOf("pill_khi_huyet_so" to 2),
-            summaryNote = "Đóng 5 Bạc/90s • +2 Tráng Cốt Khí Huyết Đan"
+            summaryNote = "Đóng 8 Bạc/90s • +2 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 3,
             title = "Nội Môn Đệ Tử",
             requiredContribution = 140.0,
-            monthlyTuitionCopper = 8_000L, // 8 Bạc
+            monthlyTuitionCopper = 12_000L, // 12 Bạc
             rewardConsumableIds = listOf("pill_khi_huyet_so" to 3),
-            summaryNote = "Đóng 8 Bạc/90s • +3 Tráng Cốt Khí Huyết Đan"
+            summaryNote = "Đóng 12 Bạc/90s • +3 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 4,
             title = "Chân Truyền Đệ Tử",
             requiredContribution = 260.0,
-            monthlyTuitionCopper = 12_000L, // 12 Bạc
+            monthlyTuitionCopper = 18_000L, // 18 Bạc
             rewardConsumableIds = listOf("pill_long_huyet" to 1),
-            summaryNote = "Đóng 12 Bạc/90s • +1 Xích Huyết Ngưng Tủy Đan"
+            summaryNote = "Đóng 18 Bạc/90s • +1 Xích Huyết Ngưng Tủy Đan"
         ),
         SectRankDef(
             rank = 5,
             title = "Chấp Sự",
             requiredContribution = 420.0,
-            monthlyTuitionCopper = 18_000L, // 18 Bạc
+            monthlyTuitionCopper = 26_000L, // 26 Bạc
             rewardConsumableIds = listOf("pill_tu_kinh" to 1),
-            summaryNote = "Đóng 18 Bạc/90s • +1 Tụ Kình Đan"
+            summaryNote = "Đóng 26 Bạc/90s • +1 Tụ Kình Đan"
         ),
         SectRankDef(
             rank = 6,
             title = "Giáo Tập",
             requiredContribution = 650.0,
-            monthlyTuitionCopper = 26_000L, // 26 Bạc
+            monthlyTuitionCopper = 38_000L, // 38 Bạc
             rewardConsumableIds = listOf("pill_tu_kinh" to 2),
-            summaryNote = "Đóng 26 Bạc/90s • +2 Tụ Kình Đan"
+            summaryNote = "Đóng 38 Bạc/90s • +2 Tụ Kình Đan"
         ),
         SectRankDef(
             rank = 7,
@@ -619,6 +619,8 @@ object GameCatalog {
             ),
             hpRegenBonus = 0.03 * safeTier,
             staminaRegenBonus = 0.03 * safeTier,
+            maxHpBonus = 30.0 * safeTier * safeTier,
+            maxStaminaBonus = 15.0 * safeTier,
             description = "Công pháp bản mệnh xuyên suốt Cửu Tiêu (Bậc $safeTier/10 — ${rarity.displayName}).",
             grade = MartialGrade.fromRarity(rarity),
             isCoreBanMenh = true
@@ -735,6 +737,8 @@ object GameCatalog {
             baseCycleYield = 2.0,
             statBonus = StatBlock(thePhach = 3),
             hpRegenBonus = 0.02,
+            maxHpBonus = 20.0,
+            maxStaminaBonus = 10.0,
             description = "Tâm pháp nhập môn Thanh Vân Võ Quán (Nhất Phẩm), điều hòa gân cốt và khai mở tầng Khí Huyết.",
             isSectStarter = true
         ),
@@ -748,6 +752,8 @@ object GameCatalog {
             baseCycleYield = 3.8,
             statBonus = StatBlock(canCo = 3),
             staminaRegenBonus = 0.02,
+            maxHpBonus = 20.0,
+            maxStaminaBonus = 15.0,
             description = "Công pháp nhập môn sơ cấp giúp ổn định nhịp thở và tụ Khí Huyết."
         ),
         MartialArtDef(
@@ -760,6 +766,8 @@ object GameCatalog {
             baseCycleYield = 4.4,
             statBonus = StatBlock(thePhach = 4),
             hpRegenBonus = 0.02,
+            maxHpBonus = 30.0,
+            maxStaminaBonus = 12.0,
             description = "Tâm pháp Nhất Phẩm giữ tâm tĩnh lặng, tăng lượng Khí Huyết hấp thu mỗi chu thiên."
         ),
         MartialArtDef(
@@ -771,6 +779,8 @@ object GameCatalog {
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 2.4,
             statBonus = StatBlock(lucDao = 3),
+            maxHpBonus = 15.0,
+            maxStaminaBonus = 10.0,
             description = "Quyền pháp dân gian đánh chắc từng bộ vị, rèn gân cốt Phàm Nhân."
         ),
         // Nhị Phẩm (1 dòng chỉ số)
@@ -784,6 +794,8 @@ object GameCatalog {
             baseCycleYield = 5.5,
             statBonus = StatBlock(canCo = 4),
             staminaRegenBonus = 0.03,
+            maxHpBonus = 40.0,
+            maxStaminaBonus = 20.0,
             description = "Tâm pháp hít thở cơ bản giúp tụ khí huyết và đột phá lên Minh Kình."
         ),
         MartialArtDef(
@@ -796,6 +808,8 @@ object GameCatalog {
             baseCycleYield = 6.2,
             statBonus = StatBlock(thePhach = 7),
             hpRegenBonus = 0.03,
+            maxHpBonus = 60.0,
+            maxStaminaBonus = 20.0,
             description = "Luyện hóa khí huyết tuần hoàn tứ chi, trợ lực tiến nhập Minh Kình."
         ),
         MartialArtDef(
@@ -807,6 +821,8 @@ object GameCatalog {
             minRealm = MajorRealm.PHAM_TRAN,
             baseCycleYield = 3.2,
             statBonus = StatBlock(lucDao = 5),
+            maxHpBonus = 30.0,
+            maxStaminaBonus = 15.0,
             description = "Quyền pháp cương mãnh lưu truyền rộng rãi, tăng mạnh Lực Đạo và nén huyết."
         ),
         MartialArtDef(
@@ -819,6 +835,8 @@ object GameCatalog {
             baseCycleYield = 3.5,
             statBonus = StatBlock(thanPhap = 6),
             staminaRegenBonus = 0.02,
+            maxHpBonus = 25.0,
+            maxStaminaBonus = 25.0,
             description = "Cước pháp linh hoạt nhanh nhẹn, chuyên cường hóa Thân Pháp."
         ),
         // Tam Phẩm (1 dòng chỉ số)
@@ -832,6 +850,8 @@ object GameCatalog {
             baseCycleYield = 7.4,
             statBonus = StatBlock(thePhach = 9),
             hpRegenBonus = 0.04,
+            maxHpBonus = 90.0,
+            maxStaminaBonus = 30.0,
             description = "Công pháp Tam Phẩm chuyên rèn Thể Phách đả thông Minh Kình."
         ),
         MartialArtDef(
@@ -845,6 +865,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 11),
             hpRegenBonus = 0.04,
             staminaRegenBonus = 0.04,
+            maxHpBonus = 110.0,
+            maxStaminaBonus = 40.0,
             description = "Tôi luyện Căn Cơ và nội tức, tụ Nội Kình nhanh chóng."
         ),
         MartialArtDef(
@@ -856,6 +878,8 @@ object GameCatalog {
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 4.2,
             statBonus = StatBlock(lucDao = 8),
+            maxHpBonus = 50.0,
+            maxStaminaBonus = 25.0,
             description = "Chưởng lực phá đá nứt bia, phát huy cực đại Lực Đạo ở Minh Kình."
         ),
         MartialArtDef(
@@ -867,6 +891,8 @@ object GameCatalog {
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 4.8,
             statBonus = StatBlock(lucDao = 10),
+            maxHpBonus = 65.0,
+            maxStaminaBonus = 30.0,
             description = "Quyền thế như hổ xuống núi, chấn động kình lực ngoại da."
         ),
         // Tứ Phẩm (2 dòng chỉ số)
@@ -881,6 +907,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 6, ngoTinh = 4),
             hpRegenBonus = 0.06,
             staminaRegenBonus = 0.06,
+            maxHpBonus = 160.0,
+            maxStaminaBonus = 50.0,
             description = "Công pháp dẫn khí thanh minh, tăng mạnh Căn Cơ & Ngộ Tính tới Ám Kình."
         ),
         MartialArtDef(
@@ -893,6 +921,8 @@ object GameCatalog {
             baseCycleYield = 12.2,
             statBonus = StatBlock(lucDao = 10, canCo = 8),
             staminaRegenBonus = 0.08,
+            maxHpBonus = 180.0,
+            maxStaminaBonus = 55.0,
             description = "Tâm pháp thuần dương rực cháy, thúc đẩy Nội Kình vận chuyển mãnh liệt."
         ),
         MartialArtDef(
@@ -906,6 +936,8 @@ object GameCatalog {
             statBonus = StatBlock(thePhach = 11, canCo = 12),
             hpRegenBonus = 0.09,
             staminaRegenBonus = 0.09,
+            maxHpBonus = 240.0,
+            maxStaminaBonus = 60.0,
             description = "Tâm pháp Tứ Phẩm chuyên luyện Nội Kình ẩn tàng tới Ám Kình Viên Mãn."
         ),
         MartialArtDef(
@@ -917,6 +949,8 @@ object GameCatalog {
             minRealm = MajorRealm.MINH_KINH,
             baseCycleYield = 5.8,
             statBonus = StatBlock(thanPhap = 8, ngoTinh = 6),
+            maxHpBonus = 90.0,
+            maxStaminaBonus = 40.0,
             description = "Ba thức kiếm nhanh như mây trôi, mài giũa Thân Pháp và Ngộ Tính."
         ),
         MartialArtDef(
@@ -929,6 +963,8 @@ object GameCatalog {
             baseCycleYield = 4.6,
             statBonus = StatBlock(thePhach = 9, canCo = 4),
             hpRegenBonus = 0.08,
+            maxHpBonus = 200.0,
+            maxStaminaBonus = 35.0,
             description = "Hoành luyện ngoại công hộ thể, cường hóa Thể Phách & Căn Cơ."
         ),
         MartialArtDef(
@@ -940,6 +976,8 @@ object GameCatalog {
             minRealm = MajorRealm.AM_KINH,
             baseCycleYield = 7.4,
             statBonus = StatBlock(lucDao = 11, thanPhap = 11),
+            maxHpBonus = 120.0,
+            maxStaminaBonus = 50.0,
             description = "Kiếm ảnh phân tách kình phong, phát huy Lực Đạo & Thân Pháp ở Ám Kình."
         ),
         // Ngũ Phẩm (2 dòng chỉ số)
@@ -954,6 +992,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 14, ngoTinh = 10),
             hpRegenBonus = 0.14,
             staminaRegenBonus = 0.16,
+            maxHpBonus = 320.0,
+            maxStaminaBonus = 75.0,
             description = "Nội kình cuồn cuộn như sóng biển, khai mở Căn Cơ & Ngộ Tính tới Tông Sư."
         ),
         MartialArtDef(
@@ -967,6 +1007,8 @@ object GameCatalog {
             statBonus = StatBlock(thePhach = 16, canCo = 19),
             hpRegenBonus = 0.18,
             staminaRegenBonus = 0.18,
+            maxHpBonus = 400.0,
+            maxStaminaBonus = 85.0,
             description = "Hấp thu tử khí bình minh, luyện Nội Kình chuyển hóa Hóa Kình Tông Sư."
         ),
         MartialArtDef(
@@ -980,6 +1022,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 28, ngoTinh = 24),
             hpRegenBonus = 0.20,
             staminaRegenBonus = 0.22,
+            maxHpBonus = 480.0,
+            maxStaminaBonus = 95.0,
             description = "Tâm pháp Ngũ Phẩm ngưng luyện Hóa Kình sắc bén qua thần thức."
         ),
         MartialArtDef(
@@ -992,6 +1036,8 @@ object GameCatalog {
             baseCycleYield = 9.5,
             statBonus = StatBlock(thanPhap = 16, ngoTinh = 7),
             staminaRegenBonus = 0.12,
+            maxHpBonus = 180.0,
+            maxStaminaBonus = 70.0,
             description = "Thân pháp khinh công thượng thừa, cường hóa Thân Pháp & Ngộ Tính."
         ),
         MartialArtDef(
@@ -1003,6 +1049,8 @@ object GameCatalog {
             minRealm = MajorRealm.AM_KINH,
             baseCycleYield = 12.0,
             statBonus = StatBlock(lucDao = 18, ngoTinh = 16),
+            maxHpBonus = 220.0,
+            maxStaminaBonus = 60.0,
             description = "Chỉ kình âm nhu xuyên giáp, trợ lực ngưng tụ Hóa Kình Tông Sư."
         ),
         MartialArtDef(
@@ -1015,6 +1063,8 @@ object GameCatalog {
             baseCycleYield = 14.5,
             statBonus = StatBlock(lucDao = 24, thePhach = 18),
             hpRegenBonus = 0.10,
+            maxHpBonus = 300.0,
+            maxStaminaBonus = 65.0,
             description = "Thương pháp xoay chuyển bát phương, kết hợp Lực Đạo & Thể Phách."
         ),
         // Lục Phẩm (2 dòng chỉ số)
@@ -1029,6 +1079,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 42, ngoTinh = 38),
             hpRegenBonus = 0.30,
             staminaRegenBonus = 0.30,
+            maxHpBonus = 700.0,
+            maxStaminaBonus = 115.0,
             description = "Chuyển cương thành nhu, khai thông Căn Cơ & Ngộ Tính tới Đại Tông Sư."
         ),
         MartialArtDef(
@@ -1042,6 +1094,8 @@ object GameCatalog {
             statBonus = StatBlock(thePhach = 50, canCo = 42),
             hpRegenBonus = 0.40,
             staminaRegenBonus = 0.35,
+            maxHpBonus = 900.0,
+            maxStaminaBonus = 130.0,
             description = "Dẫn địa mạch linh khí nhập thể, đặt nền móng Thể Phách cho Đại Tông Sư."
         ),
         MartialArtDef(
@@ -1053,6 +1107,8 @@ object GameCatalog {
             minRealm = MajorRealm.TONG_SU,
             baseCycleYield = 18.0,
             statBonus = StatBlock(lucDao = 38, thePhach = 18),
+            maxHpBonus = 450.0,
+            maxStaminaBonus = 85.0,
             description = "Chưởng phong chấn nát không trung, dồn Lực Đạo & Thể Phách."
         ),
         MartialArtDef(
@@ -1064,6 +1120,8 @@ object GameCatalog {
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 24.0,
             statBonus = StatBlock(lucDao = 44, thanPhap = 32),
+            maxHpBonus = 520.0,
+            maxStaminaBonus = 95.0,
             description = "Đao khí hoành tảo thiên quân, sắc bén về Lực Đạo & Thân Pháp."
         ),
         // Thất Phẩm (3 dòng chỉ số)
@@ -1078,6 +1136,8 @@ object GameCatalog {
             statBonus = StatBlock(lucDao = 45, thePhach = 48, canCo = 38),
             hpRegenBonus = 0.46,
             staminaRegenBonus = 0.42,
+            maxHpBonus = 1_400.0,
+            maxStaminaBonus = 155.0,
             description = "Hợp nhất thiên cương địa sát, đẩy Lực Đạo, Thể Phách & Căn Cơ lên đỉnh Hậu Thiên."
         ),
         MartialArtDef(
@@ -1090,6 +1150,8 @@ object GameCatalog {
             baseCycleYield = 30.0,
             statBonus = StatBlock(lucDao = 36, thePhach = 32, thanPhap = 24),
             hpRegenBonus = 0.25,
+            maxHpBonus = 950.0,
+            maxStaminaBonus = 120.0,
             description = "Quyền kình chấn động sơn xuyên, chuyên dùng ở cảnh giới Hậu Thiên."
         ),
         // Bát Phẩm (3 dòng chỉ số)
@@ -1104,6 +1166,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 64, ngoTinh = 58, thePhach = 48),
             hpRegenBonus = 0.62,
             staminaRegenBonus = 0.62,
+            maxHpBonus = 2_200.0,
+            maxStaminaBonus = 190.0,
             description = "Thần công thượng cổ Bát Phẩm khai mở Căn Cơ, Ngộ Tính & Thể Phách tới Hậu Thiên."
         ),
         MartialArtDef(
@@ -1115,6 +1179,8 @@ object GameCatalog {
             minRealm = MajorRealm.DAI_TONG_SU,
             baseCycleYield = 40.0,
             statBonus = StatBlock(thanPhap = 58, ngoTinh = 44, lucDao = 38),
+            maxHpBonus = 1_500.0,
+            maxStaminaBonus = 150.0,
             description = "Nhất kiếm xé mây xanh, chuyên luyện Thân Pháp, Ngộ Tính & Lực Đạo cực hạn."
         ),
         // Cửu Phẩm (3 dòng chỉ số)
@@ -1129,6 +1195,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 78, ngoTinh = 72, thePhach = 56),
             hpRegenBonus = 0.75,
             staminaRegenBonus = 0.75,
+            maxHpBonus = 3_400.0,
+            maxStaminaBonus = 230.0,
             description = "Trấn thế kỳ thư Cửu Phẩm tụ Chân Khí Tiên Thiên, tăng mạnh Căn Cơ, Ngộ Tính & Thể Phách."
         ),
         MartialArtDef(
@@ -1142,6 +1210,8 @@ object GameCatalog {
             statBonus = StatBlock(thePhach = 92, canCo = 82, ngoTinh = 68),
             hpRegenBonus = 0.95,
             staminaRegenBonus = 0.95,
+            maxHpBonus = 4_200.0,
+            maxStaminaBonus = 260.0,
             description = "Đạo quyết Cửu Phẩm bồi dưỡng Thể Phách trường sinh và Chân Khí vô tận."
         ),
         MartialArtDef(
@@ -1154,6 +1224,8 @@ object GameCatalog {
             baseCycleYield = 52.0,
             statBonus = StatBlock(lucDao = 66, thanPhap = 60, ngoTinh = 46),
             hpRegenBonus = 0.45,
+            maxHpBonus = 2_400.0,
+            maxStaminaBonus = 185.0,
             description = "Thập thức kiếm ý vô song bậc Cửu Phẩm, hội tụ Lực Đạo, Thân Pháp & Ngộ Tính."
         ),
         // Thập Tuyệt (4–5 dòng chỉ số)
@@ -1167,6 +1239,8 @@ object GameCatalog {
             baseCycleYield = 62.0,
             statBonus = StatBlock(lucDao = 68, thanPhap = 62, thePhach = 44, ngoTinh = 36),
             staminaRegenBonus = 0.55,
+            maxHpBonus = 4_800.0,
+            maxStaminaBonus = 300.0,
             description = "Dẫn cửu thiên thần lôi tụ nơi đầu ngón tay, tuyệt kỹ Thập Tuyệt đỉnh cao Tiên Thiên.",
             libraryFloor = 10
         ),
@@ -1182,6 +1256,8 @@ object GameCatalog {
             statBonus = StatBlock(canCo = 5),
             hpRegenBonus = 0.04,
             staminaRegenBonus = 0.04,
+            maxHpBonus = 50.0,
+            maxStaminaBonus = 25.0,
             description = "Bí thuật điều tức hộ tâm giúp ổn định nhịp thở và hồi phục gân cốt."
         ),
         MartialArtDef(
@@ -1194,6 +1270,8 @@ object GameCatalog {
             baseCycleYield = 6.2,
             statBonus = StatBlock(ngoTinh = 9, canCo = 8),
             staminaRegenBonus = 0.09,
+            maxHpBonus = 160.0,
+            maxStaminaBonus = 60.0,
             description = "Bí thuật cảm ứng linh mạch giúp gia tăng tốc độ lĩnh ngộ võ học."
         ),
         MartialArtDef(
@@ -1206,6 +1284,8 @@ object GameCatalog {
             baseCycleYield = 18.0,
             statBonus = StatBlock(thePhach = 24, lucDao = 18),
             hpRegenBonus = 0.25,
+            maxHpBonus = 750.0,
+            maxStaminaBonus = 110.0,
             description = "Bí thuật kích phát tiềm năng khí huyết, đẩy mạnh thể phách trong chiến đấu."
         ),
         MartialArtDef(
@@ -1218,6 +1298,8 @@ object GameCatalog {
             baseCycleYield = 38.0,
             statBonus = StatBlock(thanPhap = 34, ngoTinh = 32, canCo = 28),
             staminaRegenBonus = 0.45,
+            maxHpBonus = 1_900.0,
+            maxStaminaBonus = 210.0,
             description = "Bí thuật ẩn tàng khí tức đạt cảnh giới Thân Pháp, Ngộ Tính & Căn Cơ quỷ mị."
         ),
         MartialArtDef(
@@ -1231,6 +1313,8 @@ object GameCatalog {
             statBonus = StatBlock(lucDao = 38, thanPhap = 44, thePhach = 40, ngoTinh = 52, canCo = 52),
             hpRegenBonus = 0.85,
             staminaRegenBonus = 0.85,
+            maxHpBonus = 6_000.0,
+            maxStaminaBonus = 340.0,
             description = "Bí thuật tối thượng bậc Thập Tuyệt, dung hợp vạn pháp quy nhất.",
             libraryFloor = 10
         ),
@@ -1246,6 +1330,8 @@ object GameCatalog {
             statBonus = StatBlock(lucDao = 54, thanPhap = 52, thePhach = 64, ngoTinh = 74, canCo = 78),
             hpRegenBonus = 1.25,
             staminaRegenBonus = 1.25,
+            maxHpBonus = 8_000.0,
+            maxStaminaBonus = 400.0,
             description = "Tiên kinh tầng 10 Cấm Địa: chuyển hóa Chân Khí Tiên Thiên thành Linh Lực Luyện Khí.",
             libraryFloor = 10,
             isTuTienManual = true,
@@ -1262,6 +1348,8 @@ object GameCatalog {
             statBonus = StatBlock(lucDao = 66, thanPhap = 64, thePhach = 88, ngoTinh = 76, canCo = 90),
             hpRegenBonus = 1.85,
             staminaRegenBonus = 1.65,
+            maxHpBonus = 12_000.0,
+            maxStaminaBonus = 500.0,
             description = "Truyền thừa Cấm Địa đúc Đạo Cơ bất hủ, đặt nền móng bước vào Trúc Cơ Tiên Đồ.",
             libraryFloor = 10,
             isTuTienManual = true,
@@ -1278,6 +1366,8 @@ object GameCatalog {
             statBonus = StatBlock(thanPhap = 78, thePhach = 62, ngoTinh = 84, canCo = 80),
             hpRegenBonus = 1.40,
             staminaRegenBonus = 1.55,
+            maxHpBonus = 9_500.0,
+            maxStaminaBonus = 450.0,
             description = "Bí thuật Tu Tiên sơ cấp dẫn thiên địa linh khí tụ về thức hải.",
             libraryFloor = 10,
             isTuTienManual = true,
@@ -3556,14 +3646,14 @@ object GameCatalog {
             id = "exp_thanh_khe",
             name = "Thanh Khê Ngoại Sơn",
             minRealm = MajorRealm.PHAM_TRAN,
-            staminaCost = 5.0,
+            staminaCost = 10.0,
             enemyName = "Hắc Sơn Dã Lang",
-            enemyHp = 120.0,
-            enemyAtk = 18.0,
-            enemyDef = 8.0,
-            enemySpd = 8.0,
-            enemyAntiCrit = 3.0,
-            enemyNgoTinh = 2.0,
+            enemyHp = 165.0,
+            enemyAtk = 38.0,
+            enemyDef = 14.0,
+            enemySpd = 12.0,
+            enemyAntiCrit = 5.0,
+            enemyNgoTinh = 4.0,
             reputationReward = 2,
             drops = listOf(
                 ExpeditionDropDef("mat_khoang_tho", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
@@ -3571,20 +3661,20 @@ object GameCatalog {
                 ExpeditionDropDef("ing_thit_thu", ExpeditionDropKind.RAW_INGREDIENT, minQty = 1, maxQty = 1, dropChance = 0.60),
                 ExpeditionDropDef("pill_kim_sang", ExpeditionDropKind.CONSUMABLE, minQty = 1, maxQty = 1, dropChance = 0.35)
             ),
-            description = "Vùng núi ngoại vi Thanh Khê Thôn, thích hợp võ giả Phàm Trần săn thú rèn thực chiến và tìm Huyền Thiết Khoáng Thô."
+            description = "Vùng núi ngoại vi Thanh Khê Thôn, yêu thú hung hãn đòi hỏi công pháp viên mãn để săn Huyền Thiết Khoáng Thô."
         ),
         ExpeditionAreaDef(
             id = "exp_hac_phong",
             name = "Hắc Phong Hạp Cốc",
             minRealm = MajorRealm.MINH_KINH,
-            staminaCost = 8.0,
+            staminaCost = 14.0,
             enemyName = "Bạch Ngạch Hổ Yêu",
-            enemyHp = 420.0,
-            enemyAtk = 65.0,
-            enemyDef = 32.0,
-            enemySpd = 28.0,
-            enemyAntiCrit = 12.0,
-            enemyNgoTinh = 10.0,
+            enemyHp = 950.0,
+            enemyAtk = 140.0,
+            enemyDef = 75.0,
+            enemySpd = 60.0,
+            enemyAntiCrit = 30.0,
+            enemyNgoTinh = 25.0,
             reputationReward = 5,
             drops = listOf(
                 ExpeditionDropDef("mat_khoang_tho", ExpeditionDropKind.MATERIAL, minQty = 2, maxQty = 3, dropChance = 1.0),
@@ -3599,14 +3689,14 @@ object GameCatalog {
             id = "exp_u_minh",
             name = "U Minh Cổ Lâm",
             minRealm = MajorRealm.AM_KINH,
-            staminaCost = 10.0,
+            staminaCost = 18.0,
             enemyName = "U Đàm Độc Giao",
-            enemyHp = 2_800.0,
-            enemyAtk = 1_200.0,
-            enemyDef = 680.0,
-            enemySpd = 520.0,
-            enemyAntiCrit = 260.0,
-            enemyNgoTinh = 200.0,
+            enemyHp = 7_500.0,
+            enemyAtk = 2_800.0,
+            enemyDef = 1_500.0,
+            enemySpd = 1_100.0,
+            enemyAntiCrit = 550.0,
+            enemyNgoTinh = 450.0,
             reputationReward = 10,
             drops = listOf(
                 ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
@@ -3620,14 +3710,14 @@ object GameCatalog {
             id = "exp_van_kiem",
             name = "Vạn Kiếm Tàn Tích",
             minRealm = MajorRealm.TONG_SU,
-            staminaCost = 12.0,
+            staminaCost = 22.0,
             enemyName = "Kiếm Mộ Khôi Lỗi",
-            enemyHp = 35_000.0,
-            enemyAtk = 38_000.0,
-            enemyDef = 22_000.0,
-            enemySpd = 16_000.0,
-            enemyAntiCrit = 8_500.0,
-            enemyNgoTinh = 6_500.0,
+            enemyHp = 95_000.0,
+            enemyAtk = 88_000.0,
+            enemyDef = 48_000.0,
+            enemySpd = 35_000.0,
+            enemyAntiCrit = 18_000.0,
+            enemyNgoTinh = 14_000.0,
             reputationReward = 18,
             drops = listOf(
                 ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 2, maxQty = 3, dropChance = 1.0),
@@ -3642,14 +3732,14 @@ object GameCatalog {
             id = "exp_huyen_bang",
             name = "Huyền Băng Thánh Sơn",
             minRealm = MajorRealm.DAI_TONG_SU,
-            staminaCost = 15.0,
+            staminaCost = 26.0,
             enemyName = "Băng Nguyên Linh Viên",
-            enemyHp = 420_000.0,
-            enemyAtk = 1_250_000.0,
-            enemyDef = 750_000.0,
-            enemySpd = 540_000.0,
-            enemyAntiCrit = 280_000.0,
-            enemyNgoTinh = 220_000.0,
+            enemyHp = 1_200_000.0,
+            enemyAtk = 2_900_000.0,
+            enemyDef = 1_650_000.0,
+            enemySpd = 1_200_000.0,
+            enemyAntiCrit = 620_000.0,
+            enemyNgoTinh = 480_000.0,
             reputationReward = 30,
             drops = listOf(
                 ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 3, maxQty = 4, dropChance = 1.0),
@@ -3664,14 +3754,14 @@ object GameCatalog {
             id = "exp_thai_hu",
             name = "Thái Hư Cổ Chiến Trường",
             minRealm = MajorRealm.HAU_THIEN,
-            staminaCost = 18.0,
+            staminaCost = 32.0,
             enemyName = "Thái Hư Chiến Hồn",
-            enemyHp = 6_500_000.0,
-            enemyAtk = 42_000_000.0,
-            enemyDef = 25_000_000.0,
-            enemySpd = 18_000_000.0,
-            enemyAntiCrit = 9_500_000.0,
-            enemyNgoTinh = 7_500_000.0,
+            enemyHp = 18_000_000.0,
+            enemyAtk = 96_000_000.0,
+            enemyDef = 55_000_000.0,
+            enemySpd = 40_000_000.0,
+            enemyAntiCrit = 21_000_000.0,
+            enemyNgoTinh = 16_000_000.0,
             reputationReward = 50,
             drops = listOf(
                 ExpeditionDropDef("mat_tu_kim_khoang", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
@@ -3686,14 +3776,14 @@ object GameCatalog {
             id = "exp_cuu_tieu",
             name = "Cửu Tiêu Thần Khư",
             minRealm = MajorRealm.TIEN_THIEN,
-            staminaCost = 22.0,
+            staminaCost = 38.0,
             enemyName = "Cửu Tiêu Thần Thú",
-            enemyHp = 120_000_000.0,
-            enemyAtk = 1_400_000_000.0,
-            enemyDef = 850_000_000.0,
-            enemySpd = 600_000_000.0,
-            enemyAntiCrit = 320_000_000.0,
-            enemyNgoTinh = 250_000_000.0,
+            enemyHp = 350_000_000.0,
+            enemyAtk = 3_200_000_000.0,
+            enemyDef = 1_900_000_000.0,
+            enemySpd = 1_350_000_000.0,
+            enemyAntiCrit = 720_000_000.0,
+            enemyNgoTinh = 550_000_000.0,
             reputationReward = 90,
             drops = listOf(
                 ExpeditionDropDef("mat_thap_tuyet_than_thach", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),

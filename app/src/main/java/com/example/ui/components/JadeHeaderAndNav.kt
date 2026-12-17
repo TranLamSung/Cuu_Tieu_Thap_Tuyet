@@ -239,20 +239,20 @@ fun FixedGameHeader(
 
         // TẦNG 2 — Tài sản [Vàng | Bạc | Đồng | +X/s] & Lưới 2x2 thanh trạng thái sinh tồn
         val hpRatio = (state.hp / stats.maxHp).toFloat().coerceIn(0f, 1f)
-        val hpCurStr = GameFormulas.formatDecimal(state.hp, 0)
-        val hpMaxStr = GameFormulas.formatDecimal(stats.maxHp, 0)
+        val hpCurStr = GameFormulas.formatCompactInt(state.hp)
+        val hpMaxStr = GameFormulas.formatCompactInt(stats.maxHp)
         val effectiveHpRegen = if (state.isDeceased) 0.0 else GameFormulas.effectiveActivityHpRegenPerSec(state, stats)
-        val hpRegenStr = GameFormulas.formatDecimal(effectiveHpRegen, 2)
+        val hpRegenStr = GameFormulas.formatRegenRate(effectiveHpRegen)
 
         val stamRatio = (state.stamina / stats.maxStamina).toFloat().coerceIn(0f, 1f)
-        val stCurStr = GameFormulas.formatDecimal(state.stamina, 0)
-        val stMaxStr = GameFormulas.formatDecimal(stats.maxStamina, 0)
+        val stCurStr = GameFormulas.formatCompactInt(state.stamina)
+        val stMaxStr = GameFormulas.formatCompactInt(stats.maxStamina)
         val effectiveStamRegen = if (state.isDeceased) 0.0 else GameFormulas.effectiveActivityStaminaRegenPerSec(state, stats)
-        val stRegenStr = GameFormulas.formatDecimal(effectiveStamRegen, 2)
+        val stRegenStr = GameFormulas.formatRegenRate(effectiveStamRegen)
 
         val satRatio = (state.satiety / stats.maxSatiety).toFloat().coerceIn(0f, 1f)
-        val satCurStr = GameFormulas.formatDecimal(state.satiety, 0)
-        val satMaxStr = GameFormulas.formatDecimal(stats.maxSatiety, 0)
+        val satCurStr = GameFormulas.formatCompactInt(state.satiety)
+        val satMaxStr = GameFormulas.formatCompactInt(stats.maxSatiety)
 
         val resType = state.activeResourceType
         val isLocked = resType == RealmResourceType.LOCKED
@@ -273,11 +273,11 @@ fun FixedGameHeader(
         val resCenterText = when {
             isLocked -> if (state.hasJoinedSect) "Cần Khai Mạch" else "Chưa Mở"
             state.majorRealm == MajorRealm.PHAM_TRAN ->
-                "${GameFormulas.formatDecimal(state.cultivationProgress, 0)}/999"
+                "${GameFormulas.formatCompactInt(state.cultivationProgress)}/999"
             state.isPeakPartOne ->
                 GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)
             else ->
-                "${GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)}/${GameFormulas.formatDecimal(req, 0)}"
+                "${GameFormulas.formatResourceAmount(resType, state.currentResourceAmount)}/${GameFormulas.formatCompactInt(req)}"
         }
         val isMeditating = state.isCultivating &&
             state.courtyardActivity == com.example.model.CourtyardActivity.MEDITATING_ON_MAT

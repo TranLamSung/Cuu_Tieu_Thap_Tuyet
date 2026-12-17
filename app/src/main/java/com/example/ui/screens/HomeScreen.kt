@@ -355,7 +355,7 @@ fun HomeScreen(
                 thapTuyetPreview?.canBreakthrough == true -> "Đột Phá • Thập Tuyệt"
                 state.isPeakPartOne -> "Viên Mãn"
                 isLocked -> stringResource(R.string.action_breakthrough)
-                else -> "${stringResource(R.string.action_breakthrough)} • ${GameFormulas.formatResourceAmount(resType, preview.currentAmount)}/${GameFormulas.formatDecimal(preview.requiredAmount, 0)}"
+                else -> "${stringResource(R.string.action_breakthrough)} • ${GameFormulas.formatResourceAmount(resType, preview.currentAmount)}/${GameFormulas.formatCompactInt(preview.requiredAmount)}"
             }
             val breakthroughSubtitle = when {
                 state.isDeceased -> "Thọ nguyên đã cạn"

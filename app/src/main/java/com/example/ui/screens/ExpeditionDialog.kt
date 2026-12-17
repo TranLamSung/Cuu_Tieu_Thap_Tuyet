@@ -203,7 +203,7 @@ fun ExpeditionDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${state.fullRealmTitle} • HP ${GameFormulas.formatDecimal(state.hp, 0)}/${GameFormulas.formatDecimal(stats.maxHp, 0)} • TL ${GameFormulas.formatDecimal(state.stamina, 0)}/${GameFormulas.formatDecimal(stats.maxStamina, 0)}",
+                                    text = "${state.fullRealmTitle} • HP ${GameFormulas.formatCompactInt(state.hp)}/${GameFormulas.formatCompactInt(stats.maxHp)} • TL ${GameFormulas.formatCompactInt(state.stamina)}/${GameFormulas.formatCompactInt(stats.maxStamina)}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = WuxiaMonoFamily,
                                         fontSize = 9.5.sp,
@@ -439,7 +439,7 @@ fun ExpeditionDialog(
                                                 (state.hp / (stats.maxHp * GameCatalog.EXPEDITION_RESUME_HP_THRESHOLD)).toFloat().coerceIn(0f, 1f)
                                             } else progress,
                                             label = if (isRestingForExp) {
-                                                "Hồi HP ${((state.hp / stats.maxHp.coerceAtLeast(1.0)) * 100.0).roundToInt()}%/80% • TL ${GameFormulas.formatDecimal(state.stamina, 0)}/90"
+                                                "Hồi HP ${((state.hp / stats.maxHp.coerceAtLeast(1.0)) * 100.0).roundToInt()}%/80% • TL ${GameFormulas.formatCompactInt(state.stamina)}/${GameFormulas.formatCompactInt(stats.maxStamina)}"
                                             } else {
                                                 "Giao chiến ${GameFormulas.formatDecimal(activeExp.elapsedSeconds, 1)}s / ${GameCatalog.EXPEDITION_DURATION_SEC.toInt()}s"
                                             },
@@ -496,7 +496,7 @@ fun ExpeditionDialog(
                                     ) {
                                         val resultTag = if (lastReport.won) "Chiến Thắng" else "Bất Lợi"
                                         Text(
-                                            text = "$resultTag • ${lastReport.enemyName} (-${GameFormulas.formatDecimal(lastReport.hpLost, 0)} HP${if (lastReport.reputationGained > 0) ", +${lastReport.reputationGained} DV" else ""})",
+                                            text = "$resultTag • ${lastReport.enemyName} (-${GameFormulas.formatCompactInt(lastReport.hpLost)} HP${if (lastReport.reputationGained > 0) ", +${lastReport.reputationGained} DV" else ""})",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = WuxiaMonoFamily,
                                                 fontWeight = FontWeight.Bold,
@@ -735,7 +735,7 @@ private fun ExpeditionAreaCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "-${GameFormulas.formatDecimal(area.staminaCost, 0)} TL / 15s • +${area.reputationReward} Danh Vọng • Né ${GameFormulas.formatDecimal(dodgeVsEnemy, 1)}% • Bạo ${GameFormulas.formatDecimal(critVsEnemy, 1)}%",
+                text = "-${GameFormulas.formatCompactInt(area.staminaCost)} TL / 15s • +${area.reputationReward} Danh Vọng • Né ${GameFormulas.formatDecimal(dodgeVsEnemy, 1)}% • Bạo ${GameFormulas.formatDecimal(critVsEnemy, 1)}%",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = WuxiaMonoFamily,
                     fontSize = 9.3.sp,

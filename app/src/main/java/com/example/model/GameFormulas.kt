@@ -42,10 +42,39 @@ object GameFormulas {
         return String.format(Locale.US, "%.${decimals}f", value)
     }
 
+    private fun formatTrimmed(value: Double, maxDecimals: Int): String {
+        val raw = String.format(Locale.US, "%.${maxDecimals}f", value)
+        return if (raw.contains('.')) raw.trimEnd('0').trimEnd('.') else raw
+    }
+
+    fun formatCompactInt(value: Double): String {
+        val safe = max(0.0, value)
+        return when {
+            safe >= 1_000_000_000.0 -> "${formatTrimmed(safe / 1_000_000_000.0, 2)}Tỷ"
+            safe >= 1_000_000.0 -> "${formatTrimmed(safe / 1_000_000.0, 2)}Tr"
+            safe >= 1_000.0 -> "${formatTrimmed(safe / 1_000.0, 1)}K"
+            else -> formatDecimal(safe, 0)
+        }
+    }
+
+    fun formatRegenRate(value: Double): String {
+        val safe = max(0.0, value)
+        return when {
+            safe <= 0.0 -> "0"
+            safe >= 10_000.0 -> formatStatValue(safe)
+            safe >= 0.01 -> formatTrimmed(safe, 2)
+            else -> java.math.BigDecimal.valueOf(safe)
+                .setScale(10, java.math.RoundingMode.HALF_UP)
+                .stripTrailingZeros()
+                .toPlainString()
+        }
+    }
+
     fun formatStatValue(value: Double): String = when {
-        value >= 1_000_000_000.0 -> "${formatDecimal(value / 1_000_000_000.0, 2)} Tỷ"
-        value >= 1_000_000.0 -> "${formatDecimal(value / 1_000_000.0, 2)} Tr"
-        value >= 100_000.0 -> "${formatDecimal(value / 1_000.0, 1)}K"
+        value >= 1_000_000_000.0 -> "${formatTrimmed(value / 1_000_000_000.0, 2)}Tỷ"
+        value >= 1_000_000.0 -> "${formatTrimmed(value / 1_000_000.0, 2)}Tr"
+        value >= 10_000.0 -> "${formatTrimmed(value / 1_000.0, 1)}K"
+        value > 0.0 && value < 0.1 -> formatDecimal(value, 2)
         else -> formatDecimal(value, 1)
     }
 
@@ -245,8 +274,12 @@ object GameFormulas {
 
     fun formatResourceAmount(type: RealmResourceType, amount: Double): String = when (type) {
         RealmResourceType.LOCKED -> "0"
-        RealmResourceType.QI_BLOOD -> formatDecimal(amount, 0)
-        else -> if (amount < 10.0) formatDecimal(amount, 3) else formatDecimal(amount, 1)
+        RealmResourceType.QI_BLOOD -> formatCompactInt(amount)
+        else -> when {
+            amount >= 10_000.0 -> formatStatValue(amount)
+            amount < 10.0 -> formatDecimal(amount, 3)
+            else -> formatDecimal(amount, 1)
+        }
     }
 
     /**
@@ -371,76 +404,76 @@ object GameFormulas {
     fun breakthroughRequirement(major: MajorRealm, sub: SubRealm): Double = when (major) {
         MajorRealm.PHAM_TRAN -> GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN // 100 (có thể nén tối đa 999)
         MajorRealm.MINH_KINH -> when (sub) {
-            SubRealm.TRONG_1 -> 36.0
-            SubRealm.TRONG_2 -> 60.0
-            SubRealm.TRONG_3 -> 88.0
-            SubRealm.TRONG_4 -> 125.0
-            SubRealm.TRONG_5 -> 175.0
-            SubRealm.TRONG_6 -> 235.0
-            SubRealm.TRONG_7 -> 300.0
-            SubRealm.TRONG_8 -> 360.0
-            SubRealm.TRONG_9 -> 420.0
-            SubRealm.TRONG_10 -> 500.0
+            SubRealm.TRONG_1 -> 60.0
+            SubRealm.TRONG_2 -> 100.0
+            SubRealm.TRONG_3 -> 150.0
+            SubRealm.TRONG_4 -> 215.0
+            SubRealm.TRONG_5 -> 300.0
+            SubRealm.TRONG_6 -> 405.0
+            SubRealm.TRONG_7 -> 520.0
+            SubRealm.TRONG_8 -> 625.0
+            SubRealm.TRONG_9 -> 735.0
+            SubRealm.TRONG_10 -> 880.0
         }
         MajorRealm.AM_KINH -> when (sub) {
-            SubRealm.TRONG_1 -> 520.0
-            SubRealm.TRONG_2 -> 660.0
-            SubRealm.TRONG_3 -> 820.0
-            SubRealm.TRONG_4 -> 1_010.0
-            SubRealm.TRONG_5 -> 1_220.0
-            SubRealm.TRONG_6 -> 1_480.0
-            SubRealm.TRONG_7 -> 1_780.0
-            SubRealm.TRONG_8 -> 1_940.0
-            SubRealm.TRONG_9 -> 2_100.0
-            SubRealm.TRONG_10 -> 2_500.0
+            SubRealm.TRONG_1 -> 920.0
+            SubRealm.TRONG_2 -> 1_180.0
+            SubRealm.TRONG_3 -> 1_480.0
+            SubRealm.TRONG_4 -> 1_820.0
+            SubRealm.TRONG_5 -> 2_220.0
+            SubRealm.TRONG_6 -> 2_700.0
+            SubRealm.TRONG_7 -> 3_250.0
+            SubRealm.TRONG_8 -> 3_550.0
+            SubRealm.TRONG_9 -> 3_900.0
+            SubRealm.TRONG_10 -> 4_650.0
         }
         MajorRealm.TONG_SU -> when (sub) {
-            SubRealm.TRONG_1 -> 240.0
-            SubRealm.TRONG_2 -> 360.0
-            SubRealm.TRONG_3 -> 510.0
-            SubRealm.TRONG_4 -> 680.0
-            SubRealm.TRONG_5 -> 880.0
-            SubRealm.TRONG_6 -> 1_120.0
-            SubRealm.TRONG_7 -> 1_420.0
-            SubRealm.TRONG_8 -> 1_580.0
-            SubRealm.TRONG_9 -> 1_750.0
-            SubRealm.TRONG_10 -> 2_100.0
+            SubRealm.TRONG_1 -> 440.0
+            SubRealm.TRONG_2 -> 660.0
+            SubRealm.TRONG_3 -> 940.0
+            SubRealm.TRONG_4 -> 1_260.0
+            SubRealm.TRONG_5 -> 1_640.0
+            SubRealm.TRONG_6 -> 2_100.0
+            SubRealm.TRONG_7 -> 2_650.0
+            SubRealm.TRONG_8 -> 2_980.0
+            SubRealm.TRONG_9 -> 3_320.0
+            SubRealm.TRONG_10 -> 4_000.0
         }
         MajorRealm.DAI_TONG_SU -> when (sub) {
-            SubRealm.TRONG_1 -> 2_100.0
-            SubRealm.TRONG_2 -> 2_550.0
-            SubRealm.TRONG_3 -> 3_050.0
-            SubRealm.TRONG_4 -> 3_620.0
-            SubRealm.TRONG_5 -> 4_250.0
-            SubRealm.TRONG_6 -> 4_920.0
-            SubRealm.TRONG_7 -> 5_650.0
-            SubRealm.TRONG_8 -> 6_220.0
-            SubRealm.TRONG_9 -> 6_800.0
-            SubRealm.TRONG_10 -> 7_800.0
+            SubRealm.TRONG_1 -> 4_000.0
+            SubRealm.TRONG_2 -> 4_850.0
+            SubRealm.TRONG_3 -> 5_800.0
+            SubRealm.TRONG_4 -> 6_900.0
+            SubRealm.TRONG_5 -> 8_100.0
+            SubRealm.TRONG_6 -> 9_400.0
+            SubRealm.TRONG_7 -> 10_800.0
+            SubRealm.TRONG_8 -> 11_900.0
+            SubRealm.TRONG_9 -> 13_000.0
+            SubRealm.TRONG_10 -> 15_000.0
         }
         MajorRealm.HAU_THIEN -> when (sub) {
-            SubRealm.TRONG_1 -> 480.0
-            SubRealm.TRONG_2 -> 740.0
-            SubRealm.TRONG_3 -> 1_050.0
-            SubRealm.TRONG_4 -> 1_440.0
-            SubRealm.TRONG_5 -> 1_880.0
-            SubRealm.TRONG_6 -> 2_420.0
-            SubRealm.TRONG_7 -> 3_050.0
-            SubRealm.TRONG_8 -> 3_420.0
-            SubRealm.TRONG_9 -> 3_800.0
-            SubRealm.TRONG_10 -> 4_600.0
+            SubRealm.TRONG_1 -> 950.0
+            SubRealm.TRONG_2 -> 1_450.0
+            SubRealm.TRONG_3 -> 2_050.0
+            SubRealm.TRONG_4 -> 2_820.0
+            SubRealm.TRONG_5 -> 3_680.0
+            SubRealm.TRONG_6 -> 4_750.0
+            SubRealm.TRONG_7 -> 6_000.0
+            SubRealm.TRONG_8 -> 6_750.0
+            SubRealm.TRONG_9 -> 7_500.0
+            SubRealm.TRONG_10 -> 9_100.0
         }
         MajorRealm.TIEN_THIEN -> when (sub) {
-            SubRealm.TRONG_1 -> 4_500.0
-            SubRealm.TRONG_2 -> 5_500.0
-            SubRealm.TRONG_3 -> 6_600.0
-            SubRealm.TRONG_4 -> 7_900.0
-            SubRealm.TRONG_5 -> 9_400.0
-            SubRealm.TRONG_6 -> 12_000.0
-            SubRealm.TRONG_7 -> 15_000.0
-            SubRealm.TRONG_8 -> 18_500.0
-            SubRealm.TRONG_9 -> 22_000.0
-            SubRealm.TRONG_10 -> 28_000.0
+            SubRealm.TRONG_1 -> 8_800.0
+            SubRealm.TRONG_2 -> 10_800.0
+            SubRealm.TRONG_3 -> 13_000.0
+            SubRealm.TRONG_4 -> 15_600.0
+            SubRealm.TRONG_5 -> 18_600.0
+            SubRealm.TRONG_6 -> 23_800.0
+            SubRealm.TRONG_7 -> 29_800.0
+            SubRealm.TRONG_8 -> 36_800.0
+            SubRealm.TRONG_9 -> 44_000.0
+            SubRealm.TRONG_10 -> 56_000.0
         }
     }
 
@@ -470,9 +503,9 @@ object GameFormulas {
     fun formatXpValue(xp: Double): String {
         val safe = max(0.0, xp)
         return when {
-            safe >= 1_000_000_000.0 -> "${formatDecimal(safe / 1_000_000_000.0, if (safe >= 10_000_000_000.0) 1 else 2)} Tỷ"
-            safe >= 1_000_000.0 -> "${formatDecimal(safe / 1_000_000.0, if (safe >= 10_000_000.0) 1 else 2)} Tr"
-            safe >= 1_000.0 -> "${formatDecimal(safe / 1_000.0, if (safe >= 10_000.0) 1 else 2)}K"
+            safe >= 1_000_000_000.0 -> "${formatTrimmed(safe / 1_000_000_000.0, if (safe >= 10_000_000_000.0) 1 else 2)}Tỷ"
+            safe >= 1_000_000.0 -> "${formatTrimmed(safe / 1_000_000.0, if (safe >= 10_000_000.0) 1 else 2)}Tr"
+            safe >= 1_000.0 -> "${formatTrimmed(safe / 1_000.0, if (safe >= 10_000.0) 1 else 2)}K"
             else -> formatDecimal(safe, 0)
         }
     }
@@ -847,6 +880,8 @@ object GameFormulas {
         var statSum = StatBlock()
         var hpRegen = 0.0
         var stamRegen = 0.0
+        var maxHpSum = 0.0
+        var maxStamSum = 0.0
 
         state.ownedMartialArts.forEach { (artId, owned) ->
             if (artId == GameCatalog.CORE_MARTIAL_ID) return@forEach
@@ -856,6 +891,8 @@ object GameFormulas {
                 statSum += def.statBonus
                 hpRegen += def.hpRegenBonus
                 stamRegen += def.staminaRegenBonus
+                maxHpSum += def.maxHpBonus
+                maxStamSum += def.maxStaminaBonus
             }
         }
 
@@ -865,6 +902,8 @@ object GameFormulas {
             statSum += coreDef.statBonus
             hpRegen += coreDef.hpRegenBonus
             stamRegen += coreDef.staminaRegenBonus
+            maxHpSum += coreDef.maxHpBonus
+            maxStamSum += coreDef.maxStaminaBonus
         }
 
         val completedSets = mutableSetOf<String>()
@@ -892,6 +931,8 @@ object GameFormulas {
             statBonus = statSum,
             hpRegenBonus = hpRegen,
             staminaRegenBonus = stamRegen,
+            maxHpBonus = maxHpSum,
+            maxStaminaBonus = maxStamSum,
             cultivationSpeedBonusPct = speedPct,
             maxHpBonusPct = maxHpPct,
             maxStaminaBonusPct = maxStamPct,
@@ -1257,6 +1298,7 @@ object GameFormulas {
         var flatBonus = StatBlock()
         var eqStatCapBonus = StatBlock()
         var eqHpBonus = 0.0
+        var eqStamBonus = 0.0
         var eqHpRegen = 0.0
         var eqStamRegen = 0.0
         val eqCountBySet = mutableMapOf<String, Int>()
@@ -1276,6 +1318,7 @@ object GameFormulas {
                     canCo = cap * capPct.canCo / 100.0
                 )
                 eqHpBonus += effectiveEquipmentMaxHpBonus(eq, tier, enh)
+                eqStamBonus += effectiveEquipmentMaxStaminaBonus(eq, tier, enh)
                 eqHpRegen += effectiveEquipmentHpRegenBonus(eq, tier, enh)
                 eqStamRegen += effectiveEquipmentStaminaRegenBonus(eq, tier, enh)
                 eq.setId?.let { setId ->
@@ -1304,6 +1347,7 @@ object GameFormulas {
                         )
                     }
                     eqHpBonus += tier.maxHpBonus
+                    eqStamBonus += tier.maxStaminaBonus
                     eqSetHpRegen += tier.hpRegenBonus
                     eqSetStamRegen += tier.staminaRegenBonus
                 }
@@ -1315,42 +1359,48 @@ object GameFormulas {
         val permMastery = computePermanentMastery(state)
         flatBonus += permMastery.statBonus
 
-        // 2. Active manuals currently hung on Đài Tự Động Treo — skip Viên Mãn & Bản Mệnh (handled below)
+        // 2. Active manuals currently hung on Đài Tự Động Treo — unmastered manuals only give 1%..9% (levelIndex * 0.01) until Viên Mãn
         var activeMartialHpRegen = 0.0
         var activeMartialStamRegen = 0.0
+        var activeMartialMaxHp = 0.0
+        var activeMartialMaxStam = 0.0
         val hungManualIds = normalizedHungManualIds(state)
         hungManualIds.forEach { artId ->
             if (artId == GameCatalog.CORE_MARTIAL_ID) return@forEach
             if (artId in permMastery.masteredArtIds) return@forEach
             val def = GameCatalog.martialArtById(artId) ?: return@forEach
             val owned = state.ownedMartialArts[artId] ?: return@forEach
-            val stageMult = masteryStage(owned.masteryXp).multiplier
-            val scale = 0.8 + 0.2 * stageMult
+            val stage = masteryStage(owned.masteryXp)
+            val unmasteredScale = stage.levelIndex * 0.01
             flatBonus += StatBlock(
-                lucDao = def.statBonus.lucDao * scale,
-                thanPhap = def.statBonus.thanPhap * scale,
-                thePhach = def.statBonus.thePhach * scale,
-                ngoTinh = def.statBonus.ngoTinh * scale,
-                canCo = def.statBonus.canCo * scale
+                lucDao = def.statBonus.lucDao * unmasteredScale,
+                thanPhap = def.statBonus.thanPhap * unmasteredScale,
+                thePhach = def.statBonus.thePhach * unmasteredScale,
+                ngoTinh = def.statBonus.ngoTinh * unmasteredScale,
+                canCo = def.statBonus.canCo * unmasteredScale
             )
-            activeMartialHpRegen += def.hpRegenBonus
-            activeMartialStamRegen += def.staminaRegenBonus
+            activeMartialHpRegen += def.hpRegenBonus * unmasteredScale
+            activeMartialStamRegen += def.staminaRegenBonus * unmasteredScale
+            activeMartialMaxHp += def.maxHpBonus * unmasteredScale
+            activeMartialMaxStam += def.maxStaminaBonus * unmasteredScale
         }
 
         // Active Bản Mệnh Cửu Tiêu Thập Tuyệt Quyết (if active and not yet Viên Mãn)
         if (isCoreBanMenhActive(state) && GameCatalog.CORE_MARTIAL_ID !in permMastery.masteredArtIds) {
             val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
-            val stageMult = masteryStage(state.coreMartialMasteryXp).multiplier
-            val scale = 0.8 + 0.2 * stageMult
+            val stage = masteryStage(state.coreMartialMasteryXp)
+            val unmasteredScale = stage.levelIndex * 0.01
             flatBonus += StatBlock(
-                lucDao = coreDef.statBonus.lucDao * scale,
-                thanPhap = coreDef.statBonus.thanPhap * scale,
-                thePhach = coreDef.statBonus.thePhach * scale,
-                ngoTinh = coreDef.statBonus.ngoTinh * scale,
-                canCo = coreDef.statBonus.canCo * scale
+                lucDao = coreDef.statBonus.lucDao * unmasteredScale,
+                thanPhap = coreDef.statBonus.thanPhap * unmasteredScale,
+                thePhach = coreDef.statBonus.thePhach * unmasteredScale,
+                ngoTinh = coreDef.statBonus.ngoTinh * unmasteredScale,
+                canCo = coreDef.statBonus.canCo * unmasteredScale
             )
-            activeMartialHpRegen += coreDef.hpRegenBonus
-            activeMartialStamRegen += coreDef.staminaRegenBonus
+            activeMartialHpRegen += coreDef.hpRegenBonus * unmasteredScale
+            activeMartialStamRegen += coreDef.staminaRegenBonus * unmasteredScale
+            activeMartialMaxHp += coreDef.maxHpBonus * unmasteredScale
+            activeMartialMaxStam += coreDef.maxStaminaBonus * unmasteredScale
         }
 
         // Permanent Khí Huyết compression +% bonus applied to 5 base stats
@@ -1404,11 +1454,12 @@ object GameFormulas {
         val chuThienDurationSec = (GameCatalog.CHU_THIEN_DURATION_SEC * (1.0 - 0.5 * thanPhapCapRatio))
             .coerceAtLeast(GameCatalog.CHU_THIEN_DURATION_SEC * 0.5)
 
-        val baseMaxHp = (realmDef.baseMaxHp * subRealmBonusScale) + eqHpBonus + (total.thePhach - 1.0).coerceAtLeast(0.0) * 6.0
+        val baseMaxHp = (realmDef.baseMaxHp * subRealmBonusScale) + eqHpBonus + permMastery.maxHpBonus + activeMartialMaxHp + (total.thePhach - 1.0).coerceAtLeast(0.0) * 6.0
         val thapTuyetHpScale = if (state.subRealm == SubRealm.TRONG_10) 1.20 else 1.0
         val maxHp = baseMaxHp * (1.0 + (permMastery.maxHpBonusPct + thePhachMaxHpPct) / 100.0) * thapTuyetHpScale
-        // Thể Lực (0..100) và Độ No (0..100) chuẩn hóa theo đặc tả 4 thanh chỉ số độc lập
-        val maxStamina = GameCatalog.STAMINA_MAX
+        // Thể Lực gốc 100, chỉ tăng giới hạn & tốc độ hồi qua Công Pháp / Trang Bị / Tiểu Viện
+        val baseMaxStamina = GameCatalog.STAMINA_MAX + eqStamBonus + permMastery.maxStaminaBonus + activeMartialMaxStam
+        val maxStamina = baseMaxStamina * (1.0 + permMastery.maxStaminaBonusPct / 100.0)
         val maxSatiety = GameCatalog.SATIETY_MAX
 
         val estate = GameCatalog.estateLevelDef(state.estateLevel)
@@ -1420,7 +1471,7 @@ object GameFormulas {
             fromMartialPermanent = permMastery.hpRegenBonus,
             fromEquipment = eqHpRegen,
             fromEquipmentSet = eqSetHpRegen,
-            fromRealm = (total.thePhach - 1.0).coerceAtLeast(0.0) * 0.004,
+            fromRealm = 0.0,
             fromEstate = estate.hpRegenBonus
         )
         val staminaRegenBreakdown = RegenBreakdown(
@@ -1429,7 +1480,7 @@ object GameFormulas {
             fromMartialPermanent = permMastery.staminaRegenBonus,
             fromEquipment = eqStamRegen,
             fromEquipmentSet = eqSetStamRegen,
-            fromRealm = (total.thanPhap - 1.0).coerceAtLeast(0.0) * 0.005,
+            fromRealm = 0.0,
             fromEstate = estate.staminaRegenBonus
         )
         val hpRegen = hpRegenBreakdown.total
@@ -1456,7 +1507,7 @@ object GameFormulas {
         val pedestalDef = GameCatalog.pedestalLevelDef(state.pedestalLevel)
         val pedestalRateBase = pedestalExpPerSecForManual(state.pedestalLevel, ItemRarity.NHAT_PHAM, total)
         val cookingSpeedPct = if (state.cookingSpeedBuffRemainingSec > 0.0) state.cookingSpeedBuffPct else 0.0
-        val combatStats = computeCombatStats(total, maxHp)
+        val combatStats = computeCombatStats(total, maxHp, permMastery.masteredArtIds.size)
 
         return ComputedStats(
             base = clampedBase,
@@ -2058,7 +2109,7 @@ object GameFormulas {
         val (nextTitle, conversionNote, statNote) = if (nextSub != null) {
             Triple(
                 "${state.majorRealm.displayName} ${nextSub.displayName}",
-                "Tiêu hao ${formatDecimal(req, 0)} ${state.activeResourceType.displayName}$discountSuffix (giữ lại phần dư).",
+                "Tiêu hao ${formatCompactInt(req)} ${state.activeResourceType.displayName}$discountSuffix (giữ lại phần dư).",
                 "Mở trần căn cốt lên ${formatStatValue(statCapFor(state.majorRealm, nextSub))} • +8% Sinh Mệnh tối đa • +2.0 toàn bộ 5 căn cốt."
             )
         } else {
@@ -2066,7 +2117,7 @@ object GameFormulas {
             val targetDef = RealmRegistry.fromMajorRealm(targetMajor)
             val note = when {
                 state.majorRealm.resourceType == targetMajor.resourceType ->
-                    "Tiêu hao ${formatDecimal(req, 0)} ${state.activeResourceType.displayName}, giữ lại phần dư sang ${targetMajor.displayName}."
+                    "Tiêu hao ${formatCompactInt(req)} ${state.activeResourceType.displayName}, giữ lại phần dư sang ${targetMajor.displayName}."
                 targetMajor.resourceType == RealmResourceType.TRANSFORM_FORCE -> {
                     val foundation = (cur / 100.0)
                     "Luyện Nội Kình hóa Hóa Kình: quy đổi nền tảng ${formatDecimal(foundation, 2)} Hóa Kình khởi đầu."
@@ -2086,7 +2137,7 @@ object GameFormulas {
         val missing = max(0.0, req - cur)
         val conditions = listOf(
             BreakthroughCondition(
-                label = "${state.activeResourceType.displayName} đạt ${formatDecimal(req, 0)}",
+                label = "${state.activeResourceType.displayName} đạt ${formatCompactInt(req)}",
                 detail = if (cur >= req) {
                     "Hiện có ${formatResourceAmount(state.activeResourceType, cur)} (Đủ điều kiện)"
                 } else {
@@ -2151,7 +2202,7 @@ object GameFormulas {
 
         val conditions = listOf(
             BreakthroughCondition(
-                label = "${state.activeResourceType.displayName} đạt ${formatDecimal(reqCult, 0)}",
+                label = "${state.activeResourceType.displayName} đạt ${formatCompactInt(reqCult)}",
                 detail = "Hiện có ${formatResourceAmount(state.activeResourceType, curCult)}",
                 met = curCult >= reqCult
             ),
@@ -2191,7 +2242,7 @@ object GameFormulas {
             requiredAmount = reqCult,
             currentAmount = curCult,
             resourceName = state.activeResourceType.displayName,
-            conversionNote = "Tiêu hao ${formatDecimal(reqCult, 0)} ${state.activeResourceType.displayName} và ${reqDef.requiredPillCount}x $pillName để phá vỡ Cửu Cực - Thập Tuyệt.",
+            conversionNote = "Tiêu hao ${formatCompactInt(reqCult)} ${state.activeResourceType.displayName} và ${reqDef.requiredPillCount}x $pillName để phá vỡ Cửu Cực - Thập Tuyệt.",
             bonusStatNote = "Mở trần Thập Trọng (${formatStatValue(statCapFor(state.majorRealm, SubRealm.TRONG_10))}), +${formatStatValue(reqDef.bonusStatReward)} toàn bộ Ngũ Đại Căn Cốt & +20% Sinh Mệnh!",
             conditions = conditions
         )
@@ -2478,9 +2529,19 @@ object GameFormulas {
         return max(1.15, 1.75 - reduction)
     }
 
-    fun computeCombatStats(total: StatBlock, maxHp: Double): CombatStats {
+    fun computeCombatStats(
+        total: StatBlock,
+        maxHp: Double,
+        masteredManualCount: Int = 0
+    ): CombatStats {
+        val atk = if (masteredManualCount <= 0) {
+            max(1.0, total.lucDao * 0.15 + total.ngoTinh * 0.05)
+        } else {
+            val masteryMultiplier = 1.0 + 0.15 * (masteredManualCount - 1).coerceAtMost(10)
+            (total.lucDao * 2.5 + total.ngoTinh * 0.5) * masteryMultiplier
+        }
         return CombatStats(
-            atk = total.lucDao * 2.5 + total.ngoTinh * 0.5,
+            atk = atk,
             def = total.thePhach * 1.8 + total.canCo * 0.6,
             maxHp = maxHp,
             spd = total.thanPhap,
@@ -2778,7 +2839,7 @@ object GameFormulas {
                         activeExpedition = null,
                         isAutoExpedition = false
                     ),
-                    toastMessage = "Thể Lực không đủ (${formatDecimal(area.staminaCost, 0)} TL) để tiếp tục ${area.name}.",
+                    toastMessage = "Thể Lực không đủ (${formatCompactInt(area.staminaCost)} TL) để tiếp tục ${area.name}.",
                     toastPositive = false
                 )
             }
@@ -2861,7 +2922,7 @@ object GameFormulas {
                 val lootStr = if (dropLabels.isNotEmpty()) " • Nhặt: ${dropLabels.joinToString(", ")}" else ""
                 "Thắng ${area.enemyName} tại ${area.name}: +${battle.reputationGained} DV$lootStr"
             } else {
-                "Bất phân thắng bại trước ${area.enemyName} tại ${area.name} (-${formatDecimal(battle.hpLost, 0)} HP)."
+                "Bất phân thắng bại trước ${area.enemyName} tại ${area.name} (-${formatCompactInt(battle.hpLost)} HP)."
             }
             return ExpeditionStepOutcome(
                 nextState = updatedBase.copy(activeExpedition = null),

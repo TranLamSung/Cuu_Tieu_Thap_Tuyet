@@ -337,15 +337,15 @@ fun KitchenCookingDialog(
                                     val directGain = recipe.cultivationGainByResource[state.activeResourceType] ?: 0.0
                                     val statParts = buildList {
                                         add("+${recipe.satietyRestore.toInt()} Độ No")
-                                        if (recipe.nutritionEssenceGain > 0.0) add("+${recipe.nutritionEssenceGain.toInt()} Tinh Chất")
+                                        if (recipe.nutritionEssenceGain > 0.0) add("+${GameFormulas.formatCompactInt(recipe.nutritionEssenceGain)} Tinh Chất")
                                         if (directGain > 0.0) {
                                             add("+${GameFormulas.formatResourceAmount(state.activeResourceType, directGain)} ${state.activeResourceType.displayName}")
                                         }
                                         if (recipe.cultivationSpeedBuffPct > 0.0 && recipe.cultivationSpeedBuffDurationSec > 0.0) {
                                             add("+${recipe.cultivationSpeedBuffPct.toInt()}% Tốc Tu (${recipe.cultivationSpeedBuffDurationSec.toInt()}s)")
                                         }
-                                        if (recipe.hpRestore > 0.0) add("+${recipe.hpRestore.toInt()} HP")
-                                        if (recipe.staminaRestore > 0.0) add("+${recipe.staminaRestore.toInt()} TL")
+                                        if (recipe.hpRestore > 0.0) add("+${GameFormulas.formatCompactInt(recipe.hpRestore)} HP")
+                                        if (recipe.staminaRestore > 0.0) add("+${GameFormulas.formatCompactInt(recipe.staminaRestore)} TL")
                                     }
                                     Text(
                                         text = statParts.joinToString(" • "),
@@ -560,7 +560,7 @@ fun EstateUpgradeDialog(
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "Hồi HP +${GameFormulas.formatDecimal(currentDef.hpRegenBonus, 2)}/s • Hồi TL +${GameFormulas.formatDecimal(currentDef.staminaRegenBonus, 2)}/s",
+                                    text = "Hồi HP +${GameFormulas.formatRegenRate(currentDef.hpRegenBonus)}/s • Hồi TL +${GameFormulas.formatRegenRate(currentDef.staminaRegenBonus)}/s",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                                     color = jade.accentText
                                 )
@@ -596,7 +596,7 @@ fun EstateUpgradeDialog(
                                         color = if (jade.isDark) jade.coinGold else Color(0xFF8C6219)
                                     )
                                     Text(
-                                        text = "HP +${GameFormulas.formatDecimal(nextDef.hpRegenBonus, 2)}/s • TL +${GameFormulas.formatDecimal(nextDef.staminaRegenBonus, 2)}/s • Tu +${nextDef.cultivationSpeedBonusPct.toInt()}% • No -${nextDef.satietyDecayReductionPct.toInt()}%",
+                                        text = "HP +${GameFormulas.formatRegenRate(nextDef.hpRegenBonus)}/s • TL +${GameFormulas.formatRegenRate(nextDef.staminaRegenBonus)}/s • Tu +${nextDef.cultivationSpeedBonusPct.toInt()}% • No -${nextDef.satietyDecayReductionPct.toInt()}%",
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

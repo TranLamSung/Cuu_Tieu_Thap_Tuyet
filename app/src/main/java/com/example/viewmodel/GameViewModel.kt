@@ -2852,7 +2852,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
         }
         val copperCost = GameCatalog.SECT_PRACTICE_COST_COPPER
         if (current.totalCopper < copperCost) {
-            emitToast("Không đủ 9 Bạc để khảo hạch Võ Quán!", isPositive = false)
+            emitToast("Không đủ ${GameFormulas.formatCurrencyCompact(copperCost)} để khảo hạch Võ Quán!", isPositive = false)
             return
         }
         val staminaCost = GameCatalog.SECT_PRACTICE_STAMINA_COST
@@ -2868,7 +2868,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
             )
         }
         emitToast(
-            "Bắt đầu Khảo Hạch Võ Quán (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s) • -9 Bạc • -${staminaCost.toInt()} TL.",
+            "Bắt đầu Khảo Hạch Võ Quán (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s) • -${GameFormulas.formatCurrencyCompact(copperCost)} • -${staminaCost.toInt()} TL.",
             isPositive = true
         )
         triggerAutoSave()
@@ -3101,14 +3101,14 @@ fun withdrawPedestalFund(amountCopper: Long) {
         }
         val extraNote = if (def.qiBloodGain > 0.0 && current.isQiBloodUnlocked) {
             when (current.activeResourceType) {
-                RealmResourceType.QI_BLOOD -> ", +${GameFormulas.formatDecimal(def.qiBloodGain, 0)} Khí Huyết"
-                RealmResourceType.INTERNAL_FORCE -> ", +${GameFormulas.formatDecimal(def.qiBloodGain * 0.10, 1)} Nội Kình"
-                RealmResourceType.TRANSFORM_FORCE -> ", +${GameFormulas.formatDecimal(def.qiBloodGain * 0.06, 1)} Hóa Kình"
-                RealmResourceType.TRUE_QI -> ", +${GameFormulas.formatDecimal(def.qiBloodGain * 0.04, 1)} Chân Khí"
+                RealmResourceType.QI_BLOOD -> ", +${GameFormulas.formatCompactInt(def.qiBloodGain)} Khí Huyết"
+                RealmResourceType.INTERNAL_FORCE -> ", +${GameFormulas.formatResourceAmount(RealmResourceType.INTERNAL_FORCE, def.qiBloodGain * 0.10)} Nội Kình"
+                RealmResourceType.TRANSFORM_FORCE -> ", +${GameFormulas.formatResourceAmount(RealmResourceType.TRANSFORM_FORCE, def.qiBloodGain * 0.06)} Hóa Kình"
+                RealmResourceType.TRUE_QI -> ", +${GameFormulas.formatResourceAmount(RealmResourceType.TRUE_QI, def.qiBloodGain * 0.04)} Chân Khí"
                 RealmResourceType.LOCKED -> ""
             }
         } else ""
-        emitToast("Thưởng thức ${def.name}: +${def.hpRestore.toInt()} Sinh Mệnh, +${satGain.toInt()} Độ No$extraNote.")
+        emitToast("Thưởng thức ${def.name}: +${GameFormulas.formatCompactInt(def.hpRestore)} Sinh Mệnh, +${satGain.toInt()} Độ No$extraNote.")
     }
 
     fun buyOrUpgradeBusiness(businessId: String) {
@@ -3422,7 +3422,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
             _showSettingsDialog.value = false
             _showExpeditionDialog.value = false
             _lastExpeditionReport.value = null
-            emitToast("Đã khởi tạo lại hành trình mới với 100 Đồng!")
+            emitToast("Đã khởi tạo lại hành trình mới với 30 Đồng!")
         }
     }
 
@@ -3505,7 +3505,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
             val reachedCap = nextElapsedDays >= maxDays && maxDays > 0.0
             reachedLifespan = reachedCap
 
-            // 1. Tiêu hao Độ No (100 -> 0 trong 7 ngày; <30% -70%, <20% -85%, <10% -90%, <5% -99%)
+            // 1. Tiêu hao Độ No (100 -> 0 trong 5 ngày; <30% -70%, <20% -85%, <10% -90%, <5% -99%)
             val effectiveEfficiencySec = GameFormulas.effectiveActivitySeconds(
                 satiety = s.satiety,
                 majorRealm = s.majorRealm,
