@@ -1301,7 +1301,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (!current.hasJoinedSect) {
-            emitToast("Chưa nhập môn Võ Quán! Rèn Ngũ Đại Căn Cốt 10/10 rồi đến Võ Quán nộp 10 Bạc.", isPositive = false)
+            emitToast("Chưa nhập môn Võ Quán! Rèn Ngũ Đại Căn Cốt 10/10 rồi đến Võ Quán nộp ${GameFormulas.formatCurrencyCompact(GameCatalog.SECT_ENTRY_FEE_COPPER)}.", isPositive = false)
             return
         }
         val turningOff = current.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT
@@ -1349,7 +1349,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         val hint = when {
             current.majorRealm == MajorRealm.PHAM_TRAN && !current.hasCompletedKhaiMach ->
-                "Đang tọa thiền Bồ Đoàn: treo Bát Đoạn Cẩm lên Đài hướng tới 1.000 EXP Thuần Thục!"
+                "Đang tọa thiền Bồ Đoàn: treo Bát Đoạn Cẩm lên Đài hướng tới ${GameFormulas.formatXpValue(GameFormulas.KHAI_MACH_STARTER_XP_REQ)} EXP Thuần Thục!"
             isPhamTranQiCompression ->
                 "Bắt đầu nén Khí Huyết (-99 Máu → +${GameFormulas.formatDecimal(stats.cycleYieldEstimate, 1)} Khí Huyết / ${GameFormulas.formatDecimal(stats.chuThienDurationSec, 1)}s)."
             else ->
@@ -1802,11 +1802,11 @@ fun withdrawPedestalFund(amountCopper: Long) {
             return
         }
         if (!current.hasJoinedSect) {
-            emitToast("Cần nhập môn Thanh Vân Võ Quán (10 Bạc) trước khi Khai Mạch.", isPositive = false)
+            emitToast("Cần nhập môn Thanh Vân Võ Quán (${GameFormulas.formatCurrencyCompact(GameCatalog.SECT_ENTRY_FEE_COPPER)}) trước khi Khai Mạch.", isPositive = false)
             return
         }
         if (!GameFormulas.isStarterManualKhaiMachReady(current)) {
-            emitToast("Cần luyện Bát Đoạn Cẩm đạt 1.000 EXP Thuần Thục trước khi kích hoạt Khai Mạch.", isPositive = false)
+            emitToast("Cần luyện Bát Đoạn Cẩm đạt ${GameFormulas.formatXpValue(GameFormulas.KHAI_MACH_STARTER_XP_REQ)} EXP Thuần Thục trước khi kích hoạt Khai Mạch.", isPositive = false)
             return
         }
         if (!current.hasFullKhaiMachSet) {
@@ -2784,7 +2784,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
         }
         val fee = GameCatalog.SECT_ENTRY_FEE_COPPER
         if (current.totalCopper < fee) {
-            emitToast("Cần đủ 10 Bạc để nộp lễ nhập môn Võ Quán.", isPositive = false)
+            emitToast("Cần đủ ${GameFormulas.formatCurrencyCompact(fee)} để nộp lễ nhập môn Võ Quán.", isPositive = false)
             return
         }
         val starterId = "vk_bat_doan_cam"
@@ -3447,7 +3447,7 @@ fun withdrawPedestalFund(amountCopper: Long) {
         _state.update { s ->
             s.copy(reputation = (s.reputation + delta).coerceAtLeast(0))
         }
-        emitToast("[Test] Đã cộng +$delta Danh Vọng (Tổng: ${_state.value.reputation}).", isPositive = true)
+        emitToast("[Test] Đã cộng +${GameFormulas.formatCompactInt(delta.toDouble())} Danh Vọng (Tổng: ${GameFormulas.formatCompactInt(_state.value.reputation.toDouble())}).", isPositive = true)
         triggerAutoSave()
     }
 
@@ -4118,14 +4118,14 @@ fun withdrawPedestalFund(amountCopper: Long) {
                 businessLevels = nextBiz
             )
         }
-        emitToast("[Test] Đã đặt Cống Hiến = ${safe.toInt()} (Cấp ${_state.value.sectRank}/10).", isPositive = true)
+        emitToast("[Test] Đã đặt Cống Hiến = ${GameFormulas.formatCompactInt(safe)} (Cấp ${_state.value.sectRank}/10).", isPositive = true)
         triggerAutoSave()
     }
 
     fun debugSetReputation(targetReputation: Int) {
         val safe = targetReputation.coerceAtLeast(0)
         _state.update { it.copy(reputation = safe) }
-        emitToast("[Test] Đã đặt Danh Vọng = $safe.", isPositive = true)
+        emitToast("[Test] Đã đặt Danh Vọng = ${GameFormulas.formatCompactInt(safe.toDouble())}.", isPositive = true)
         triggerAutoSave()
     }
 

@@ -360,7 +360,7 @@ fun HomeScreen(
             val breakthroughSubtitle = when {
                 state.isDeceased -> "Thọ nguyên đã cạn"
                 isReadyBreakthrough || state.isPeakPartOne -> "Đủ điều kiện • Chạm để Đột Phá"
-                !state.hasJoinedSect -> "Rèn 10/10 Căn Cốt • Nộp 10 Bạc vào Võ Quán"
+                !state.hasJoinedSect -> "Rèn 10/10 Căn Cốt • Nộp ${GameFormulas.formatCurrencyCompact(GameCatalog.SECT_ENTRY_FEE_COPPER)} vào Võ Quán"
                 isLocked -> "Luyện Bát Đoạn Cẩm Tầng 10 & Khai Mạch"
                 else -> "Chạm xem điều kiện"
             }

@@ -183,14 +183,14 @@ internal fun buildSeedEffectSummary(seed: SeedDef): String {
     if (seed.restoreFullVitals) {
         parts += "Hồi đầy HP & TL"
     } else {
-        if (seed.hpRestore > 0.0) parts += "HP +${seed.hpRestore.toInt()}"
-        if (seed.staminaRestore > 0.0) parts += "TL +${seed.staminaRestore.toInt()}"
+        if (seed.hpRestore > 0.0) parts += "HP +${GameFormulas.formatCompactInt(seed.hpRestore)}"
+        if (seed.staminaRestore > 0.0) parts += "TL +${GameFormulas.formatCompactInt(seed.staminaRestore)}"
     }
     if (seed.satietyRestore > 0.0) {
-        parts += "Độ No +${seed.satietyRestore.toInt()}"
+        parts += "Độ No +${GameFormulas.formatCompactInt(seed.satietyRestore)}"
     }
     if (seed.qiBloodEatGain > 0.0) {
-        parts += "Tu vi +${GameFormulas.formatDecimal(seed.qiBloodEatGain, 0)}"
+        parts += "Tu vi +${GameFormulas.formatCompactInt(seed.qiBloodEatGain)}"
     }
     val sb = seed.statBoost
     if (sb.lucDao > 0.0 && sb.lucDao == sb.thePhach && sb.lucDao == sb.thanPhap &&
@@ -227,7 +227,7 @@ internal fun CompactCurrencyCostRow(
     ) {
         if (gold > 0L) {
             Text(
-                text = gold.toString(),
+                text = GameFormulas.formatCompactGold(gold),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = WuxiaMonoFamily,
                     fontWeight = FontWeight.Bold,
@@ -1508,7 +1508,7 @@ internal fun FarmWarehouseDialog(
                                                         color = MaterialTheme.colorScheme.onSurface
                                                     )
                                                     Text(
-                                                        text = "HP +${food.hpRestore.toInt()} • TL +${food.staminaRestore.toInt()} • No +${sat.toInt()}",
+                                                        text = "HP +${GameFormulas.formatCompactInt(food.hpRestore)} • TL +${GameFormulas.formatCompactInt(food.staminaRestore)} • No +${GameFormulas.formatCompactInt(sat)}",
                                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily, fontSize = 9.8.sp),
                                                         color = jade.statusSuccess
                                                     )

@@ -423,14 +423,16 @@ fun LazyListScope.manualShopItems(
                             fontFamily = WuxiaDisplayFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .width(86.dp)
+                        .width(92.dp)
                         .height(34.dp),
-                    contentAlignment = Alignment.CenterEnd
+                    contentAlignment = Alignment.Center
                 ) {
                     if (owned) {
                         CinnabarSealStamp(text = "Đã có", sealColor = jade.statusSuccess)
@@ -440,7 +442,7 @@ fun LazyListScope.manualShopItems(
                             tone = if (canPurchase && canAfford) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                             enabled = canPurchase && canAfford,
                             onClick = { onBuyMartialArt(def.id) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(34.dp)
@@ -606,9 +608,9 @@ fun LazyListScope.alchemyShopItems(
                     )
                     Box(
                         modifier = Modifier
-                            .width(96.dp)
+                            .width(114.dp)
                             .height(34.dp),
-                        contentAlignment = Alignment.CenterEnd
+                        contentAlignment = Alignment.Center
                     ) {
                         if (isOwned || state.hasCompletedKhaiMach) {
                             CinnabarSealStamp(
@@ -621,7 +623,7 @@ fun LazyListScope.alchemyShopItems(
                                 tone = if (canBuy) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                                 enabled = canBuy,
                                 onClick = { onBuyKhaiMachItem(kmItem.id) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(34.dp)
@@ -706,13 +708,16 @@ fun LazyListScope.alchemyShopItems(
                             RarityBadge(pill.rarity)
                         }
                         if (ownedQty > 0) {
+                            Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Có: $ownedQty",
+                                text = "Có: ${GameFormulas.formatCompactInt(ownedQty.toDouble())}",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = jade.accentText
+                                color = jade.accentText,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -762,15 +767,21 @@ fun LazyListScope.alchemyShopItems(
                         tone = if (canBuy5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                         enabled = canBuy5,
                         onClick = { onBuyConsumable(pill.id, 5) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(48.dp)
+                            .height(32.dp)
                     )
                     TownBeveledActionButton(
                         text = "Mua",
                         tone = if (canBuy1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                         enabled = canBuy1,
                         onClick = { onBuyConsumable(pill.id, 1) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                        modifier = Modifier.testTag("buy_pill_${pill.id}")
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(68.dp)
+                            .height(32.dp)
+                            .testTag("buy_pill_${pill.id}")
                     )
                 }
             }
@@ -870,14 +881,16 @@ fun LazyListScope.equipmentShopItems(
                             fontFamily = WuxiaDisplayFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .width(86.dp)
+                        .width(92.dp)
                         .height(34.dp),
-                    contentAlignment = Alignment.CenterEnd
+                    contentAlignment = Alignment.Center
                 ) {
                     if (owned) {
                         CinnabarSealStamp(text = "Đã mua", sealColor = jade.statusSuccess)
@@ -887,7 +900,7 @@ fun LazyListScope.equipmentShopItems(
                             tone = if (realmOk && canAfford) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                             enabled = realmOk && canAfford,
                             onClick = { onBuyEquipment(eq.id) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(34.dp)
@@ -1025,13 +1038,16 @@ fun LazyListScope.equipmentMaterialShopItems(
                             }
                         }
                         if (owned > 0) {
+                            Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Kho: $owned",
+                                text = "Kho: ${GameFormulas.formatCompactInt(owned.toDouble())}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = jade.accentText
+                                color = jade.accentText,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -1092,15 +1108,21 @@ fun LazyListScope.equipmentMaterialShopItems(
                         tone = if (can5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                         enabled = can5,
                         onClick = { onBuyEquipmentMaterial(mat.id, 5) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(48.dp)
+                            .height(32.dp)
                     )
                     TownBeveledActionButton(
                         text = if (realmOk) "Mua" else "Khóa",
                         tone = if (can1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                         enabled = can1,
                         onClick = { onBuyEquipmentMaterial(mat.id, 1) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                        modifier = Modifier.testTag("buy_material_${mat.id}")
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(72.dp)
+                            .height(32.dp)
+                            .testTag("buy_material_${mat.id}")
                     )
                 }
             }
@@ -1187,16 +1209,18 @@ fun LazyListScope.villageJobItems(
                             }
                         }
                     }
-                    if (isTierMaxedWaitingRealm && nextTierRealmName != null) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Chờ đột phá $nextTierRealmName để tiến hóa Bậc ${prog.tier + 1}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = jade.coinGold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (isTierMaxedWaitingRealm && nextTierRealmName != null) {
+                            "Chờ đột phá $nextTierRealmName để tiến hóa Bậc ${prog.tier + 1}"
+                        } else {
+                            "Bậc ${prog.tier}/${GameCatalog.PROFESSION_MAX_TIER} • Cấp ${prog.level}/${GameCatalog.PROFESSION_MAX_LEVEL}"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = if (isTierMaxedWaitingRealm) jade.coinGold else jade.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Spacer(Modifier.width(6.dp))
                 Row(
@@ -1944,15 +1968,21 @@ fun LazyListScope.marketIngredientsItems(
                         tone = if (can5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                         enabled = can5,
                         onClick = { onBuyCookingIngredient(ing.id, 5) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(68.dp)
+                            .height(32.dp)
                     )
                     TownBeveledActionButton(
                         text = "Mua x1",
                         tone = if (can1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                         enabled = can1,
                         onClick = { onBuyCookingIngredient(ing.id, 1) },
-                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                        modifier = Modifier.testTag("buy_ing_${ing.id}")
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(68.dp)
+                            .height(32.dp)
+                            .testTag("buy_ing_${ing.id}")
                     )
                 }
             }
@@ -2019,13 +2049,16 @@ fun LazyListScope.marketFertilizersItems(
                             RarityBadge(fert.rarity)
                         }
                         if (owned > 0) {
+                            Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Kho: $owned",
+                                text = "Kho: ${GameFormulas.formatCompactInt(owned.toDouble())}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = jade.accentText
+                                color = jade.accentText,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -2092,15 +2125,21 @@ fun LazyListScope.marketFertilizersItems(
                         tone = if (can5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                         enabled = can5,
                         onClick = { onBuyFertilizer(fert.id, 5) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(48.dp)
+                            .height(32.dp)
                     )
                     TownBeveledActionButton(
                         text = if (realmOk) "Mua" else "Khóa",
                         tone = if (can1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                         enabled = can1,
                         onClick = { onBuyFertilizer(fert.id, 1) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                        modifier = Modifier.testTag("buy_fert_${fert.id}")
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .width(72.dp)
+                            .height(32.dp)
+                            .testTag("buy_fert_${fert.id}")
                     )
                 }
             }

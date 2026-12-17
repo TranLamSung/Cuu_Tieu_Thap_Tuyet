@@ -432,7 +432,7 @@ private fun TownBuildingDetailScreen(
                                     RealmResourceType.INTERNAL_FORCE -> " • +${GameFormulas.formatDecimal(food.qiBloodGain * 0.10, 1)} Nội Kình"
                                     RealmResourceType.TRANSFORM_FORCE -> " • +${GameFormulas.formatDecimal(food.qiBloodGain * 0.06, 1)} Hóa Kình"
                                     RealmResourceType.TRUE_QI -> " • +${GameFormulas.formatDecimal(food.qiBloodGain * 0.04, 1)} Chân Khí"
-                                    else -> " • +${food.qiBloodGain.toInt()} Khí Huyết"
+                                    else -> " • +${GameFormulas.formatCompactInt(food.qiBloodGain)} Khí Huyết"
                                 }
                             } else ""
                             JadeCard(contentPadding = PaddingValues(12.dp)) {
@@ -460,23 +460,28 @@ private fun TownBuildingDetailScreen(
                                                     fontWeight = FontWeight.Bold
                                                 ),
                                                 color = if (realmOk) MaterialTheme.colorScheme.onSurface else jade.inkMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f, fill = false)
                                             )
                                             if (ownedQty > 0) {
+                                                Spacer(Modifier.width(4.dp))
                                                 Text(
-                                                    text = "Có: $ownedQty",
+                                                    text = "Có: ${GameFormulas.formatCompactInt(ownedQty.toDouble())}",
                                                     style = MaterialTheme.typography.labelMedium.copy(
                                                         fontFamily = WuxiaMonoFamily,
                                                         fontWeight = FontWeight.Bold
                                                     ),
-                                                    color = jade.accentText
+                                                    color = jade.accentText,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
                                         Spacer(Modifier.height(3.dp))
                                         Text(
-                                            text = "+${food.hpRestore.toInt()} Sinh Lực • +${food.staminaRestore.toInt()} Thể Lực" +
-                                                (if (food.satietyRestore > 0.0) " • +${food.satietyRestore.toInt()} Độ No" else "") +
+                                            text = "+${GameFormulas.formatCompactInt(food.hpRestore)} Sinh Lực • +${GameFormulas.formatCompactInt(food.staminaRestore)} Thể Lực" +
+                                                (if (food.satietyRestore > 0.0) " • +${GameFormulas.formatCompactInt(food.satietyRestore)} Độ No" else "") +
                                                 qiNote,
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                                             color = jade.staminaEnd
@@ -532,15 +537,21 @@ private fun TownBuildingDetailScreen(
                                             tone = if (realmOk && canAfford5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                                             enabled = realmOk && canAfford5,
                                             onClick = { onBuyFood(food.id, 5) },
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                            modifier = Modifier
+                                                .width(48.dp)
+                                                .height(32.dp)
                                         )
                                         TownBeveledActionButton(
                                             text = if (realmOk) "Mua" else "Khóa",
                                             tone = if (realmOk && canAfford1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                                             enabled = realmOk && canAfford1,
                                             onClick = { onBuyFood(food.id, 1) },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
-                                            modifier = Modifier.testTag("buy_food_${food.id}")
+                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                            modifier = Modifier
+                                                .width(72.dp)
+                                                .height(32.dp)
+                                                .testTag("buy_food_${food.id}")
                                         )
                                     }
                                 }
@@ -693,6 +704,16 @@ private fun TownBuildingDetailScreen(
                                                 )
                                             }
                                         }
+                                    } else {
+                                        Text(
+                                            text = "Đã đạt cấp tối đa",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = WuxiaMonoFamily,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = jade.inkMuted,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                                 TownBeveledActionButton(
@@ -710,9 +731,9 @@ private fun TownBuildingDetailScreen(
                                     enabled = canAfford,
                                     onClick = { onBuyOrUpgradeBusiness(biz.id) },
                                     fontSize = 11f,
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                     modifier = Modifier
-                                        .width(84.dp)
+                                        .width(86.dp)
                                         .height(34.dp)
                                         .testTag("buy_biz_${biz.id}")
                                 )
@@ -1687,10 +1708,13 @@ private fun TownBuildingDetailScreen(
                                                     RarityBadge(seed.rarity)
                                                 }
                                                 if (ownedQty > 0) {
+                                                    Spacer(Modifier.width(4.dp))
                                                     Text(
-                                                        text = "Kho: $ownedQty",
+                                                        text = "Kho: ${GameFormulas.formatCompactInt(ownedQty.toDouble())}",
                                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
-                                                        color = jade.accentText
+                                                        color = jade.accentText,
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
                                                 }
                                             }
@@ -1746,15 +1770,21 @@ private fun TownBuildingDetailScreen(
                                                 tone = if (can5) WuxiaBevelTone.BRASS_GOLD else WuxiaBevelTone.STONE,
                                                 enabled = can5,
                                                 onClick = { onBuySeed(seed.id, 5) },
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                                modifier = Modifier
+                                                    .width(68.dp)
+                                                    .height(32.dp)
                                             )
                                             TownBeveledActionButton(
                                                 text = "Mua x1",
                                                 tone = if (can1) WuxiaBevelTone.PINE_JADE else WuxiaBevelTone.STONE,
                                                 enabled = can1,
                                                 onClick = { onBuySeed(seed.id, 1) },
-                                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                                                modifier = Modifier.testTag("buy_seed_${seed.id}")
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                                modifier = Modifier
+                                                    .width(68.dp)
+                                                    .height(32.dp)
+                                                    .testTag("buy_seed_${seed.id}")
                                             )
                                         }
                                     }
@@ -1906,7 +1936,7 @@ private fun StickyBuildingControlsBar(
                                 color = if (floorDef.isForbiddenTuTienFloor) jade.coinGold else jade.accentText
                             )
                             Text(
-                                text = "Danh Vọng: ${state.reputation}/${floorDef.requiredReputation}",
+                                text = "Danh Vọng: ${GameFormulas.formatCompactInt(state.reputation.toDouble())}/${GameFormulas.formatCompactInt(floorDef.requiredReputation.toDouble())}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                                 color = if (state.reputation >= floorDef.requiredReputation) jade.statusSuccess else jade.cinnabar
                             )
@@ -2082,13 +2112,12 @@ private fun StickyBuildingControlsBar(
                                 ),
                                 color = if (pending > 0L) jade.coinGold else jade.inkMuted
                             )
-                            if (pending > 0L) {
-                                Text(
-                                    text = "Chạm thu ngân lượng sản nghiệp",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = jade.inkMuted
-                                )
-                            }
+                            Text(
+                                text = if (pending > 0L) "Chạm thu ngân lượng sản nghiệp" else "Đang tích lũy thu nhập tự động",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = jade.inkMuted,
+                                maxLines = 1
+                            )
                         }
                         CurrencyAmountIconDisplay(
                             totalCopper = pending,
@@ -2134,7 +2163,7 @@ private fun StickyBuildingControlsBar(
                         MarketTab.SEEDS to "Hạt Giống",
                         MarketTab.INGREDIENTS to "Bếp Lửa",
                         MarketTab.FERTILIZERS to "Phân Bón",
-                        MarketTab.SELL to "Bán ($sellCount)"
+                        MarketTab.SELL to "Bán (${GameFormulas.formatCompactInt(sellCount.toDouble())})"
                     ).forEach { (tab, label) ->
                         val selected = marketTab == tab
                         Box(
@@ -2261,7 +2290,7 @@ private fun StickyBuildingControlsBar(
                         labelRight = if (isWorking) {
                             "Còn ${GameFormulas.formatDecimal(rem, 1)}s"
                         } else {
-                            "TL: ${state.stamina.toInt()}/${stats.maxStamina.toInt()}"
+                            "TL: ${GameFormulas.formatCompactInt(state.stamina)}/${GameFormulas.formatCompactInt(stats.maxStamina)}"
                         },
                         modifier = Modifier.testTag("active_job_progress_bar")
                     )
@@ -2538,7 +2567,7 @@ private fun LazyListScope.martialHallItems(
             if (state.hasJoinedSect && state.majorRealm == MajorRealm.PHAM_TRAN) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Buff Rèn Luyện: +${GameFormulas.formatDecimal(GameFormulas.voQuanTrainingBuff(state), 1)} Khí Huyết/lần (theo Cấp ${state.sectRank})",
+                    text = "Buff Rèn Luyện: +${GameFormulas.formatStatValue(GameFormulas.voQuanTrainingBuff(state))} Khí Huyết/lần (theo Cấp ${state.sectRank})",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = WuxiaMonoFamily,
                         fontWeight = FontWeight.Bold
@@ -2549,13 +2578,15 @@ private fun LazyListScope.martialHallItems(
             Spacer(Modifier.height(10.dp))
 
             if (!state.hasJoinedSect) {
+                val entryFeeLabel = GameFormulas.formatCurrencyCompact(entryFee)
+                val entrySilver = entryFee / 1_000L
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     PrereqStatusRow(
                         label = "Ngũ Đại Căn Cốt 10/10 (thấp nhất: ${GameFormulas.formatStatValue(state.baseStats.minStat())}/${GameFormulas.formatStatValue(GameCatalog.PHAM_TRAN_STAGE1_STAT_CAP)})",
                         met = statsStage1Ok
                     )
                     PrereqStatusRow(
-                        label = "Học phí nhập môn: 10 Bạc (${GameFormulas.formatCurrencyCompact(state.totalCopper)})",
+                        label = "Học phí nhập môn: $entryFeeLabel (${GameFormulas.formatCurrencyCompact(state.totalCopper)})",
                         met = feeOk,
                         labelContent = { textColor ->
                             FlowRow(
@@ -2594,7 +2625,7 @@ private fun LazyListScope.martialHallItems(
                 }
                 Spacer(Modifier.height(10.dp))
                 TownBeveledActionButton(
-                    text = if (canJoin) "Nộp 10 Bạc Nhập Môn" else "Chưa Đủ Điều Kiện Nhập Môn",
+                    text = if (canJoin) "Nộp $entryFeeLabel Nhập Môn" else "Chưa Đủ Điều Kiện Nhập Môn",
                     tone = if (canJoin) WuxiaBevelTone.CINNABAR else WuxiaBevelTone.STONE,
                     enabled = canJoin,
                     onClick = onJoinMartialHall,
@@ -2604,7 +2635,7 @@ private fun LazyListScope.martialHallItems(
                         .fillMaxWidth()
                         .testTag("join_martial_hall_button")
                         .semantics {
-                            contentDescription = if (canJoin) "Nộp 10 Bạc Nhập Môn" else "Chưa Đủ Điều Kiện Nhập Môn"
+                            contentDescription = if (canJoin) "Nộp $entryFeeLabel Nhập Môn" else "Chưa Đủ Điều Kiện Nhập Môn"
                         },
                     customContent = if (canJoin) {
                         { fg ->
@@ -2613,7 +2644,7 @@ private fun LazyListScope.martialHallItems(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "Nộp 10",
+                                    text = "Nộp $entrySilver",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
@@ -2637,7 +2668,7 @@ private fun LazyListScope.martialHallItems(
                 val rankProgress = GameFormulas.sectRankProgressFraction(state.sectRank, state.sectContribution)
                 val labelLeft = "Cấp ${rankDef.rank}/10: ${rankDef.title}"
                 val labelRight = if (nextRankDef != null) {
-                    "${state.sectContribution.toInt()}/${nextRankDef.requiredContribution.toInt()}"
+                    "${GameFormulas.formatCompactInt(state.sectContribution)}/${GameFormulas.formatCompactInt(nextRankDef.requiredContribution)}"
                 } else {
                     "Quán Chủ"
                 }
@@ -2654,28 +2685,43 @@ private fun LazyListScope.martialHallItems(
                 if (state.sectRank < GameCatalog.MAX_SECT_RANK) {
                     Spacer(Modifier.height(10.dp))
                     val examElapsed = state.sectExamElapsedSec
-                    if (examElapsed != null) {
-                        val examProg = (examElapsed / GameCatalog.SECT_EXAM_DURATION_SEC).toFloat().coerceIn(0f, 1f)
-                        val rem = (GameCatalog.SECT_EXAM_DURATION_SEC - examElapsed).coerceAtLeast(0.0)
-                        GlowingProgressBar(
-                            progress = examProg,
-                            startColor = jade.glowStart,
-                            endColor = jade.glowEnd,
-                            height = 15.dp,
-                            showShimmer = true,
-                            labelLeft = "Đang Khảo Hạch (+${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến)",
-                            labelRight = "Còn ${GameFormulas.formatDecimal(rem, 1)}s",
-                            modifier = Modifier.testTag("martial_hall_exam_progress")
-                        )
-                        Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(23.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (examElapsed != null) {
+                            val examProg = (examElapsed / GameCatalog.SECT_EXAM_DURATION_SEC).toFloat().coerceIn(0f, 1f)
+                            val rem = (GameCatalog.SECT_EXAM_DURATION_SEC - examElapsed).coerceAtLeast(0.0)
+                            GlowingProgressBar(
+                                progress = examProg,
+                                startColor = jade.glowStart,
+                                endColor = jade.glowEnd,
+                                height = 15.dp,
+                                showShimmer = true,
+                                labelLeft = "Đang Khảo Hạch (+${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến)",
+                                labelRight = "Còn ${GameFormulas.formatDecimal(rem, 1)}s",
+                                modifier = Modifier.testTag("martial_hall_exam_progress")
+                            )
+                        } else {
+                            Text(
+                                text = "Sẵn sàng khảo hạch thăng cấp Võ Quán (+${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} Cống Hiến)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = jade.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     val hasSilver = state.totalCopper >= GameCatalog.SECT_PRACTICE_COST_COPPER
                     val hasStamina = state.stamina >= GameCatalog.SECT_PRACTICE_STAMINA_COST
                     val canPractice = !state.isDeceased && examElapsed == null && hasSilver && hasStamina
+                    val practiceFeeLabel = GameFormulas.formatCurrencyCompact(GameCatalog.SECT_PRACTICE_COST_COPPER)
                     val examBtnDesc = if (examElapsed != null) {
                         "Đang Khảo Hạch Võ Quán..."
                     } else {
-                        "Khảo Hạch (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s • -9 Bạc • -${GameCatalog.SECT_PRACTICE_STAMINA_COST.toInt()} TL → +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} CH)"
+                        "Khảo Hạch (${GameCatalog.SECT_EXAM_DURATION_SEC.toInt()}s • -$practiceFeeLabel • -${GameCatalog.SECT_PRACTICE_STAMINA_COST.toInt()} TL → +${GameCatalog.SECT_PRACTICE_CONTRIB_GAIN.toInt()} CH)"
                     }
                     TownBeveledActionButton(
                         text = examBtnDesc,
@@ -2683,9 +2729,10 @@ private fun LazyListScope.martialHallItems(
                         enabled = canPractice,
                         onClick = onPracticeMartialHall,
                         fontSize = 11f,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(38.dp)
                             .testTag("practice_martial_hall_button")
                             .semantics { contentDescription = examBtnDesc },
                         customContent = if (examElapsed == null) {
@@ -2901,7 +2948,7 @@ private fun LazyListScope.martialHallItems(
                         met = state.hasJoinedSect
                     )
                     PrereqStatusRow(
-                        label = "Bát Đoạn Cẩm đạt 1.000 EXP Thuần Thục (${GameFormulas.formatXpValue(starterXp)} / 1.000 EXP • ${starterStage.label})",
+                        label = "Bát Đoạn Cẩm đạt ${GameFormulas.formatXpValue(GameFormulas.KHAI_MACH_STARTER_XP_REQ)} EXP Thuần Thục (${GameFormulas.formatXpValue(starterXp)} / ${GameFormulas.formatXpValue(GameFormulas.KHAI_MACH_STARTER_XP_REQ)} EXP • ${starterStage.label})",
                         met = starterReady
                     )
                     PrereqStatusRow(
@@ -3211,7 +3258,7 @@ private fun LazyListScope.martialHallItems(
                     text = when {
                         isCurrent -> "Hiện tại"
                         isPassed -> "Đã đạt"
-                        else -> "${tier.requiredContribution.toInt()} Cống Hiến"
+                        else -> "${GameFormulas.formatCompactInt(tier.requiredContribution)} Cống Hiến"
                     },
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = WuxiaMonoFamily,

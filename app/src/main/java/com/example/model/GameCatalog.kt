@@ -1,8 +1,8 @@
 package com.example.model
 
 object GameCatalog {
-    const val SECT_ENTRY_FEE_COPPER: Long = 10_000L       // 10 Bạc nhập môn
-    const val SECT_MONTHLY_TUITION_BASE: Long = 5_000L    // 5 Bạc / tháng
+    const val SECT_ENTRY_FEE_COPPER: Long = 25_000L       // 25 Bạc nhập môn
+    const val SECT_MONTHLY_TUITION_BASE: Long = 10_000L   // 10 Bạc / tháng
     const val MAX_TUITION_DEBT_MONTHS: Int = 3            // Nợ quá 3 tháng bị trục xuất
     const val SECT_MONTH_COOLDOWN_SEC: Double = 90.0      // Chu kỳ Học Phí / Phát Đan Dược: 90 giây thực tế
     const val CHU_THIEN_DURATION_SEC: Double = 9.0        // Chu thiên chuẩn 9 giây
@@ -19,7 +19,7 @@ object GameCatalog {
     const val UNIFIED_SPIRIT_EYE_YIELD_MULTIPLIER: Int = 9
     const val MAX_EQUIPMENT_ENHANCE: Int = 10
     const val MAX_EQUIPMENT_TIER: Int = 10
-    const val PHAM_TRAN_BREAKTHROUGH_MIN: Double = 100.0
+    const val PHAM_TRAN_BREAKTHROUGH_MIN: Double = 200.0
     const val PHAM_TRAN_MAX_QI_BLOOD: Double = 999.0
     const val QI_BLOOD_CYCLE_HP_COST: Double = 99.0        // Chu Thiên Phàm Trần: 99 máu -> +1 Khí Huyết
     const val QI_BLOOD_PER_INTERNAL_FORCE: Double = 999.0 // 999 Khí Huyết = 1 Nội Kình
@@ -30,8 +30,8 @@ object GameCatalog {
     const val DAYS_PER_YEAR: Int = DAYS_PER_MONTH * MONTHS_PER_YEAR // 360 ngày / năm
     const val STAMINA_MAX: Double = 100.0
     const val SATIETY_MAX: Double = 100.0
-    const val SATIETY_DAYS_TO_ZERO: Double = 5.0
-    const val SATIETY_DECAY_PER_GAME_DAY: Double = SATIETY_MAX / SATIETY_DAYS_TO_ZERO // 100 -> 0 trong 5 ngày game
+    const val SATIETY_DAYS_TO_ZERO: Double = 3.0
+    const val SATIETY_DECAY_PER_GAME_DAY: Double = SATIETY_MAX / SATIETY_DAYS_TO_ZERO // 100 -> 0 trong 3 ngày game
     const val SATIETY_SLOW_THRESHOLD: Double = 30.0          // Dưới 30%: giảm 70% tốc độ mọi hoạt động
     const val SATIETY_TIER_20_THRESHOLD: Double = 20.0       // Dưới 20%: giảm 85% tốc độ
     const val SATIETY_TIER_10_THRESHOLD: Double = 10.0       // Dưới 10%: giảm 90% tốc độ
@@ -40,10 +40,10 @@ object GameCatalog {
     const val SATIETY_TIER_20_MULTIPLIER: Double = 0.15      // Dưới 20%: còn 15% tốc độ (-85%)
     const val SATIETY_TIER_10_MULTIPLIER: Double = 0.10      // Dưới 10%: còn 10% tốc độ (-90%)
     const val PHAM_TRAN_STAGE1_STAT_CAP: Double = 10.0       // Chặng 1 Phàm Nhân: rèn Ngũ Đại Căn Cốt tối đa 10.0
-    const val ESSENCE_PER_QI_BLOOD: Double = 99.0            // Chặng 2 Phàm Trần: 99 tinh chất = 1 Khí Huyết
+    const val ESSENCE_PER_QI_BLOOD: Double = 120.0           // Chặng 2 Phàm Trần: 120 tinh chất = 1 Khí Huyết
     const val STARVATION_RECOVERY_MULTIPLIER: Double = 0.01  // Dưới 5% (và 0%): giảm 99% tốc độ mọi hoạt động (chỉ còn 1%)
     const val STARVATION_DRAIN_AFTER_DAYS: Int = 0          // Chạm 0% là trừ HP theo mỗi ngày game
-    const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 20.0 // Mức nền Phàm Trần: -20 HP/ngày
+    const val STARVATION_HP_DRAIN_PER_GAME_DAY: Double = 45.0 // Mức nền Phàm Trần: -45 HP/ngày
     const val BED_REST_HP_BASE_MULT: Double = 2.0        // Giường Nghỉ Ngơi: hệ số hồi Sinh Lực cơ bản
     const val BED_REST_HP_PER_ESTATE_LVL: Double = 0.25    // Mỗi cấp Tiểu Viện tăng +25% hiệu suất Giường
     const val BED_REST_STAMINA_BASE_MULT: Double = 2.2
@@ -82,13 +82,13 @@ object GameCatalog {
     }
 
     fun starvationHpDrainPerGameDay(majorRealm: MajorRealm): Double = when (majorRealm) {
-        MajorRealm.PHAM_TRAN -> 20.0
-        MajorRealm.MINH_KINH -> 40.0
-        MajorRealm.AM_KINH -> 80.0
-        MajorRealm.TONG_SU -> 160.0
-        MajorRealm.DAI_TONG_SU -> 300.0
-        MajorRealm.HAU_THIEN -> 600.0
-        MajorRealm.TIEN_THIEN -> 1_200.0
+        MajorRealm.PHAM_TRAN -> 45.0
+        MajorRealm.MINH_KINH -> 90.0
+        MajorRealm.AM_KINH -> 180.0
+        MajorRealm.TONG_SU -> 350.0
+        MajorRealm.DAI_TONG_SU -> 700.0
+        MajorRealm.HAU_THIEN -> 1_400.0
+        MajorRealm.TIEN_THIEN -> 2_800.0
     }
 
     private fun StatBlock(
@@ -115,8 +115,8 @@ object GameCatalog {
     // ==================== VÕ QUÁN: 10 CẤP BẬC TỪ KÝ DANH ĐẾN QUÁN CHỦ ====================
     const val MAX_SECT_RANK: Int = 10
     const val SECT_PRACTICE_CONTRIB_GAIN: Double = 10.0   // Khảo hạch: thưởng duy nhất +10 Cống Hiến
-    const val SECT_PRACTICE_STAMINA_COST: Double = 30.0   // Khảo hạch: tiêu hao 30 Thể Lực
-    const val SECT_PRACTICE_COST_COPPER: Long = 15_000L   // Khảo hạch: 15 Bạc / lần
+    const val SECT_PRACTICE_STAMINA_COST: Double = 40.0   // Khảo hạch: tiêu hao 40 Thể Lực
+    const val SECT_PRACTICE_COST_COPPER: Long = 25_000L   // Khảo hạch: 25 Bạc / lần
     const val SECT_EXAM_DURATION_SEC: Double = 10.0       // Thời gian hoàn thành 1 lần Khảo Hạch (giây)
     const val PROFESSION_MAX_TIER: Int = 7
     const val PROFESSION_MAX_LEVEL: Int = 10
@@ -126,49 +126,49 @@ object GameCatalog {
             rank = 1,
             title = "Ký Danh Đệ Tử",
             requiredContribution = 0.0,
-            monthlyTuitionCopper = 5_000L, // 5 Bạc
+            monthlyTuitionCopper = 10_000L, // 10 Bạc
             rewardConsumableIds = listOf("pill_khi_huyet_so" to 1),
-            summaryNote = "Đóng 5 Bạc/90s • +1 Tráng Cốt Khí Huyết Đan"
+            summaryNote = "Đóng 10 Bạc/90s • +1 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 2,
             title = "Ngoại Môn Đệ Tử",
             requiredContribution = 60.0,
-            monthlyTuitionCopper = 8_000L, // 8 Bạc
+            monthlyTuitionCopper = 16_000L, // 16 Bạc
             rewardConsumableIds = listOf("pill_khi_huyet_so" to 2),
-            summaryNote = "Đóng 8 Bạc/90s • +2 Tráng Cốt Khí Huyết Đan"
+            summaryNote = "Đóng 16 Bạc/90s • +2 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 3,
             title = "Nội Môn Đệ Tử",
             requiredContribution = 140.0,
-            monthlyTuitionCopper = 12_000L, // 12 Bạc
+            monthlyTuitionCopper = 25_000L, // 25 Bạc
             rewardConsumableIds = listOf("pill_khi_huyet_so" to 3),
-            summaryNote = "Đóng 12 Bạc/90s • +3 Tráng Cốt Khí Huyết Đan"
+            summaryNote = "Đóng 25 Bạc/90s • +3 Tráng Cốt Khí Huyết Đan"
         ),
         SectRankDef(
             rank = 4,
             title = "Chân Truyền Đệ Tử",
             requiredContribution = 260.0,
-            monthlyTuitionCopper = 18_000L, // 18 Bạc
+            monthlyTuitionCopper = 38_000L, // 38 Bạc
             rewardConsumableIds = listOf("pill_long_huyet" to 1),
-            summaryNote = "Đóng 18 Bạc/90s • +1 Xích Huyết Ngưng Tủy Đan"
+            summaryNote = "Đóng 38 Bạc/90s • +1 Xích Huyết Ngưng Tủy Đan"
         ),
         SectRankDef(
             rank = 5,
             title = "Chấp Sự",
             requiredContribution = 420.0,
-            monthlyTuitionCopper = 26_000L, // 26 Bạc
+            monthlyTuitionCopper = 55_000L, // 55 Bạc
             rewardConsumableIds = listOf("pill_tu_kinh" to 1),
-            summaryNote = "Đóng 26 Bạc/90s • +1 Tụ Kình Đan"
+            summaryNote = "Đóng 55 Bạc/90s • +1 Tụ Kình Đan"
         ),
         SectRankDef(
             rank = 6,
             title = "Giáo Tập",
             requiredContribution = 650.0,
-            monthlyTuitionCopper = 38_000L, // 38 Bạc
+            monthlyTuitionCopper = 80_000L, // 80 Bạc
             rewardConsumableIds = listOf("pill_tu_kinh" to 2),
-            summaryNote = "Đóng 38 Bạc/90s • +2 Tụ Kình Đan"
+            summaryNote = "Đóng 80 Bạc/90s • +2 Tụ Kình Đan"
         ),
         SectRankDef(
             rank = 7,
@@ -500,7 +500,7 @@ object GameCatalog {
             requiredCoreMartialTier = 2,
             requiredPillId = "pill_ngung_am_pha_canh",
             requiredPillCount = 1,
-            requiredKhaiMachCompressedQi = 150.0,
+            requiredKhaiMachCompressedQi = 180.0,
             bonusStatReward = 30.0,
             description = "Phá hạn Minh Kình Thập Tuyệt: Ngũ Đại Căn Cốt 135+, 2 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 2+, 1 Ngưng Ám Phá Cảnh Đan."
         ),
@@ -512,7 +512,7 @@ object GameCatalog {
             requiredCoreMartialTier = 4,
             requiredPillId = "pill_tay_tuy_kim",
             requiredPillCount = 1,
-            requiredKhaiMachCompressedQi = 300.0,
+            requiredKhaiMachCompressedQi = 360.0,
             bonusStatReward = 990.0,
             description = "Phá hạn Ám Kình Thập Tuyệt: Ngũ Đại Căn Cốt 4.455+, 4 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 4+, 1 Tẩy Tủy Kim Đan."
         ),
@@ -524,7 +524,7 @@ object GameCatalog {
             requiredCoreMartialTier = 5,
             requiredPillId = "pill_tong_su_pha_canh",
             requiredPillCount = 1,
-            requiredKhaiMachCompressedQi = 500.0,
+            requiredKhaiMachCompressedQi = 580.0,
             bonusStatReward = 32_670.0,
             description = "Phá hạn Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 147.015+, 6 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 5+, 1 Long Hổ Phá Cảnh Đan."
         ),
@@ -536,7 +536,7 @@ object GameCatalog {
             requiredCoreMartialTier = 6,
             requiredPillId = "pill_thien_dia_tay_tuy",
             requiredPillCount = 1,
-            requiredKhaiMachCompressedQi = 700.0,
+            requiredKhaiMachCompressedQi = 760.0,
             bonusStatReward = 1_078_110.0,
             description = "Phá hạn Đại Tông Sư Thập Tuyệt: Ngũ Đại Căn Cốt 4,85 Tr+, 8 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 6+, 1 Thiên Địa Tạo Hóa Tẩy Tủy Đan."
         ),
@@ -548,7 +548,7 @@ object GameCatalog {
             requiredCoreMartialTier = 8,
             requiredPillId = "pill_cuu_tieu_can_cot",
             requiredPillCount = 1,
-            requiredKhaiMachCompressedQi = 850.0,
+            requiredKhaiMachCompressedQi = 900.0,
             bonusStatReward = 35_577_630.0,
             description = "Phá hạn Hậu Thiên Thập Tuyệt: Ngũ Đại Căn Cốt 160,10 Tr+, 10 bí tịch Viên Mãn, Cửu Tiêu Quyết bậc 8+, 1 Cửu Tiêu Căn Cốt Thần Đan."
         ),
@@ -3634,7 +3634,7 @@ object GameCatalog {
 
     fun businessUpgradeCost(def: BusinessDef, currentLevel: Int): Long {
         if (currentLevel <= 0) return def.priceCopper
-        val factor = Math.pow(1.56, currentLevel.toDouble())
+        val factor = Math.pow(1.75, currentLevel.toDouble())
         return (def.priceCopper * factor).toLong()
     }
 
@@ -3646,14 +3646,14 @@ object GameCatalog {
             id = "exp_thanh_khe",
             name = "Thanh Khê Ngoại Sơn",
             minRealm = MajorRealm.PHAM_TRAN,
-            staminaCost = 10.0,
+            staminaCost = 14.0,
             enemyName = "Hắc Sơn Dã Lang",
-            enemyHp = 165.0,
-            enemyAtk = 38.0,
-            enemyDef = 14.0,
-            enemySpd = 12.0,
-            enemyAntiCrit = 5.0,
-            enemyNgoTinh = 4.0,
+            enemyHp = 240.0,
+            enemyAtk = 58.0,
+            enemyDef = 22.0,
+            enemySpd = 18.0,
+            enemyAntiCrit = 8.0,
+            enemyNgoTinh = 6.0,
             reputationReward = 2,
             drops = listOf(
                 ExpeditionDropDef("mat_khoang_tho", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
@@ -3667,14 +3667,14 @@ object GameCatalog {
             id = "exp_hac_phong",
             name = "Hắc Phong Hạp Cốc",
             minRealm = MajorRealm.MINH_KINH,
-            staminaCost = 14.0,
+            staminaCost = 20.0,
             enemyName = "Bạch Ngạch Hổ Yêu",
-            enemyHp = 950.0,
-            enemyAtk = 140.0,
-            enemyDef = 75.0,
-            enemySpd = 60.0,
-            enemyAntiCrit = 30.0,
-            enemyNgoTinh = 25.0,
+            enemyHp = 1_650.0,
+            enemyAtk = 230.0,
+            enemyDef = 115.0,
+            enemySpd = 85.0,
+            enemyAntiCrit = 45.0,
+            enemyNgoTinh = 38.0,
             reputationReward = 5,
             drops = listOf(
                 ExpeditionDropDef("mat_khoang_tho", ExpeditionDropKind.MATERIAL, minQty = 2, maxQty = 3, dropChance = 1.0),
@@ -3689,14 +3689,14 @@ object GameCatalog {
             id = "exp_u_minh",
             name = "U Minh Cổ Lâm",
             minRealm = MajorRealm.AM_KINH,
-            staminaCost = 18.0,
+            staminaCost = 26.0,
             enemyName = "U Đàm Độc Giao",
-            enemyHp = 7_500.0,
-            enemyAtk = 2_800.0,
-            enemyDef = 1_500.0,
-            enemySpd = 1_100.0,
-            enemyAntiCrit = 550.0,
-            enemyNgoTinh = 450.0,
+            enemyHp = 14_000.0,
+            enemyAtk = 4_600.0,
+            enemyDef = 2_400.0,
+            enemySpd = 1_600.0,
+            enemyAntiCrit = 850.0,
+            enemyNgoTinh = 700.0,
             reputationReward = 10,
             drops = listOf(
                 ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
@@ -3710,14 +3710,14 @@ object GameCatalog {
             id = "exp_van_kiem",
             name = "Vạn Kiếm Tàn Tích",
             minRealm = MajorRealm.TONG_SU,
-            staminaCost = 22.0,
+            staminaCost = 32.0,
             enemyName = "Kiếm Mộ Khôi Lỗi",
-            enemyHp = 95_000.0,
-            enemyAtk = 88_000.0,
-            enemyDef = 48_000.0,
-            enemySpd = 35_000.0,
-            enemyAntiCrit = 18_000.0,
-            enemyNgoTinh = 14_000.0,
+            enemyHp = 180_000.0,
+            enemyAtk = 145_000.0,
+            enemyDef = 78_000.0,
+            enemySpd = 52_000.0,
+            enemyAntiCrit = 28_000.0,
+            enemyNgoTinh = 22_000.0,
             reputationReward = 18,
             drops = listOf(
                 ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 2, maxQty = 3, dropChance = 1.0),
@@ -3732,14 +3732,14 @@ object GameCatalog {
             id = "exp_huyen_bang",
             name = "Huyền Băng Thánh Sơn",
             minRealm = MajorRealm.DAI_TONG_SU,
-            staminaCost = 26.0,
+            staminaCost = 38.0,
             enemyName = "Băng Nguyên Linh Viên",
-            enemyHp = 1_200_000.0,
-            enemyAtk = 2_900_000.0,
-            enemyDef = 1_650_000.0,
-            enemySpd = 1_200_000.0,
-            enemyAntiCrit = 620_000.0,
-            enemyNgoTinh = 480_000.0,
+            enemyHp = 2_300_000.0,
+            enemyAtk = 4_800_000.0,
+            enemyDef = 2_600_000.0,
+            enemySpd = 1_800_000.0,
+            enemyAntiCrit = 950_000.0,
+            enemyNgoTinh = 740_000.0,
             reputationReward = 30,
             drops = listOf(
                 ExpeditionDropDef("mat_tinh_thiet_khoang", ExpeditionDropKind.MATERIAL, minQty = 3, maxQty = 4, dropChance = 1.0),
@@ -3754,14 +3754,14 @@ object GameCatalog {
             id = "exp_thai_hu",
             name = "Thái Hư Cổ Chiến Trường",
             minRealm = MajorRealm.HAU_THIEN,
-            staminaCost = 32.0,
+            staminaCost = 45.0,
             enemyName = "Thái Hư Chiến Hồn",
-            enemyHp = 18_000_000.0,
-            enemyAtk = 96_000_000.0,
-            enemyDef = 55_000_000.0,
-            enemySpd = 40_000_000.0,
-            enemyAntiCrit = 21_000_000.0,
-            enemyNgoTinh = 16_000_000.0,
+            enemyHp = 35_000_000.0,
+            enemyAtk = 160_000_000.0,
+            enemyDef = 88_000_000.0,
+            enemySpd = 60_000_000.0,
+            enemyAntiCrit = 32_000_000.0,
+            enemyNgoTinh = 24_000_000.0,
             reputationReward = 50,
             drops = listOf(
                 ExpeditionDropDef("mat_tu_kim_khoang", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),
@@ -3776,14 +3776,14 @@ object GameCatalog {
             id = "exp_cuu_tieu",
             name = "Cửu Tiêu Thần Khư",
             minRealm = MajorRealm.TIEN_THIEN,
-            staminaCost = 38.0,
+            staminaCost = 55.0,
             enemyName = "Cửu Tiêu Thần Thú",
-            enemyHp = 350_000_000.0,
-            enemyAtk = 3_200_000_000.0,
-            enemyDef = 1_900_000_000.0,
-            enemySpd = 1_350_000_000.0,
-            enemyAntiCrit = 720_000_000.0,
-            enemyNgoTinh = 550_000_000.0,
+            enemyHp = 700_000_000.0,
+            enemyAtk = 5_400_000_000.0,
+            enemyDef = 3_100_000_000.0,
+            enemySpd = 2_100_000_000.0,
+            enemyAntiCrit = 1_100_000_000.0,
+            enemyNgoTinh = 850_000_000.0,
             reputationReward = 90,
             drops = listOf(
                 ExpeditionDropDef("mat_thap_tuyet_than_thach", ExpeditionDropKind.MATERIAL, minQty = 1, maxQty = 2, dropChance = 1.0),

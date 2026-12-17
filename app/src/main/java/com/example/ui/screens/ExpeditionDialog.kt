@@ -222,7 +222,7 @@ fun ExpeditionDialog(
                             border = BorderStroke(0.9.dp, jade.brassGold.copy(alpha = 0.78f))
                         ) {
                             Text(
-                                text = "Danh Vọng: ${state.reputation}",
+                                text = "Danh Vọng: ${GameFormulas.formatCompactInt(state.reputation.toDouble())}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = WuxiaMonoFamily,
                                     fontWeight = FontWeight.Bold,
@@ -326,6 +326,16 @@ fun ExpeditionDialog(
                                             value = "${GameFormulas.formatDecimal(combat.critVsZeroAntiCritPct, 0)}% / ${GameFormulas.formatStatValue(combat.antiCritScore)}",
                                             accent = jade.coinGold,
                                             modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (combat.atk <= 0.0) {
+                                        Text(
+                                            text = "Cần tu luyện ít nhất 1 Công Pháp lên Viên Mãn mới có Công Kích (ATK).",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            color = jade.cinnabar
                                         )
                                     }
                                 }
@@ -496,7 +506,7 @@ fun ExpeditionDialog(
                                     ) {
                                         val resultTag = if (lastReport.won) "Chiến Thắng" else "Bất Lợi"
                                         Text(
-                                            text = "$resultTag • ${lastReport.enemyName} (-${GameFormulas.formatCompactInt(lastReport.hpLost)} HP${if (lastReport.reputationGained > 0) ", +${lastReport.reputationGained} DV" else ""})",
+                                            text = "$resultTag • ${lastReport.enemyName} (-${GameFormulas.formatCompactInt(lastReport.hpLost)} HP${if (lastReport.reputationGained > 0) ", +${GameFormulas.formatCompactInt(lastReport.reputationGained.toDouble())} DV" else ""})",
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = WuxiaMonoFamily,
                                                 fontWeight = FontWeight.Bold,
@@ -735,7 +745,7 @@ private fun ExpeditionAreaCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "-${GameFormulas.formatCompactInt(area.staminaCost)} TL / 15s • +${area.reputationReward} Danh Vọng • Né ${GameFormulas.formatDecimal(dodgeVsEnemy, 1)}% • Bạo ${GameFormulas.formatDecimal(critVsEnemy, 1)}%",
+                text = "-${GameFormulas.formatCompactInt(area.staminaCost)} TL / 15s • +${GameFormulas.formatCompactInt(area.reputationReward.toDouble())} Danh Vọng • Né ${GameFormulas.formatDecimal(dodgeVsEnemy, 1)}% • Bạo ${GameFormulas.formatDecimal(critVsEnemy, 1)}%",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = WuxiaMonoFamily,
                     fontSize = 9.3.sp,

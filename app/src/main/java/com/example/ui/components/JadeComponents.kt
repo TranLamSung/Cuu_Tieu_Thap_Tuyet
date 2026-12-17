@@ -403,7 +403,7 @@ private fun InlineCoinAmount(
         icon()
         Spacer(Modifier.width(if (compact) 2.5.dp else 4.dp))
         Text(
-            text = "$value",
+            text = GameFormulas.formatCompactGold(value),
             style = MaterialTheme.typography.labelMedium.copy(
                 fontFamily = WuxiaMonoFamily,
                 fontWeight = FontWeight.Bold,
@@ -445,7 +445,7 @@ fun PassiveIncomePerSecRow(
         val iconSz = if (compact) 10.5.dp else 12.dp
         Text(text = "+", style = numStyle, color = textColor)
         if (split.gold > 0L) {
-            Text(text = "${split.gold}", style = numStyle, color = textColor)
+            Text(text = GameFormulas.formatCompactGold(split.gold), style = numStyle, color = textColor)
             GoldIngotIcon(size = iconSz)
         }
         if (split.silver > 0L) {
@@ -537,7 +537,8 @@ fun InlineCurrencyWithIcons(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.align(Alignment.CenterVertically)
             ) {
-                val amtText = if (prefixAttached && firstUnit == 0) "$prefix${breakdown.gold}" else "${breakdown.gold}"
+                val goldText = GameFormulas.formatCompactGold(breakdown.gold)
+                val amtText = if (prefixAttached && firstUnit == 0) "$prefix$goldText" else goldText
                 Text(text = amtText, style = style, color = textColor, maxLines = 1, softWrap = false)
                 GoldIngotIcon(size = iconSize)
                 if (suffixAttached && lastUnit == 0) {

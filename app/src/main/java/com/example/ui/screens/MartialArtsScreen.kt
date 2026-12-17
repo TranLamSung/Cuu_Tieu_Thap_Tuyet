@@ -706,7 +706,7 @@ private fun CoreBanMenhScrollCard(
                         verticalArrangement = Arrangement.spacedBy(1.5.dp)
                     ) {
                         Text(
-                            text = "✦ +${GameFormulas.formatDecimal(coreDef.baseCycleYield, 1)} Chu thiên • +${GameFormulas.formatStatValue(coreDef.statBonus.lucDao)} LĐ • +${GameFormulas.formatStatValue(coreDef.statBonus.thePhach)} TPh",
+                            text = "✦ +${GameFormulas.formatStatValue(coreDef.baseCycleYield)} Chu thiên • +${GameFormulas.formatStatValue(coreDef.statBonus.lucDao)} LĐ • +${GameFormulas.formatStatValue(coreDef.statBonus.thePhach)} TPh",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = WuxiaMonoFamily,
                                 fontSize = if (compact) 8.8.sp else 9.4.sp,
@@ -735,22 +735,24 @@ private fun CoreBanMenhScrollCard(
 
                     if (!coreActive) {
                         val awakenFont = if (compact) 9.8f else 10.4f
+                        val entryFeeLabel = GameFormulas.formatCurrencyCompact(GameCatalog.SECT_ENTRY_FEE_COPPER)
+                        val entrySilver = GameCatalog.SECT_ENTRY_FEE_COPPER / 1_000L
                         WuxiaBeveledButton(
-                            text = "Thức Tỉnh (10 Bạc)",
+                            text = "Thức Tỉnh ($entryFeeLabel)",
                             tone = WuxiaBevelTone.CINNABAR,
                             fontSize = awakenFont,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = if (ultraCompact) 6.dp else 7.dp),
                             onClick = onAwaken,
                             modifier = Modifier
                                 .testTag("awaken_core_martial_button")
-                                .semantics { contentDescription = "Thức Tỉnh (10 Bạc)" },
+                                .semantics { contentDescription = "Thức Tỉnh ($entryFeeLabel)" },
                             customContent = { tint ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        text = "Thức Tỉnh (10",
+                                        text = "Thức Tỉnh ($entrySilver",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = awakenFont.sp,
@@ -1037,7 +1039,7 @@ Column(
             GoldIngotIcon(size = 12.dp)
 
             Text(
-                text = fundGoldWhole.toString(),
+                text = GameFormulas.formatCompactGold(fundGoldWhole),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = WuxiaMonoFamily,
                     fontWeight = FontWeight.Bold,
@@ -1821,15 +1823,15 @@ fun buildStatSummary(
     maxStam: Double = 0.0
 ): String {
     val parts = mutableListOf<String>()
-    if (cycleYield != null) parts += "Chu thiên +${GameFormulas.formatDecimal(cycleYield, 1)}"
+    if (cycleYield != null) parts += "Chu thiên +${GameFormulas.formatStatValue(cycleYield)}"
     if (stats.lucDao > 0.0) parts += "LĐ +${GameFormulas.formatStatValue(stats.lucDao)}"
     if (stats.thePhach > 0.0) parts += "TPh +${GameFormulas.formatStatValue(stats.thePhach)}"
     if (stats.thanPhap > 0.0) parts += "TP +${GameFormulas.formatStatValue(stats.thanPhap)}"
     if (stats.canCo > 0.0) parts += "CC +${GameFormulas.formatStatValue(stats.canCo)}"
     if (stats.ngoTinh > 0.0) parts += "NT +${GameFormulas.formatStatValue(stats.ngoTinh)}"
-    if (maxHp > 0) parts += "HP +${maxHp.toInt()}"
-    if (maxStam > 0) parts += "TL +${maxStam.toInt()}"
-    if (hpRegen > 0) parts += "Hồi HP +${GameFormulas.formatDecimal(hpRegen, 2)}/s"
-    if (stamRegen > 0) parts += "Hồi TL +${GameFormulas.formatDecimal(stamRegen, 2)}/s"
+    if (maxHp > 0) parts += "HP +${GameFormulas.formatCompactInt(maxHp)}"
+    if (maxStam > 0) parts += "TL +${GameFormulas.formatCompactInt(maxStam)}"
+    if (hpRegen > 0) parts += "Hồi HP +${GameFormulas.formatRegenRate(hpRegen)}/s"
+    if (stamRegen > 0) parts += "Hồi TL +${GameFormulas.formatRegenRate(stamRegen)}/s"
     return parts.joinToString(" • ")
 }

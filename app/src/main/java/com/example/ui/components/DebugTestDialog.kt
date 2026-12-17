@@ -287,7 +287,7 @@ fun DebugTestDialog(
                                     fontSize = 11f
                                 )
                                 Text(
-                                    text = "Cống Hiến: ${state.sectContribution.toInt()} • DV: ${state.reputation} • No: ${state.satiety.toInt()}/100",
+                                    text = "Cống Hiến: ${GameFormulas.formatCompactInt(state.sectContribution)} • DV: ${GameFormulas.formatCompactInt(state.reputation.toDouble())} • No: ${state.satiety.toInt()}/100",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = WuxiaMonoFamily,
                                         fontSize = 9.5.sp

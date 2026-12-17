@@ -29,10 +29,13 @@ object GameFormulas {
         return CurrencyBreakdown(gold = gold, silver = silver, copper = copper)
     }
 
+    fun formatCompactGold(gold: Long): String =
+        if (gold >= 1_000L) formatCompactInt(gold.toDouble()) else gold.toString()
+
     fun formatCurrencyCompact(totalCopper: Long): String {
         val b = splitCurrency(totalCopper)
         val parts = mutableListOf<String>()
-        if (b.gold > 0) parts += "${b.gold} Vàng"
+        if (b.gold > 0) parts += "${formatCompactGold(b.gold)} Vàng"
         if (b.silver > 0) parts += "${b.silver} Bạc"
         if (b.copper > 0 || parts.isEmpty()) parts += "${b.copper} Đồng"
         return parts.joinToString(" ")
@@ -329,10 +332,10 @@ object GameFormulas {
             hasAllBaseStatsStage1Max(state) &&
             state.totalCopper >= GameCatalog.SECT_ENTRY_FEE_COPPER
 
-    const val KHAI_MACH_STARTER_XP_REQ: Double = 1_000.0 // Cấp 2 Thuần Thục Bát Đoạn Cẩm
+    const val KHAI_MACH_STARTER_XP_REQ: Double = 2_500.0 // Cấp 3 Thuần Thục Bát Đoạn Cẩm
 
     /**
-     * Công pháp nhập môn (Bát Đoạn Cẩm) đã đạt Cấp 2 Thuần Thục (1.000 EXP) để mở Khai Mạch chưa.
+     * Công pháp nhập môn (Bát Đoạn Cẩm) đã đạt mốc Thuần Thục (2.500 EXP) để mở Khai Mạch chưa.
      */
     fun isStarterManualKhaiMachReady(state: GameState): Boolean {
         val starterXp = state.ownedMartialArts["vk_bat_doan_cam"]?.masteryXp ?: 0.0
@@ -341,7 +344,7 @@ object GameFormulas {
 
     /**
      * Điều kiện khai mở thanh Tu Vi (Khí Huyết) Phàm Trần Chặng 2:
-     * Đã nhập môn Võ Quán, công pháp nhập môn đạt Cấp 2 Thuần Thục (1.000 EXP), và sở hữu đủ Bộ Vật Phẩm Khai Mạch.
+     * Đã nhập môn Võ Quán, công pháp nhập môn đạt mốc Thuần Thục (2.500 EXP), và sở hữu đủ Bộ Vật Phẩm Khai Mạch.
      */
     fun canActivateKhaiMach(state: GameState): Boolean =
         !state.isDeceased &&
@@ -402,78 +405,78 @@ object GameFormulas {
      * Resource requirement to advance from the given (majorRealm, subRealm) to the next stage.
      */
     fun breakthroughRequirement(major: MajorRealm, sub: SubRealm): Double = when (major) {
-        MajorRealm.PHAM_TRAN -> GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN // 100 (có thể nén tối đa 999)
+        MajorRealm.PHAM_TRAN -> GameCatalog.PHAM_TRAN_BREAKTHROUGH_MIN // 200 (có thể nén tối đa 999)
         MajorRealm.MINH_KINH -> when (sub) {
-            SubRealm.TRONG_1 -> 60.0
-            SubRealm.TRONG_2 -> 100.0
-            SubRealm.TRONG_3 -> 150.0
-            SubRealm.TRONG_4 -> 215.0
-            SubRealm.TRONG_5 -> 300.0
-            SubRealm.TRONG_6 -> 405.0
-            SubRealm.TRONG_7 -> 520.0
-            SubRealm.TRONG_8 -> 625.0
-            SubRealm.TRONG_9 -> 735.0
-            SubRealm.TRONG_10 -> 880.0
+            SubRealm.TRONG_1 -> 120.0
+            SubRealm.TRONG_2 -> 200.0
+            SubRealm.TRONG_3 -> 300.0
+            SubRealm.TRONG_4 -> 430.0
+            SubRealm.TRONG_5 -> 600.0
+            SubRealm.TRONG_6 -> 810.0
+            SubRealm.TRONG_7 -> 1_040.0
+            SubRealm.TRONG_8 -> 1_250.0
+            SubRealm.TRONG_9 -> 1_470.0
+            SubRealm.TRONG_10 -> 1_760.0
         }
         MajorRealm.AM_KINH -> when (sub) {
-            SubRealm.TRONG_1 -> 920.0
-            SubRealm.TRONG_2 -> 1_180.0
-            SubRealm.TRONG_3 -> 1_480.0
-            SubRealm.TRONG_4 -> 1_820.0
-            SubRealm.TRONG_5 -> 2_220.0
-            SubRealm.TRONG_6 -> 2_700.0
-            SubRealm.TRONG_7 -> 3_250.0
-            SubRealm.TRONG_8 -> 3_550.0
-            SubRealm.TRONG_9 -> 3_900.0
-            SubRealm.TRONG_10 -> 4_650.0
+            SubRealm.TRONG_1 -> 1_840.0
+            SubRealm.TRONG_2 -> 2_360.0
+            SubRealm.TRONG_3 -> 2_960.0
+            SubRealm.TRONG_4 -> 3_640.0
+            SubRealm.TRONG_5 -> 4_440.0
+            SubRealm.TRONG_6 -> 5_400.0
+            SubRealm.TRONG_7 -> 6_500.0
+            SubRealm.TRONG_8 -> 7_100.0
+            SubRealm.TRONG_9 -> 7_800.0
+            SubRealm.TRONG_10 -> 9_300.0
         }
         MajorRealm.TONG_SU -> when (sub) {
-            SubRealm.TRONG_1 -> 440.0
-            SubRealm.TRONG_2 -> 660.0
-            SubRealm.TRONG_3 -> 940.0
-            SubRealm.TRONG_4 -> 1_260.0
-            SubRealm.TRONG_5 -> 1_640.0
-            SubRealm.TRONG_6 -> 2_100.0
-            SubRealm.TRONG_7 -> 2_650.0
-            SubRealm.TRONG_8 -> 2_980.0
-            SubRealm.TRONG_9 -> 3_320.0
-            SubRealm.TRONG_10 -> 4_000.0
+            SubRealm.TRONG_1 -> 880.0
+            SubRealm.TRONG_2 -> 1_320.0
+            SubRealm.TRONG_3 -> 1_880.0
+            SubRealm.TRONG_4 -> 2_520.0
+            SubRealm.TRONG_5 -> 3_280.0
+            SubRealm.TRONG_6 -> 4_200.0
+            SubRealm.TRONG_7 -> 5_300.0
+            SubRealm.TRONG_8 -> 5_960.0
+            SubRealm.TRONG_9 -> 6_640.0
+            SubRealm.TRONG_10 -> 8_000.0
         }
         MajorRealm.DAI_TONG_SU -> when (sub) {
-            SubRealm.TRONG_1 -> 4_000.0
-            SubRealm.TRONG_2 -> 4_850.0
-            SubRealm.TRONG_3 -> 5_800.0
-            SubRealm.TRONG_4 -> 6_900.0
-            SubRealm.TRONG_5 -> 8_100.0
-            SubRealm.TRONG_6 -> 9_400.0
-            SubRealm.TRONG_7 -> 10_800.0
-            SubRealm.TRONG_8 -> 11_900.0
-            SubRealm.TRONG_9 -> 13_000.0
-            SubRealm.TRONG_10 -> 15_000.0
+            SubRealm.TRONG_1 -> 8_000.0
+            SubRealm.TRONG_2 -> 9_700.0
+            SubRealm.TRONG_3 -> 11_600.0
+            SubRealm.TRONG_4 -> 13_800.0
+            SubRealm.TRONG_5 -> 16_200.0
+            SubRealm.TRONG_6 -> 18_800.0
+            SubRealm.TRONG_7 -> 21_600.0
+            SubRealm.TRONG_8 -> 23_800.0
+            SubRealm.TRONG_9 -> 26_000.0
+            SubRealm.TRONG_10 -> 30_000.0
         }
         MajorRealm.HAU_THIEN -> when (sub) {
-            SubRealm.TRONG_1 -> 950.0
-            SubRealm.TRONG_2 -> 1_450.0
-            SubRealm.TRONG_3 -> 2_050.0
-            SubRealm.TRONG_4 -> 2_820.0
-            SubRealm.TRONG_5 -> 3_680.0
-            SubRealm.TRONG_6 -> 4_750.0
-            SubRealm.TRONG_7 -> 6_000.0
-            SubRealm.TRONG_8 -> 6_750.0
-            SubRealm.TRONG_9 -> 7_500.0
-            SubRealm.TRONG_10 -> 9_100.0
+            SubRealm.TRONG_1 -> 1_900.0
+            SubRealm.TRONG_2 -> 2_900.0
+            SubRealm.TRONG_3 -> 4_100.0
+            SubRealm.TRONG_4 -> 5_640.0
+            SubRealm.TRONG_5 -> 7_360.0
+            SubRealm.TRONG_6 -> 9_500.0
+            SubRealm.TRONG_7 -> 12_000.0
+            SubRealm.TRONG_8 -> 13_500.0
+            SubRealm.TRONG_9 -> 15_000.0
+            SubRealm.TRONG_10 -> 18_200.0
         }
         MajorRealm.TIEN_THIEN -> when (sub) {
-            SubRealm.TRONG_1 -> 8_800.0
-            SubRealm.TRONG_2 -> 10_800.0
-            SubRealm.TRONG_3 -> 13_000.0
-            SubRealm.TRONG_4 -> 15_600.0
-            SubRealm.TRONG_5 -> 18_600.0
-            SubRealm.TRONG_6 -> 23_800.0
-            SubRealm.TRONG_7 -> 29_800.0
-            SubRealm.TRONG_8 -> 36_800.0
-            SubRealm.TRONG_9 -> 44_000.0
-            SubRealm.TRONG_10 -> 56_000.0
+            SubRealm.TRONG_1 -> 17_600.0
+            SubRealm.TRONG_2 -> 21_600.0
+            SubRealm.TRONG_3 -> 26_000.0
+            SubRealm.TRONG_4 -> 31_200.0
+            SubRealm.TRONG_5 -> 37_200.0
+            SubRealm.TRONG_6 -> 47_600.0
+            SubRealm.TRONG_7 -> 59_600.0
+            SubRealm.TRONG_8 -> 73_600.0
+            SubRealm.TRONG_9 -> 88_000.0
+            SubRealm.TRONG_10 -> 112_000.0
         }
     }
 
@@ -1488,13 +1491,13 @@ object GameFormulas {
 
         val cycleYield = calculateCycleYield(state, total)
         val baseCycleStamCost = when (state.majorRealm) {
-            MajorRealm.PHAM_TRAN -> if (state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT) 4.0 else 0.0
-            MajorRealm.MINH_KINH -> 5.0
-            MajorRealm.AM_KINH -> 7.0
-            MajorRealm.TONG_SU -> 9.0
-            MajorRealm.DAI_TONG_SU -> 12.0
-            MajorRealm.HAU_THIEN -> 15.0
-            MajorRealm.TIEN_THIEN -> 18.0
+            MajorRealm.PHAM_TRAN -> if (state.courtyardActivity == CourtyardActivity.MEDITATING_ON_MAT) 6.0 else 0.0
+            MajorRealm.MINH_KINH -> 8.0
+            MajorRealm.AM_KINH -> 11.0
+            MajorRealm.TONG_SU -> 15.0
+            MajorRealm.DAI_TONG_SU -> 20.0
+            MajorRealm.HAU_THIEN -> 25.0
+            MajorRealm.TIEN_THIEN -> 32.0
         }
         val cycleStamCost = baseCycleStamCost * (1.0 - cycleStamDiscountPct / 100.0)
 
@@ -2036,10 +2039,11 @@ object GameFormulas {
             val curQi = if (unlocked) state.cultivationProgress else 0.0
             val converted = convertQiBloodToInternalForce(curQi)
             val missingQi = max(0.0, req - curQi)
+            val feeLabel = formatCurrencyCompact(GameCatalog.SECT_ENTRY_FEE_COPPER)
             val conditions = listOf(
                 BreakthroughCondition(
-                    label = "Nhập môn Võ Quán (10 Bạc)",
-                    detail = if (state.hasJoinedSect) "Đã nhập môn" else "Đến Địa Đồ → Võ Quán nộp 10 bạc nhập môn",
+                    label = "Nhập môn Võ Quán ($feeLabel)",
+                    detail = if (state.hasJoinedSect) "Đã nhập môn" else "Đến Địa Đồ → Võ Quán nộp $feeLabel nhập môn",
                     met = state.hasJoinedSect
                 ),
                 BreakthroughCondition(
@@ -2061,7 +2065,7 @@ object GameFormulas {
                     met = state.hasLearnedCongPhap && gradeOk
                 ),
                 BreakthroughCondition(
-                    label = "Khí Huyết đạt tối thiểu 100",
+                    label = "Khí Huyết đạt tối thiểu ${req.toInt()}",
                     detail = if (unlocked && curQi >= req) {
                         "Hiện có ${formatDecimal(curQi, 0)} / 999"
                     } else if (!unlocked) {
@@ -2081,7 +2085,7 @@ object GameFormulas {
                 currentAmount = curQi,
                 resourceName = if (unlocked) "Khí Huyết" else "Đang Khóa",
                 conversionNote = if (!unlocked) {
-                    "Hãy nhập môn Võ Quán (10 Bạc) và thu thập đủ Bộ Vật Phẩm Khai Mạch để mở khóa Khí Huyết."
+                    "Hãy nhập môn Võ Quán ($feeLabel) và thu thập đủ Bộ Vật Phẩm Khai Mạch để mở khóa Khí Huyết."
                 } else {
                     "Quy đổi: ${formatDecimal(curQi, 0)} Khí Huyết → ${formatDecimal(converted, 3)} Nội Kình khởi đầu (tỷ lệ 999 = 1 Nội Kình)."
                 },
@@ -2535,7 +2539,7 @@ object GameFormulas {
         masteredManualCount: Int = 0
     ): CombatStats {
         val atk = if (masteredManualCount <= 0) {
-            max(1.0, total.lucDao * 0.15 + total.ngoTinh * 0.05)
+            0.0
         } else {
             val masteryMultiplier = 1.0 + 0.15 * (masteredManualCount - 1).coerceAtMost(10)
             (total.lucDao * 2.5 + total.ngoTinh * 0.5) * masteryMultiplier
@@ -2585,6 +2589,7 @@ object GameFormulas {
         val enemyCritDmgMult = critDamageTakenMultiplier(playerCanCo, area.enemyNgoTinh)
 
         fun executePlayerStrike() {
+            if (playerCombat.atk <= 0.0) return
             if (rng.nextDouble() < enemyDodge) return
             val baseDmg = max(1.0, playerCombat.atk - area.enemyDef * 0.55)
             val isCrit = rng.nextDouble() < playerCrit

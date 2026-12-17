@@ -125,15 +125,15 @@ class UiUpgradeRobolectricTest {
             }
         }
 
-        composeRule.onNodeWithTag("deposit_pedestal_1g").assertIsDisplayed()
-        composeRule.onNodeWithTag("deposit_pedestal_1g").performClick()
+        composeRule.onNodeWithTag("pedestal_currency_selector").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("deposit_pedestal_amount").assertIsDisplayed().performClick()
 
         // First tap only arms confirmation — Gold must not be spent yet
         assertTrue(deposits.isEmpty())
-        composeRule.onNodeWithText("Nạp 1V?").assertIsDisplayed()
+        composeRule.onNodeWithText("Xác nhận").assertIsDisplayed()
 
         // Second tap confirms and deposits 1 Gold (1,000,000 copper)
-        composeRule.onNodeWithTag("deposit_pedestal_1g").performClick()
+        composeRule.onNodeWithTag("deposit_pedestal_amount").performClick()
         assertEquals(listOf(1_000_000L), deposits)
     }
 

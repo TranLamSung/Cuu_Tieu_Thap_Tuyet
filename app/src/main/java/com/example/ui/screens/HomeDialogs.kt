@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -198,7 +199,7 @@ fun KitchenCookingDialog(
                         if (state.majorRealm == MajorRealm.PHAM_TRAN && state.isQiBloodUnlocked) {
                             Surface(
                                 color = jade.cardElevated,
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RectangleShape,
                                 border = BorderStroke(0.85.dp, jade.borderBright.copy(alpha = 0.50f))
                             ) {
                                 Column(
@@ -216,7 +217,7 @@ fun KitchenCookingDialog(
                                         color = jade.accentText
                                     )
                                     Text(
-                                        text = "Mỗi 99 tinh chất nấu ăn chuyển hóa +1 Khí Huyết (tối đa 999).",
+                                        text = "Mỗi ${GameCatalog.ESSENCE_PER_QI_BLOOD.toInt()} tinh chất nấu ăn chuyển hóa +1 Khí Huyết (tối đa ${GameCatalog.PHAM_TRAN_MAX_QI_BLOOD.toInt()}).",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = jade.inkMuted
                                     )
@@ -609,7 +610,7 @@ fun EstateUpgradeDialog(
                                     }
                                     if (nextDef.requiredReputation > 0) {
                                         Text(
-                                            text = "Yêu cầu Danh Vọng: ${state.reputation}/${nextDef.requiredReputation}",
+                                            text = "Yêu cầu Danh Vọng: ${GameFormulas.formatCompactInt(state.reputation.toDouble())}/${GameFormulas.formatCompactInt(nextDef.requiredReputation.toDouble())}",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = WuxiaMonoFamily),
                                             color = if (repMet) jade.statusSuccess else jade.cinnabar
                                         )

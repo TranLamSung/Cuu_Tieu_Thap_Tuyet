@@ -235,11 +235,11 @@ internal fun buildPermanentStatBadges(summary: PermanentMasterySummary): List<St
     if (s.thanPhap > 0.0) add("TP +${GameFormulas.formatStatValue(s.thanPhap)}")
     if (s.canCo > 0.0) add("CC +${GameFormulas.formatStatValue(s.canCo)}")
     if (s.ngoTinh > 0.0) add("NT +${GameFormulas.formatStatValue(s.ngoTinh)}")
-    if (summary.hpRegenBonus > 0) add("Hồi HP +${GameFormulas.formatDecimal(summary.hpRegenBonus, 2)}/s")
-    if (summary.staminaRegenBonus > 0) add("Hồi TL +${GameFormulas.formatDecimal(summary.staminaRegenBonus, 2)}/s")
-    if (summary.cultivationSpeedBonusPct > 0) add("Tốc Tu +${summary.cultivationSpeedBonusPct.roundToInt()}%")
-    if (summary.maxHpBonusPct > 0) add("HP +${summary.maxHpBonusPct.roundToInt()}%")
-    if (summary.maxStaminaBonusPct > 0) add("TL +${summary.maxStaminaBonusPct.roundToInt()}%")
+    if (summary.hpRegenBonus > 0) add("Hồi HP +${GameFormulas.formatRegenRate(summary.hpRegenBonus)}/s")
+    if (summary.staminaRegenBonus > 0) add("Hồi TL +${GameFormulas.formatRegenRate(summary.staminaRegenBonus)}/s")
+    if (summary.cultivationSpeedBonusPct > 0) add("Tốc Tu +${GameFormulas.formatCompactInt(summary.cultivationSpeedBonusPct)}%")
+    if (summary.maxHpBonusPct > 0) add("HP +${GameFormulas.formatCompactInt(summary.maxHpBonusPct)}%")
+    if (summary.maxStaminaBonusPct > 0) add("TL +${GameFormulas.formatCompactInt(summary.maxStaminaBonusPct)}%")
 }
 
 @Composable
@@ -425,7 +425,7 @@ internal fun CoreBanMenhEvolutionDialog(
 
                     // Detailed Stat Breakdown Grid (Bảng chỉ số chi tiết)
                     val statItems = listOf(
-                        "Chu Thiên" to "+${GameFormulas.formatDecimal(coreDef.baseCycleYield, 1)}",
+                        "Chu Thiên" to "+${GameFormulas.formatStatValue(coreDef.baseCycleYield)}",
                         "Lực Đạo" to "+${GameFormulas.formatStatValue(coreDef.statBonus.lucDao)}",
                         "Thể Phách" to "+${GameFormulas.formatStatValue(coreDef.statBonus.thePhach)}",
                         "Thân Pháp" to "+${GameFormulas.formatStatValue(coreDef.statBonus.thanPhap)}",
@@ -515,6 +515,8 @@ internal fun CoreBanMenhEvolutionDialog(
                             ),
                             color = MaterialTheme.colorScheme.onBackground
                         )
+                        val entryFeeLabel = GameFormulas.formatCurrencyCompact(GameCatalog.SECT_ENTRY_FEE_COPPER)
+                        val entrySilver = GameCatalog.SECT_ENTRY_FEE_COPPER / 1_000L
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             AwakenConditionRow(
                                 met = baseStatsMax10,
@@ -523,12 +525,12 @@ internal fun CoreBanMenhEvolutionDialog(
                             )
                             AwakenConditionRow(
                                 met = hasEntrySilver,
-                                label = "Lệ phí Nhập Môn Thanh Vân Võ Quán: 10 Bạc",
-                                detail = if (hasEntrySilver) "Đủ ngân lượng hành trang" else "Hiện tại chưa đủ 10 Bạc"
+                                label = "Lệ phí Nhập Môn Thanh Vân Võ Quán: $entryFeeLabel",
+                                detail = if (hasEntrySilver) "Đủ ngân lượng hành trang" else "Hiện tại chưa đủ $entryFeeLabel"
                             )
                         }
                         WuxiaBeveledButton(
-                            text = "Thức Tỉnh Công Pháp (10 Bạc)",
+                            text = "Thức Tỉnh Công Pháp ($entryFeeLabel)",
                             tone = WuxiaBevelTone.CINNABAR,
                             fontSize = 12f,
                             contentPadding = PaddingValues(vertical = 11.dp, horizontal = 12.dp),
@@ -538,14 +540,14 @@ internal fun CoreBanMenhEvolutionDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("confirm_awaken_core_martial_button")
-                                .semantics { contentDescription = "Thức Tỉnh Công Pháp (10 Bạc)" },
+                                .semantics { contentDescription = "Thức Tỉnh Công Pháp ($entryFeeLabel)" },
                             customContent = { tint ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        text = "Thức Tỉnh Công Pháp (10",
+                                        text = "Thức Tỉnh Công Pháp ($entrySilver",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp,
@@ -1536,10 +1538,13 @@ internal fun OwnedManualsLibraryPopup(
                                                     text = if (isHung) "Tháo" else "Treo Đài",
                                                     tone = if (isHung) WuxiaBevelTone.STONE else WuxiaBevelTone.PINE_JADE,
                                                     fontSize = 9.2f,
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                                     onClick = {
                                                         if (isHung) onUnmountManual(def.id) else onMountManual(def.id)
-                                                    }
+                                                    },
+                                                    modifier = Modifier
+                                                        .width(76.dp)
+                                                        .height(32.dp)
                                                 )
                                             }
                                         }

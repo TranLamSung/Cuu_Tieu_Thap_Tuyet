@@ -195,13 +195,13 @@ internal fun computeStatSourceBreakdown(
         if (artId in permMastery.masteredArtIds) return@forEach
         val def = GameCatalog.martialArtById(artId) ?: return@forEach
         val owned = state.ownedMartialArts[artId] ?: return@forEach
-        val stageMult = GameFormulas.masteryStage(owned.masteryXp).multiplier
-        fromMartialActive += def.statBonus.valueOf(statType) * (0.8 + 0.2 * stageMult)
+        val unmasteredScale = GameFormulas.masteryStage(owned.masteryXp).levelIndex * 0.01
+        fromMartialActive += def.statBonus.valueOf(statType) * unmasteredScale
     }
     if (GameFormulas.isCoreBanMenhActive(state) && GameCatalog.CORE_MARTIAL_ID !in permMastery.masteredArtIds) {
         val coreDef = GameCatalog.coreMartialDefForTier(state.coreMartialTier)
-        val coreMult = GameFormulas.masteryStage(state.coreMartialMasteryXp).multiplier
-        fromMartialActive += coreDef.statBonus.valueOf(statType) * (0.8 + 0.2 * coreMult)
+        val coreScale = GameFormulas.masteryStage(state.coreMartialMasteryXp).levelIndex * 0.01
+        fromMartialActive += coreDef.statBonus.valueOf(statType) * coreScale
     }
 
     val qiPct = stats.qiBloodPercentBonus
@@ -253,10 +253,10 @@ internal fun buildActiveEquipmentSetBadges(activeSets: List<ActiveEquipmentSetIn
     if (statSum.thanPhap > 0.0) badges += "TP +${GameFormulas.formatStatValue(statSum.thanPhap)}"
     if (statSum.canCo > 0.0) badges += "CC +${GameFormulas.formatStatValue(statSum.canCo)}"
     if (statSum.ngoTinh > 0.0) badges += "NT +${GameFormulas.formatStatValue(statSum.ngoTinh)}"
-    if (maxHp > 0.0) badges += "HP +${maxHp.toInt()}"
-    if (maxStam > 0.0) badges += "TL +${maxStam.toInt()}"
-    if (hpRegen > 0.0) badges += "Hồi HP +${GameFormulas.formatDecimal(hpRegen, 2)}/s"
-    if (stamRegen > 0.0) badges += "Hồi TL +${GameFormulas.formatDecimal(stamRegen, 2)}/s"
+    if (maxHp > 0.0) badges += "HP +${GameFormulas.formatCompactInt(maxHp)}"
+    if (maxStam > 0.0) badges += "TL +${GameFormulas.formatCompactInt(maxStam)}"
+    if (hpRegen > 0.0) badges += "Hồi HP +${GameFormulas.formatRegenRate(hpRegen)}/s"
+    if (stamRegen > 0.0) badges += "Hồi TL +${GameFormulas.formatRegenRate(stamRegen)}/s"
     return badges
 }
 
@@ -634,7 +634,7 @@ internal fun RegenSourceDialog(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${GameFormulas.formatDecimal(breakdown.total, 2)}/s",
+                                    text = "${GameFormulas.formatRegenRate(breakdown.total)}/s",
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         fontFamily = WuxiaMonoFamily,
                                         fontWeight = FontWeight.Bold,
@@ -659,7 +659,7 @@ private fun RegenSourceRow(
     accent: Color
 ) {
     val jade = JadeTheme.colors
-    val formatted = GameFormulas.formatDecimal(value, 2)
+    val formatted = GameFormulas.formatRegenRate(value)
     val valueText = if (isPrefixPlus) "+$formatted/s" else "$formatted/s"
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1333,8 +1333,11 @@ internal fun EquipmentPickerDialog(
                                                     text = if (isEq) "Tháo" else "Mặc",
                                                     tone = if (isEq) WuxiaBevelTone.CINNABAR else WuxiaBevelTone.PINE_JADE,
                                                     fontSize = 10.5f,
-                                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                                                    onClick = { onEquipOrUnequip(eq.id) }
+                                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                                    onClick = { onEquipOrUnequip(eq.id) },
+                                                    modifier = Modifier
+                                                        .width(72.dp)
+                                                        .height(34.dp)
                                                 )
                                             }
 
@@ -1856,10 +1859,10 @@ internal fun ConsumablesBagDialog(
                             items(ownedFoods, key = { "food_${it.first.id}" }) { (food, qty) ->
                                 val sat = GameFormulas.effectiveFoodSatietyRestore(food)
                                 val statsLine = buildList {
-                                    if (food.hpRestore > 0.0) add("+${food.hpRestore.toInt()} Sinh Mệnh")
-                                    if (food.staminaRestore > 0.0) add("+${food.staminaRestore.toInt()} Thể Lực")
-                                    if (sat > 0.0) add("+${sat.toInt()} Độ No")
-                                    if (food.qiBloodGain > 0.0) add("+${food.qiBloodGain.toInt()} Khí Huyết")
+                                    if (food.hpRestore > 0.0) add("+${GameFormulas.formatCompactInt(food.hpRestore)} Sinh Mệnh")
+                                    if (food.staminaRestore > 0.0) add("+${GameFormulas.formatCompactInt(food.staminaRestore)} Thể Lực")
+                                    if (sat > 0.0) add("+${GameFormulas.formatCompactInt(sat)} Độ No")
+                                    if (food.qiBloodGain > 0.0) add("+${GameFormulas.formatCompactInt(food.qiBloodGain)} Khí Huyết")
                                 }.joinToString(" • ")
                                 Surface(
                                     color = jade.cardElevated,

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.model.GameCatalog
 import com.example.model.GameFormulas
 import com.example.model.MajorRealm
 import com.example.model.SubRealm
@@ -525,13 +526,13 @@ fun MartialChronicleDialog(
                     ChronicleRuleLine("Vận Kình (Minh Kình → Đại Tông Sư): Tiêu hao Thể Lực (0–100) mỗi 9 giây để ngưng tụ Nội Kình / Hóa Kình.")
                     ChronicleRuleLine("Chu Thiên (Hậu Thiên & Tiên Thiên): Dẫn thiên địa linh khí hành đại chu thiên mỗi 9 giây để tích lũy Chân Khí.")
                     ChronicleRuleLine("Nén Khí Huyết (101–999): Đạt tối thiểu 100 Khí Huyết có thể đột phá sang Minh Kình; tối đa nén 999 Khí Huyết. Nén Khí Huyết chỉ quy đổi sang Nội Kình khởi đầu (999 Khí Huyết = 1.000 Nội Kình) và giữ mốc Thập Tuyệt, không cộng thêm vào Ngũ Đại Căn Cốt.")
-                    ChronicleRuleLine("Bế Quan & Độ No: Thanh Độ No (0–100) giảm đều từ 100 xuống 0 sau 7 ngày, hồi qua ẩm thực tại Tửu Quán hoặc linh thảo. Độ No < 30% giảm 70% tốc độ mọi hoạt động, < 20% giảm 85%, < 10% giảm 90%, < 5% giảm 99%.")
+                    ChronicleRuleLine("Bế Quan & Độ No: Thanh Độ No (0–100) giảm đều từ 100 xuống 0 sau ${GameCatalog.SATIETY_DAYS_TO_ZERO.toInt()} ngày, hồi qua ẩm thực tại Tửu Quán hoặc linh thảo. Độ No < 30% giảm 70% tốc độ mọi hoạt động, < 20% giảm 85%, < 10% giảm 90%, < 5% giảm 99%.")
                 }
 
                 ChronicleSectionTitle("II. Võ Quán, Khai Mạch & Tiểu Viện 10 Cấp")
                 ChronicleCard {
-                    ChronicleRuleLine("Chặng 1 Phàm Trần: Làm thuê rèn Ngũ Đại Căn Cốt, nộp 10 Bạc vào Thanh Vân Võ Quán nhận Bát Đoạn Cẩm (Nhất Phẩm) và thu thập đủ 3 món Bộ Vật Phẩm Khai Mạch để mở khóa thanh Khí Huyết.")
-                    ChronicleRuleLine("Khảo Hạch (9 Bạc/lần): Điểm Cống Hiến thăng cấp từ Cấp 1 đến Cấp 10 chỉ nhận duy nhất qua nút Khảo Hạch. Cấp bậc càng cao, Rèn Luyện càng nhận thêm buff Khí Huyết.")
+                    ChronicleRuleLine("Chặng 1 Phàm Trần: Làm thuê rèn Ngũ Đại Căn Cốt, nộp ${GameFormulas.formatCurrencyCompact(GameCatalog.SECT_ENTRY_FEE_COPPER)} vào Thanh Vân Võ Quán nhận Bát Đoạn Cẩm (Nhất Phẩm) và thu thập đủ 3 món Bộ Vật Phẩm Khai Mạch để mở khóa thanh Khí Huyết.")
+                    ChronicleRuleLine("Khảo Hạch (${GameFormulas.formatCurrencyCompact(GameCatalog.SECT_PRACTICE_COST_COPPER)}/lần): Điểm Cống Hiến thăng cấp từ Cấp 1 đến Cấp 10 chỉ nhận duy nhất qua nút Khảo Hạch. Cấp bậc càng cao, Rèn Luyện càng nhận thêm buff Khí Huyết.")
                     ChronicleRuleLine("Tiểu Viện 10 Cấp (Lều Tranh → Nhà Gỗ → Tĩnh Viện Đá Xanh → Cửu Tiêu Trạch Viện): Tăng hồi Sinh Lực/Thể Lực, tốc độ tu luyện và giảm tốc độ hao Độ No.")
                 }
 

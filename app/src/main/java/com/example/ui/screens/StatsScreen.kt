@@ -391,7 +391,7 @@ fun StatsScreen(
                     ParchmentRegenCard(
                         icon = Icons.Filled.Favorite,
                         title = "Hồi Sinh Lực: ",
-                        valueText = "${GameFormulas.formatDecimal(stats.hpRegenPerSec, 2)}/s",
+                        valueText = "${GameFormulas.formatRegenRate(stats.hpRegenPerSec)}/s",
                         accent = jade.hpEnd,
                         height = regenCardHeight,
                         compact = isUltraTight,
@@ -403,7 +403,7 @@ fun StatsScreen(
                     ParchmentRegenCard(
                         icon = Icons.Filled.Bolt,
                         title = "Hồi Thể Lực: ",
-                        valueText = "${GameFormulas.formatDecimal(stats.staminaRegenPerSec, 2)}/s",
+                        valueText = "${GameFormulas.formatRegenRate(stats.staminaRegenPerSec)}/s",
                         accent = jade.staminaEnd,
                         height = regenCardHeight,
                         compact = isUltraTight,
